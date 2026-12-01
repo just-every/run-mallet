@@ -154,6 +154,10 @@ export async function counterPrintBrowser(){
   await h.command('counterPrint.start',{subject:'handover',subjectId:originalHandovers[0].id,format:'zebra'},{status:400})
   const jobs=(await h.state()).records.counterPrint
   const partPrint=jobs.find(j=>j.subjectId===item.id)
+  const agent=await h.command('agent.create',{label:'Print boundary fixture'})
+  const bearer={as:'',headers:{authorization:'Bearer '+agent.token}}
+  assert.equal((await h.state(bearer)).records.counterPrint,undefined)
+  await h.command('counterPrint.outcome',{printId:partPrint.id,version:partPrint.version,status:'printed'},{...bearer,status:403})
   await h.command('counterPrint.outcome',{printId:partPrint.id,version:1,status:'printed'},{status:409})
   assert.deepEqual((await h.state()).records.counterPrint,jobs)
 

@@ -1960,7 +1960,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "d7da31ae85ef3dd8914493c4a0460c29bcae7c42d57191a5d407e9607415b8db",
+      "sha256": "7b88c37f5a8818141e8b855d0a721260d1966b42701b77e81ec6fd49e2145d1e",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -5376,7 +5376,7 @@
       "executable": false
     },
     "tests/counter-print-browser.mjs": {
-      "sha256": "0c34de7851d4e309e673a3a77ede1a0aefd6ea86f2da9c296a1e89e1ded544a1",
+      "sha256": "7bd96b6686ddada7e93e97ca2aaef9f1a114e8ae5c9b6dfb1155e19595b828a8",
       "executable": false
     },
     "tests/coverage-follow-up-browser.mjs": {
