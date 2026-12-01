@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95b16e275283e02bb6156ea7a68f56aaecdaf39e9a2f8f9dee786119e54e9e51",
+      "sha256": "f8c78952f17cc9f9a306e99891325be0ac7b5f07cea7e987b3238d52d20ef302",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "107fa2fe0a49f2cd3ecc46e4c8ac2a2ae8670e7e136a6f265fb4b23efcefd8ff",
+      "sha256": "d48fee7c646e56867587fc8f39998c1b0109fa5de4cd9b51358e134eeec14792",
       "executable": false
     },
     "deploy-demo.json": {
@@ -712,7 +712,7 @@
       "executable": false
     },
     "docs/receivables.md": {
-      "sha256": "80ff5be9b06949911b8bd97054425eeddaa64b8760fc9059430b2d52009c00b6",
+      "sha256": "273ce34e11eef34631e94aad63b92ed0e0a2891c663fd907f79099284e32ee55",
       "executable": false
     },
     "docs/refunds.md": {
@@ -2444,7 +2444,7 @@
       "executable": false
     },
     "src/mallet/retention/store.ts": {
-      "sha256": "1336ffb3ec7ecf9578cfce80f7e2d22f0d3d5789f82920c52d49b72ec6280dfa",
+      "sha256": "956d41967b28225c0ac0ca06d038bc7f11b7604e9b35f1f747594151bf7a2e41",
       "executable": false
     },
     "src/mallet/returns.ts": {
@@ -5476,7 +5476,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "85e7603f7dca87221bf756fc1679fee80a72ed7d3a2ae99e5c1aa303c69b7a20",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5749,6 +5749,10 @@
     },
     "tests/support/filing-tax-journey.mjs": {
       "sha256": "cb84cd08eba19c1412f792317d95b29cfcb196623ae19c123d43627dc3bea363",
+      "executable": false
+    },
+    "tests/support/fleet-statement-journey.mjs": {
+      "sha256": "eba033bec7ab6f7cf9faec106f8e291b22373dd17a87baf59a98c8c9eeb4fe69",
       "executable": false
     },
     "tests/support/flow-journey.mjs": {

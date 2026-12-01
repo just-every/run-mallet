@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 24 | 75 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 24 | 88 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -634,15 +634,15 @@ Core · target · **partial** · From FLEET-001 · Cites BASE-ROLE-001, BASE-MAI
 
 #### FLEET-002 — Fleet billing and statement reconciliation
 
-Core · target · **missing** · From FLEET-001, FLEET-002 · Rules D-1, D-2, D-3
+Core · target · **done** · From FLEET-001, FLEET-002 · Rules D-1, D-2, D-3
 
 **Requirement.** Keep consolidated fleet statements, billing reconciliation and per-vehicle cost and downtime drill-through, distinguishing retained invoice charges and booked-to-completed intervals from verified vehicle downtime (RL-21).
 
 **Acceptance.**
 1. Send the fleet term invoice and reconcile its consolidated statement to each van’s retained charge and downtime interval.
 
-**Evidence.** None.
-**Gap.** Not implemented (ct 25 Oct 20:55Z split from FLEET-001)
+**Evidence.** `tests/mallet.test.mjs` and `tests/support/fleet-statement-journey.mjs` prove the existing term-invoice mail handoff, owner-issued UTC-dated statements for one fleet, reconciled credits, net payments and open balances by vehicle, CSV download, repair and interval drill-through, and exact statement recovery after later payment.
+**Gap.** None.
 
 ### Parts, inventory and purchasing
 

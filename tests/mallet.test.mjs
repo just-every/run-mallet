@@ -853,6 +853,8 @@ test('AR-001 and FLEET-001: owner-reviewed terms, credit limits, fleet authorize
 
 test('AR-001, FLEET-001 and TAX-002: native terms, fleet PO, disputed statement, promise and observed-clearance preview at 1440 and 390',async()=>{const {receivablesBrowser}=await import('./receivables-browser.mjs');await receivablesBrowser()})
 
+test('FLEET-002: issued fleet statement reconciles two vans, links retained repairs and survives later payment and recovery',async()=>{const {fleetStatementJourney}=await import('./support/fleet-statement-journey.mjs');await fleetStatementJourney()})
+
  test('GOV-002: private searchable audit retains decisions after revocation and fresh-owner recovery',()=>run(auditJourney))
  test('GOV-001: owner-only grants bound staff commands, private projections, handoffs and revoked authority',()=>run(staffJourney))
 
