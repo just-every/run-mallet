@@ -42,8 +42,9 @@ function assetFields(p: any, previous?: Row) {
   const customerEmail = text(p.customerEmail, 'customerEmail', 254, true)
   if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) fail('INPUT', 'Provide a valid customer email.', null, 400)
   const category = edition.category && p.category !== undefined ? p.category : previous?.category
-  if (category !== undefined && category !== '' && category !== previous?.category && !edition.category?.options.includes(category)) {
-    fail('INPUT', `Select a configured ${edition.category?.label ?? 'category'}.`, null, 400)
+  if (edition.category && p.category !== undefined && (typeof category !== 'string' ||
+    (category !== '' && category !== previous?.category && !edition.category.options.includes(category)))) {
+    fail('INPUT', `Select a configured ${edition.category.label}.`, null, 400)
   }
   return { customerName: text(p.customerName, 'customerName'), customerEmail, label: text(p.label, 'label'), identifier: text(p.identifier, 'identifier', 100), ...typedAssetFields(p,previous), ...(category === undefined ? {} : { category }) }
 }
@@ -81,7 +82,7 @@ export const workshop: Handler = (c, command, p) => {
       const row = put(c.s, 'job', { assetId: asset.id, asset: assetSnapshot(asset), title: text(p.title, 'title'), notes: text(p.notes, 'notes', 4000, true), ...plan, status: 'booked', estimateId: null, invoiceId: null, actuals: [], createdAt: c.now, bookedBy: who(c) })
       if(asset.customerAccountId)put(c.s,'customerBilling',{jobId:row.id,snapshot:customerBillingSnapshot(c.s,asset),by:who(c),at:c.now})
       bump(c.s, 'asset', asset, { visits: [...asset.visits, row.id] })
-      event(c, command, row.id, row.id, plan)
+      event(c, command, row.id, row.id, asset.category === undefined ? plan : { ...plan, category: asset.category })
       return row
     }
     case 'dispatch.prepare': {

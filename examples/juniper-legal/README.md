@@ -31,7 +31,9 @@ private owner sign-in link locally and complete setup if prompted.
 3. In **Schedule a consultation**, choose an assigned user and a room or
    video resource. Enter a start time such as `2026-12-15T09:00:00-05:00`.
    Leave the end blank to finish at 9:45 a.m. Toronto time. The form accepts
-   an explicit end when you need a different duration.
+   an explicit end when you need a different duration. The consultation page
+   shows the practice area at booking and displays times in your browser's
+   timezone.
 
 This example covers intake classification and consultation scheduling.
 It relies on the firm's existing conflict clearance, document storage and

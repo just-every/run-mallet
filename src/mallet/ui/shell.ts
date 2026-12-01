@@ -7,7 +7,7 @@ import type { Actor } from '../auth'
 import {e,initials,role,when,LOCAL_TIMES} from './common'
 import {ICONS,icon} from './icons'
 import branding from '../../branding.json'
-import {accentInk} from '../../modules/operator-auth/branding.mjs'
+import {ink} from '../../base/theme-frame'
 import {edition} from '../profile'
 
 export type Section='board'|'jobs'|'customers'|'approvals'|'move-in'|'data'|'tax'|'inventory'
@@ -29,7 +29,7 @@ let restoreHash:Promise<string>|undefined
 let securityHash:Promise<string>|undefined
 let accentHash:Promise<string>|undefined
 const accent = /^#[0-9a-f]{6}$/i.test(branding.primaryColor) && branding.primaryColor !== '#2a0a2b'
-  ? `:root{--plum:${branding.primaryColor};--app-accent-ink:${accentInk(branding.primaryColor)}}`
+  ? `:root{--plum:${branding.primaryColor};--app-accent-ink:${ink(branding.primaryColor)}}`
   : ''
 const brand = `<img src="/brand/mark.svg" alt="" width="40" height="40"><span data-rer-name>${e(branding.name)}</span>`
 

@@ -74,5 +74,6 @@ export function assetPage(state:any,id:string,actor:Actor,names:Names,operators:
 export function registerBookingPage(state:any,id:string,names:Names) {
  const job=rows(state,'job').find(j=>j.id===id)
  if(!job) return null
- return {title:job.title,subtitle:e(copy.booking),body:box(copy.booking,`<dl><dt>${e(copy.record)}</dt><dd><a href="/app/assets/${e(job.assetId)}">${e(job.asset.label)}</a></dd><dt>${e(copy.assignee)}</dt><dd>${e(person(names,job.technicianId))}</dd><dt>${e(copy.resource)}</dt><dd>${e(job.bayId)}</dd><dt>Booked for</dt><dd>${when(job.startAt,job.endAt)}</dd></dl>`)}
+ const bookedCategory=category?`<dt>${e(category.label)} at booking</dt><dd>${e(job.asset.category||'Not specified')}</dd>`:''
+ return {title:job.title,subtitle:e(copy.booking),body:box(copy.booking,`<dl><dt>${e(copy.record)}</dt><dd><a href="/app/assets/${e(job.assetId)}">${e(job.asset.label)}</a></dd>${bookedCategory}<dt>${e(copy.assignee)}</dt><dd>${e(person(names,job.technicianId))}</dd><dt>${e(copy.resource)}</dt><dd>${e(job.bayId)}</dd><dt>Booked for</dt><dd>${when(job.startAt,job.endAt)}</dd></dl>`)}
 }

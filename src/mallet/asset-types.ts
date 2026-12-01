@@ -13,7 +13,7 @@ export function typedAssetFields(p:any,previous?:Row){
  return {assetType:type,specifications}
 }
 export function assetSnapshot(asset:any){
- return {customerName:asset.customerName,customerEmail:asset.customerEmail,label:asset.label,identifier:asset.identifier,...(asset.assetType?{assetType:asset.assetType,specifications:structuredClone(asset.specifications??{})}:{})}
+ return {customerName:asset.customerName,customerEmail:asset.customerEmail,label:asset.label,identifier:asset.identifier,...(asset.category===undefined?{}:{category:asset.category}),...(asset.assetType?{assetType:asset.assetType,specifications:structuredClone(asset.specifications??{})}:{})}
 }
 // Vehicles retain the existing mileage-out gate. Equipment uses observed hours;
 // bicycle and device returns have no invented odometer reading.

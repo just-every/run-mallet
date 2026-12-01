@@ -29,10 +29,13 @@ signed-in operator can already see. The separate account search at
 `/app/accounts` has its own index and pagination.
 
 Open a record to see its category and download its existing history CSV.
-The CSV includes the current category in a column named by the profile.
-The category is stored on the asset record, so it also travels in the
-existing native backup. Changing the profile does not backfill old
-records. Keep saved category values stable if scripts depend on them.
+The CSV reports the current category in a column named by the profile.
+Each new booking preserves the category at booking in the booking detail
+and in the CSV's Details column for that event. Use the native `.rer` backup
+to move records between installations. It restores both saved categories,
+even when the destination uses different options. The history CSV is a report
+and the move-in import expects its own source formats. Changing the profile
+does not backfill old records.
 
 Mallet stores a register entry as an `asset` and a booking as a `job`.
 Mallet's auth, command routes, D1 state and booking guards are shared with

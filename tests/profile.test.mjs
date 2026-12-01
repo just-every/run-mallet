@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
-import {run} from './harness.mjs'
+import {archive, restore, run} from './harness.mjs'
 
 const example = new URL('../examples/juniper-legal/', import.meta.url)
 const substitutions = {
@@ -24,6 +24,14 @@ test('a business profile supplies branding, matter categories and consultation d
     headers: {origin: h.origin, 'content-type': 'application/x-www-form-urlencoded', cookie: h.owner},
     body: new URLSearchParams(body),
   })
+
+  const lobby = await h.request('/', {as: ''})
+  assert.equal(lobby.status, 200)
+  assert.match(lobby.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+  assert.match(await lobby.text(), /Juniper Legal is a Toronto employment-law firm/)
+  const head = await h.request('/', {method: 'HEAD', as: ''})
+  assert.equal(head.status, 200)
+  assert.equal(await head.text(), '')
 
   const setup = await (await h.request('/setup')).text()
   assert.match(setup, /Review your owner account before opening Juniper Legal/)
@@ -79,12 +87,19 @@ test('a business profile supplies branding, matter categories and consultation d
   const consultation = await (await h.request(booked.headers.get('location'))).text()
   assert.match(consultation, /Initial consultation · Juniper Legal/)
   assert.match(consultation, /Assigned lawyer/)
+  assert.match(consultation, /<dt>Practice area at booking<\/dt><dd>Wrongful dismissal<\/dd>/)
   const saved = (await h.state()).records.job[0]
   assert.equal(saved.startAt, '2026-12-15T14:00:00.000Z')
   assert.equal(saved.endAt, '2026-12-15T14:45:00.000Z')
 
   const {command, ...overlap} = booking
   await h.command(command, {...overlap, assetId: other.id, version: other.version}, {status: 409})
+  const conflict = await form('/app/actions', {...booking, assetId: other.id, version: other.version})
+  assert.equal(conflict.status, 409)
+  const conflictBody = await conflict.text()
+  assert.match(conflictBody, /Same resource and assignee/)
+  assert.match(conflictBody, /title=Initial\+consultation[^"#]*#book/)
+  assert.match(conflictBody, /Return to Matter register/)
   const explicit = await h.command(command, {
     ...overlap, assetId: other.id, version: other.version,
     startAt: '2026-12-15T10:00:00-05:00', endAt: '2026-12-15T11:00:00-05:00',
@@ -94,4 +109,26 @@ test('a business profile supplies branding, matter categories and consultation d
   const current = (await h.state()).records.asset.find(record => record.id === assetId)
   const updated = await h.command('asset.update', {...input, assetId, version: current.version})
   assert.equal(updated.category, 'Wrongful dismissal')
+  const reclassified = await h.command('asset.update', {...input, assetId, version: updated.version, category: 'Workplace investigations'})
+  const updatedHistory = await (await h.request(historyUrl)).text()
+  const bookingEvent = updatedHistory.split('\r\n').find(row => row.includes('"job.book"'))
+  assert.match(bookingEvent, /""category"":""Wrongful dismissal""/)
+  assert.match(bookingEvent, /,"Workplace investigations"$/)
+
+  const backup = await archive(h)
+  await run(async destination => {
+    // The destination retains its own owner, records and generic source profile.
+    const sourceSession = await destination.request('/api/mallet/state', {as: h.owner})
+    assert.equal(sourceSession.status, 401)
+    assert.equal((await destination.request(historyUrl)).status, 404)
+    assert.doesNotMatch(await (await destination.request('/', {as: ''})).text(), /Juniper Legal/)
+
+    await restore(destination, backup)
+    const restored = await destination.state()
+    assert.deepEqual(restored.records.asset.find(record => record.id === assetId), reclassified)
+    assert.deepEqual(restored.records.job.find(record => record.id === saved.id), saved)
+    assert.notEqual(restored.actor.id, state.actor.id)
+    const genericEdit = await destination.command('asset.update', {...input, assetId, version: reclassified.version})
+    assert.equal(genericEdit.category, 'Workplace investigations')
+  })
 }, {plugins: [juniperEdition]}))
