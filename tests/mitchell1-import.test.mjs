@@ -151,3 +151,25 @@ test('Mitchell 1 refuses conflicting or malformed exports and keeps installation
     await other.close()
   }
 }))
+
+test('Mitchell 1 rejects a newly conflicting review before writing any batch', () => run(async h => {
+  const [header, first] = fixture.split('\n')
+  const earlier = inputFor(header + '\n' + first + '\n')
+  const freshRows = Array.from({ length: 10 }, (_, index) =>
+    first.replaceAll('801', String(901 + index)))
+  const changed = first.replaceAll('8/1/2026', '8/9/2026')
+  const overlap = inputFor([header, ...freshRows, changed].join('\n'))
+  const review = await h.api(previewPath, overlap)
+  const earlierReview = await h.api(previewPath, earlier)
+  const job = await h.api(applyPath, { ...earlier, fingerprint: earlierReview.fingerprint })
+  assert.equal(job.state, 'completed')
+
+  const conflict = await h.api(previewPath, overlap, { status: 409 })
+  assert.equal(conflict.error, 'SOURCE_ID_CONTENT_CONFLICT')
+  assert.match(conflict.message, /CSV record 12/)
+  const applyConflict = await h.api(applyPath, { ...overlap, fingerprint: review.fingerprint }, { status: 409 })
+  assert.equal(applyConflict.error, conflict.error)
+  assert.deepEqual((await h.state()).records.asset.map(asset => asset.identifier), ['MTL-801'])
+  const db = await h.mf.getD1Database('DB')
+  assert.equal((await db.prepare('SELECT count(*) AS count FROM ik_jobs').first()).count, 1)
+}))

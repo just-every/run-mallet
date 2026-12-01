@@ -1,7 +1,7 @@
 import { resumeD1Import, applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, undoD1Import, type D1Database } from '../../modules/import-kit/src/d1/index.ts'
 import { stored, boundary } from '../../modules/import-kit/src/d1/jobs.ts'
 import { readAtomic } from '../../modules/import-kit/src/d1/database.ts'
-import { d1RequestContext, type ImportPlan, type Json } from '../../modules/import-kit/src/d1/index.ts'
+import { canonicalJson, d1RequestContext, sha256, type ImportPlan, type Json, type TargetRow } from '../../modules/import-kit/src/d1/index.ts'
 import { assetTargets } from './targets.ts'
 import { authorize, destination, importContext, principalId } from './context.ts'
 import { kitName, snapshotSource, sourceLinks } from './snapshots.ts'
@@ -9,6 +9,39 @@ import { mitchellBinding, mitchellFormat, mitchellLinks, mitchellName, mitchellS
 import { reject, type ApplyInput, type ImportActor, type ImportAuthority, type ImportJournal, type ImportPreview, type MoveInInput } from './types.ts'
 
 const linksFor = (plan: ImportPlan) => plan.namespace === mitchellBinding.namespace ? mitchellLinks(plan) : sourceLinks(plan)
+const operationKey = (plan: ImportPlan) => `mallet-move-in:${plan.fingerprint}`
+
+/** Reject known conflicts anywhere in a new CSV before any batch can write. */
+async function checkMitchellReview(db: D1Database, plan: ImportPlan, native: TargetRow[]) {
+  const existingJob = await db.prepare('SELECT id FROM ik_jobs WHERE destination=? AND principal_id=? AND operation_key=?')
+    .bind(plan.destination, plan.principalId, operationKey(plan)).first()
+  if (existingJob) return
+
+  const sources = await db.prepare(`SELECT s.identity, s.source_hash, p.record_json
+    FROM ik_sources s
+    LEFT JOIN ik_provenance p ON p.source_identity=s.identity AND p.destination=? AND p.reversed=0
+    WHERE s.identity IN (SELECT value FROM json_each(?))`)
+    .bind(plan.destination, JSON.stringify(plan.entries.map(entry => entry.identity)))
+    .all<{ identity: string; source_hash: string; record_json: string | null }>()
+  const bySource = new Map(sources.results.map(source => [source.identity, source]))
+  const byTarget = new Map(native.map(row => [row.targetId, row]))
+  for (const entry of plan.entries) {
+    const effect = entry.effects[0]
+    if (!effect) continue
+    const row = entry.source.location.row
+    const source = bySource.get(entry.identity)
+    const target = byTarget.get(effect.targetId)
+    if (source && source.source_hash !== entry.source.payloadHash)
+      reject('SOURCE_ID_CONTENT_CONFLICT', `CSV record ${row} differs from a previously imported vehicle. Review the earlier import and exclude the overlapping vehicle from this file.`)
+    if (!source && target)
+      reject('TARGET_REVISION_CONFLICT', `CSV record ${row} matches an existing workshop vehicle. This import cannot replace it.`)
+    if (source) {
+      const prior = source.record_json ? JSON.parse(source.record_json) : null
+      if (!target || !prior || target.revision !== prior.appliedRevision || sha256(canonicalJson(target.value)) !== prior.valueHash)
+        reject('NATIVE_EDIT_CONFLICT', `CSV record ${row} matches a vehicle that changed after import. Exclude it to preserve the workshop changes.`)
+    }
+  }
+}
 
 async function prepare(db: D1Database, actor: ImportActor, input: MoveInInput, authority: ImportAuthority) {
   await authorize(db, actor, authority)
@@ -17,11 +50,14 @@ async function prepare(db: D1Database, actor: ImportActor, input: MoveInInput, a
   const context = d1RequestContext(importContext(db, actor, authority, mitchell ? mitchellBinding : undefined))
   const plan = await planD1Import(source, mapping, context)
   const native = await assetTargets.list(context.storage.database, context.destination)
+  const byIdentifier = new Map(native.map(row => [String((row.value as Record<string, Json>).identifier).toLowerCase(), row.targetId]))
   for (const effect of plan.entries.flatMap(entry => entry.effects)) {
     const identifier = String((effect.value as Record<string, Json>).identifier).toLowerCase()
-    if (native.some(row => row.targetId !== effect.targetId && String((row.value as Record<string, Json>).identifier).toLowerCase() === identifier))
-      reject('IMPORT_DUPLICATE_IDENTIFIER', 'A vehicle on file already uses an imported plate or VIN.')
+    const existing = byIdentifier.get(identifier)
+    if (existing !== undefined && existing !== effect.targetId)
+      reject('IMPORT_DUPLICATE_IDENTIFIER', 'A vehicle on file already uses an imported identifier.')
   }
+  if (mitchell) await checkMitchellReview(context.storage.database, plan, native)
   await authorize(context.storage.database, actor, authority)
   return { plan, context, name: mitchell ? mitchellName : kitName }
 }
@@ -40,7 +76,7 @@ export async function apply(db: D1Database, actor: ImportActor, input: ApplyInpu
   if (plan.fingerprint !== input.fingerprint) reject('IMPORT_REVIEW_CHANGED', 'The import file or snapshots changed. Preview and review the new fingerprint.')
   if (plan.diagnostics.some(item => item.severity === 'error')) reject('IMPORT_DIAGNOSTICS', 'Resolve the preview errors before applying.')
   context.reviewedFingerprint = input.fingerprint
-  context.operationKey = `mallet-move-in:${input.fingerprint}`
+  context.operationKey = operationKey(plan)
   const job = await createD1ImportJob(plan, context)
   return applyD1ImportBatches(job.id, context)
 }
