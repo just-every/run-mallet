@@ -5940,7 +5940,7 @@
       "executable": false
     },
     "tests/support/service-agreements-journey.mjs": {
-      "sha256": "7455bc218c8802c979ad3a4394c0371717d2cca43e2315f07a3e30cea56370b9",
+      "sha256": "36a61e64ba4b5e1f95e3a3a867f294d81d9ee1e03802dbd5c7d04d39499c142b",
       "executable": false
     },
     "tests/support/shop-api-journey.mjs": {

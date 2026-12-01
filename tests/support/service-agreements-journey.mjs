@@ -15,20 +15,24 @@ export async function serviceAgreementsJourney(h){
  const vehicle=async(label,to)=>link(await h.command('asset.create',{customerName:to.name,label,identifier:label}),to)
  const van=await vehicle('Van 1',account),secondVan=await vehicle('Van 2',account),outside=await vehicle('Other van',otherAccount)
  const plan={accountId:account.id,assetIds:[van.id,secondVan.id],firstPeriod:'2026-11',name:'Field service plan',coveredService:'Oil change',feeCents:14550,visitsPerVehicle:1}
- const submit=async(command,input,target)=>{
+ let owner=h.owner
+ const postForm=(command,input)=>{
   const data=new URLSearchParams({command})
   for(const [key,value] of Object.entries(input))for(const item of [].concat(value))data.append(key,item)
-  const response=await h.mf.dispatchFetch(h.origin+'/app/actions',{method:'POST',redirect:'manual',headers:{cookie:h.owner,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:data.toString()})
+  return h.mf.dispatchFetch(h.origin+'/app/actions',{method:'POST',redirect:'manual',headers:{cookie:owner,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:data.toString()})
+ }
+ const assertRedirect=async(response,target)=>{
   assert.equal(response.status,303,await response.text())
   assert.equal(response.headers.get('location'),target)
  }
+ const submit=async(command,input,target)=>assertRedirect(await postForm(command,input),target)
  const receivables='/app/receivables?accountId='+account.id
  const html=async(path,options)=>{
-  const response=await h.request(path,options)
+  const response=await h.request(path,{as:owner,...options})
   assert.equal(response.status,200)
   return response.text()
  }
- const refuses=async(command,input,error,options={})=>assert.equal((await h.command(command,input,{status:409,...options})).error,error)
+ const refuses=async(command,input,error,options={})=>assert.equal((await h.command(command,input,{as:owner,status:409,...options})).error,error)
  const records=async()=>(await h.state()).records
  const mailBefore=h.messages.length
  assert.match(await html(receivables),/Enroll vehicles/)
@@ -68,14 +72,13 @@ export async function serviceAgreementsJourney(h){
 
  // Concurrent requests can meet the command store's version fence. Retrying
  // either one must resolve to the same durable redemption.
- const results=await Promise.all(Array.from({length:2},()=>h.request('/api/mallet/commands',{method:'POST',body:{command:'agreement.redeemVisit',input:redemption}})))
- const visit=await h.command('agreement.redeemVisit',redemption)
+ const results=await Promise.all(Array.from({length:2},()=>postForm('agreement.redeemVisit',redemption)))
+ assert.ok(results.some(response=>response.status===303))
  for(const response of results){
-  const value=await response.json()
-  if(response.status===200)assert.deepEqual(value,visit)
-  else {assert.equal(response.status,409);assert.equal(value.error,'CONCURRENT_CHANGE')}
+  if(response.status===303)await assertRedirect(response,repair)
+  else {assert.equal(response.status,409);assert.match(await response.text(),/Data or session authority changed/)}
  }
- await submit('agreement.redeemVisit',redemption,repair)
+ const visit=await h.command('agreement.redeemVisit',redemption)
  assert.deepEqual((await records()).serviceAgreementRedemption,[visit])
  assert.match(await html(repair),/Covered visit redeemed for 2026-11/)
  assert.equal((await records()).event.filter(event=>event.kind==='agreement.redeemVisit').length,1)
@@ -96,24 +99,32 @@ export async function serviceAgreementsJourney(h){
  const supplement=await h.command('estimate.prepare',{jobId:job.id,version:await jobVersion(),supplement:true,reason:'Separate customer decision for the cabin filter',lines:[extra]})
  await work(await authorise(h,supplement),supplement.revisions[0].lines[0])
 
+ await h.setClock('2026-12-01T12:00:00Z')
+ owner=await h.signInAs('owner@example.test')
+ assert.match(await html(receivables),/Next billing month 2026-12/)
+ await submit('agreement.prepareDraft',december,receivables+'#service-agreements')
+ const secondDraft=await h.command('agreement.prepareDraft',december,{as:owner})
+ assert.equal(secondDraft.period,'2026-12')
+ assert.notEqual(secondDraft.id,draft.id)
+ assert.equal(secondDraft.feeCents,draft.feeCents)
+
  await submit('agreement.cancel',{agreementId:agreement.id},receivables+'#service-agreements')
  await refuses('agreement.redeemVisit',{...november,jobId:secondJob.id,version:secondJob.version},'AGREEMENT_CANCELED')
- assert.deepEqual(await h.command('agreement.prepareDraft',november),draft,'Replay after cancellation returns the old draft')
+ assert.deepEqual(await h.command('agreement.prepareDraft',november,{as:owner}),draft,'Replay after cancellation returns the old draft')
  const canceled=await html(receivables)
  assert.match(canceled,/Canceled/)
  assert.match(canceled,/Billing drafts for review/)
  assert.doesNotMatch(canceled,/Prepare billing draft/)
  assert.equal(h.messages.length,mailBefore)
- const statement=await h.api('/api/mallet/receivables?accountId='+account.id)
+ const statement=await h.api('/api/mallet/receivables?accountId='+account.id,undefined,{as:owner})
  assert.equal(statement.outstandingCents,0,'A billing draft creates no receivable')
 
  // Advance to when the following draft would have become due.
- const nextClock='2026-12-01T12:00:00Z'
- await h.setClock(nextClock)
- const decemberOwner=await h.signInAs('owner@example.test')
- await refuses('agreement.prepareDraft',december,'AGREEMENT_CANCELED',{as:decemberOwner})
- const current=await h.state({as:decemberOwner})
- assert.deepEqual(current.records.serviceAgreementDraft,[draft])
+ await h.setClock('2027-01-01T12:00:00Z')
+ owner=await h.signInAs('owner@example.test')
+ await refuses('agreement.prepareDraft',{agreementId:agreement.id,period:'2027-01'},'AGREEMENT_CANCELED')
+ const current=await h.state({as:owner})
+ assert.deepEqual(current.records.serviceAgreementDraft.sort((a,b)=>a.period.localeCompare(b.period)),[draft,secondDraft])
  assert.deepEqual(current.records.serviceAgreementRedemption,[visit])
  assert.equal(current.records.invoice?.length??0,0)
  assert.equal(current.records.payment?.length??0,0)
@@ -124,6 +135,8 @@ export async function serviceAgreementsJourney(h){
   await h.setClock(agreementClock)
   await restore(fresh,await archive(h))
   const recovered=(await fresh.state()).records
-  for(const kind of ['serviceAgreement','serviceAgreementDraft','serviceAgreementRedemption'])assert.deepEqual(recovered[kind],current.records[kind])
+  assert.deepEqual(recovered.serviceAgreement,current.records.serviceAgreement)
+  assert.deepEqual(recovered.serviceAgreementRedemption,[visit])
+  assert.deepEqual(recovered.serviceAgreementDraft.sort((a,b)=>a.period.localeCompare(b.period)),[draft,secondDraft])
  }finally{await fresh.close()}
 }
