@@ -692,7 +692,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "800573920de5173e996768577e0b5319ac3221db1333a843e7904f8f40431e03",
+      "sha256": "07234303d46ff15f39c6906a2fb576e8c16372da50f3ff6da16df5a73bdb5a90",
       "executable": false
     },
     "docs/operations.md": {
@@ -1976,7 +1976,7 @@
       "executable": false
     },
     "src/mallet/imports/service.ts": {
-      "sha256": "e58b774bc56c4ed09b530153ef55fbad68e1d5e1c6542f2a1acee9cd6fab0a0e",
+      "sha256": "057ef1c048c044e8c5d8d99663686cf19e7f82d467bc9d06e1b1d8585b47224a",
       "executable": false
     },
     "src/mallet/imports/shopmonkey-xlsx.ts": {
@@ -2892,7 +2892,7 @@
       "executable": false
     },
     "src/mallet/ui/shopmonkey-import.ts": {
-      "sha256": "1af12041765aa657da294f3bca97ed00751b335b79c5353b75fabd0181a7ad46",
+      "sha256": "772339badc962c76419007d5c309561bf57387e31c40c779b373269d47d48ed4",
       "executable": false
     },
     "src/mallet/ui/special-parts.ts": {
@@ -5952,7 +5952,7 @@
       "executable": false
     },
     "tests/support/shopmonkey-import-journey.mjs": {
-      "sha256": "2492c1c8afa30d120b402e6e67e04ef1d3fbb8acfbb58e232474826435d3e1e6",
+      "sha256": "4d3d080fc72e3a76dbd3540fe12b098f623c2fe3226d9d57c7f1879d0faa7ec4",
       "executable": false
     },
     "tests/support/special-part-journey.mjs": {

@@ -11,10 +11,14 @@ import { reject, type ApplyInput, type ImportActor, type ImportAuthority, type I
 type WorkbookInput = { shopmonkeyWorkbook: unknown }
 const operationKey = (fingerprint: string) => `mallet-move-in:${fingerprint}`
 
-async function reviewShopmonkey(db: D1Database, plan: ImportPlan) {
-  const job = await db.prepare('SELECT id FROM ik_jobs WHERE destination=? AND principal_id=? AND operation_key=?')
-    .bind(plan.destination, plan.principalId, operationKey(plan.fingerprint)).first()
-  if (job) return
+async function reviewShopmonkey(db: D1Database, plan: ImportPlan): Promise<ImportPreview['diagnostics']> {
+  const job = await db.prepare('SELECT state FROM ik_jobs WHERE destination=? AND principal_id=? AND operation_key=?')
+    .bind(plan.destination, plan.principalId, operationKey(plan.fingerprint)).first<{state: string}>()
+  if (job) {
+    if (['undoing', 'undone', 'rolling_back', 'rolled_back'].includes(job.state))
+      return [{ severity: 'error', code: 'SHOPMONKEY_JOB_REVERSAL', message: 'This exact workbook has a reversed or reversing import job. Review the existing job in the journal.' }]
+    return [{ severity: 'warning', code: 'SHOPMONKEY_EXISTING_JOB', message: `This exact workbook has an import job (${job.state}). Reapplying it creates no second job.` }]
+  }
   const { results: prior } = await db.prepare(`SELECT s.identity,s.source_hash,s.effects_hash,s.mapping_version,
       r.value,m.import_revision,json_extract(p.record_json,'$.appliedRevision') AS applied_revision
     FROM json_each(?) incoming JOIN ik_sources s ON s.identity=incoming.value
@@ -33,6 +37,7 @@ async function reviewShopmonkey(db: D1Database, plan: ImportPlan) {
         canonicalJson(JSON.parse(before.value)) !== canonicalJson(entry.effects[0].value))
       reject('SHOPMONKEY_NATIVE_CONFLICT', `The vehicle in row ${entry.source.location.row} has changed in Mallet. Review the existing vehicle and exclude that row before applying.`)
   }
+  return claimed.size ? [{ severity: 'warning', code: 'SHOPMONKEY_REUSED', message: `Reuses ${claimed.size} vehicle registrations from earlier imports.` }] : []
 }
 
 async function prepare(db: D1Database, actor: ImportActor, input: SnapshotInput | WorkbookInput, authority: ImportAuthority) {
@@ -46,7 +51,7 @@ async function prepare(db: D1Database, actor: ImportActor, input: SnapshotInput 
   const { source, mapping } = isWorkbook ? shopmonkeySource(input.shopmonkeyWorkbook) : snapshotSource(input)
   const requestContext = d1RequestContext(context)
   const plan = await planD1Import(source, mapping, requestContext)
-  if (isWorkbook) await reviewShopmonkey(requestContext.storage.database, plan)
+  const notes = isWorkbook ? await reviewShopmonkey(requestContext.storage.database, plan) : []
   const native = await assetTargets.list(requestContext.storage.database, requestContext.destination)
   for (const effect of plan.entries.flatMap(entry => entry.effects)) {
     const identifier = String((effect.value as Record<string, Json>).identifier).toLowerCase()
@@ -54,7 +59,7 @@ async function prepare(db: D1Database, actor: ImportActor, input: SnapshotInput 
       reject('IMPORT_DUPLICATE_IDENTIFIER', 'A vehicle on file already uses an imported plate or VIN.')
   }
   await authorize(requestContext.storage.database, actor, authority)
-  return { plan, context: requestContext, name: isWorkbook ? shopmonkey.name : kitName }
+  return { plan, context: requestContext, name: isWorkbook ? shopmonkey.name : kitName, notes }
 }
 
 function links(plan: ImportPreview['plan']) {
@@ -64,17 +69,19 @@ function links(plan: ImportPreview['plan']) {
 
 /** SELECT-only, including Base's current-authority fences. */
 export async function preview(db: D1Database, actor: ImportActor, input: SnapshotInput | WorkbookInput, authority: ImportAuthority): Promise<ImportPreview> {
-  const { plan, name } = await prepare(db, actor, input, authority)
-  return { name, fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: plan.diagnostics, links: links(plan), plan }
+  const { plan, name, notes } = await prepare(db, actor, input, authority)
+  return { name, fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: [...plan.diagnostics, ...notes], links: links(plan), plan }
 }
 
 /** Repeat the identical approved payload to resume a bounded apply batch. */
 export async function apply(db: D1Database, actor: ImportActor, input: ApplyInput | (WorkbookInput & { fingerprint: string }), authority: ImportAuthority) {
   if (typeof input?.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(input.fingerprint))
     reject('IMPORT_APPROVAL', 'Supply the exact fingerprint reviewed in preview.', 400)
-  const { plan, context } = await prepare(db, actor, input, authority)
+  const { plan, context, notes } = await prepare(db, actor, input, authority)
   if (plan.fingerprint !== input.fingerprint) reject('IMPORT_REVIEW_CHANGED', 'The input changed. Preview and review the new fingerprint.')
   if (plan.diagnostics.some(item => item.severity === 'error')) reject('IMPORT_DIAGNOSTICS', 'Resolve the preview errors before applying.')
+  const refusal = notes.find(item => item.severity === 'error')
+  if (refusal) reject(refusal.code, refusal.message)
   if (plan.namespace === shopmonkey.namespace && !plan.counts.effects) reject('IMPORT_EMPTY', 'There are no vehicles to apply. Review the skipped rows and export again.', 400)
   context.reviewedFingerprint = input.fingerprint
   context.operationKey = operationKey(input.fingerprint)

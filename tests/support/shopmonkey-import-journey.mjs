@@ -52,7 +52,7 @@ export async function shopmonkeyImportJourney() {
       const review = await htmlRequest(shop, uploadPath, upload)
       const html = await review.text()
       assert.equal(review.status, 200, html.match(/<p role="alert">([^<]+)</)?.[1])
-      assert.match(html, /11 vehicles to import/)
+      assert.match(html, /11 vehicles in this review/)
       assert.match(html, /Row 10: Skipped/)
       const plan = await shop.api(shopmonkeyApi + '/preview', input)
       assert.match(html, new RegExp(plan.fingerprint))
@@ -150,11 +150,14 @@ export async function shopmonkeyImportJourney() {
       assert.equal((await shop.api(shopmonkeyApi + '/preview', different, { status: 409 })).error, 'SHOPMONKEY_SOURCE_CONFLICT')
       const overlap = workbookInput([columnNames, firstInvoice])
       const overlapPlan = await shop.api(shopmonkeyApi + '/preview', overlap)
+      assert.ok(overlapPlan.diagnostics.some(item => item.code === 'SHOPMONKEY_REUSED'))
       const overlapJob = await shop.api(shopmonkeyApi + '/apply', { ...overlap, fingerprint: overlapPlan.fingerprint })
       assert.equal(overlapJob.state, 'completed')
+      assert.ok((await shop.api(shopmonkeyApi + '/preview', overlap)).diagnostics.some(item => item.code === 'SHOPMONKEY_EXISTING_JOB'))
       assert.deepEqual(await assets(shop), records)
       await shop.api(api + '/undo', { id: overlapJob.id })
       assert.deepEqual(await assets(shop), records, 'Undoing a reused row preserves the original registration')
+      assert.ok((await shop.api(shopmonkeyApi + '/preview', overlap)).diagnostics.some(item => item.code === 'SHOPMONKEY_JOB_REVERSAL'))
 
       const recovery = await installation()
       try {
@@ -175,6 +178,26 @@ export async function shopmonkeyImportJourney() {
         }
         assert.equal(reversal.status, 409)
         assert.ok((await assets(recovery)).some(item => item.id === asset.id && item.visits.includes(visit.id)))
+        const currentAsset = (await assets(recovery)).find(item => item.id === asset.id)
+        const contact = await recovery.command('contact.save', { name: asset.customerName, communication: 'none' })
+        const account = await recovery.command('customer.save', {
+          name: asset.customerName, kind: 'person', contactIds: [contact.id],
+          payerId: contact.id, billingContactId: contact.id, taxStatus: 'unknown',
+        })
+        await recovery.command('customer.linkAsset', {
+          assetId: currentAsset.id, version: currentAsset.version, customerId: account.id,
+          customerVersion: account.version, reason: 'Reviewed source customer and vehicle',
+        })
+        const exported = await recovery.command('customer.export', { customerId: account.id })
+        assert.deepEqual(exported.imports.find(item => item.job.id === jobId).originals, journal.originals)
+        const categories = ['personal', 'import']
+        const retention = await recovery.command('retention.preview', { customerId: account.id, categories })
+        const erasure = await recovery.command('customer.erase', {
+          customerId: account.id, categories, fingerprint: retention.fingerprint, consent: true,
+          confirm: 'ERASE', reason: 'Verified customer erasure request', consentEvidence: 'Synthetic signed request',
+        })
+        assert.ok(erasure.importReceipts.length > 0)
+        assert.equal((await recovery.api(api + '/journal?id=' + jobId)).originals[0].original.status, 'unavailable')
       } finally {
         await recovery.close()
       }
