@@ -56,6 +56,8 @@ export async function disputeJourney(h) {
  }
  const workspace=await h.request('/app/staff',{as})
  assert.ok((await workspace.text()).includes(path),'The manager can open payment evidence from the staff workspace')
+ const invoicePage=await h.request('/app/invoices/'+first.invoice.id)
+ assert.ok((await invoicePage.text()).includes(`href="${path}#chargeback-evidence">Chargeback evidence`),'The owner can open evidence from the invoice')
  assert.equal((await h.request(path,{as:advisor.cookie})).status,403)
  assert.equal((await h.request('/app/stripe',{as})).status,403,'Evidence access does not permit collecting Stripe payments')
  assert.match(await page(),/Chargeback evidence packets/)
@@ -127,6 +129,10 @@ export async function disputeJourney(h) {
  assert.equal(plain.headers.get('content-type'),'text/plain; charset=utf-8')
  const plainText=await plain.text()
  assert.match(plainText,/Signed paper estimate in workshop custody, reference CB-20/)
+ await db.prepare("UPDATE mallet_records SET value=json_set(value,'$.location','other-shop') WHERE kind='invoice' AND id=?").bind(first.invoice.id).run()
+ assert.equal((await h.request(download,{as})).status,404)
+ assert.equal((await h.request(download+'?format=text',{as})).status,404)
+ await db.prepare("UPDATE mallet_records SET value=json_remove(value,'$.location') WHERE kind='invoice' AND id=?").bind(first.invoice.id).run()
 
  await h.command('invoice.export',{invoiceId:first.invoice.id,version:first.invoice.version})
  assert.equal((await post(approval)).status,303)
