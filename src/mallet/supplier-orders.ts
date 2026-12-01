@@ -1,6 +1,7 @@
-import {bump,event,expectVersion,fail,find,put,rows,text,who,type Handler,type State,type Row} from './model'
+import {bump,choice,event,expectVersion,fail,find,integer,put,rows,text,who,type Context,type Handler,type State,type Row} from './model'
 import {amount} from './inventory'
 import {purchasing} from './purchasing'
+import {instant} from './workshop'
 export const supplierOrderCommands=['purchase.retainComparison','purchase.cart','purchase.claimOrder','purchase.claimAction','purchase.orderOutcome']
 export const internalSupplierCommands=['purchase.retainComparison','purchase.claimOrder','purchase.claimAction','purchase.orderOutcome']
 export function supplierSubmission(s:State,poId:string){return rows(s,'purchaseSubmission').find(r=>r.purchaseId===poId)}
@@ -56,4 +57,25 @@ export const supplierOrders:Handler=(c,command,p)=>{
  const history={...outcome,at:c.now,by:who(c)}
  if(JSON.stringify(submission.history.at(-1)?.receipt)===JSON.stringify(outcome.receipt)&&submission.status===outcome.status)return submission
  const saved=bump(c.s,'purchaseSubmission',submission,{status:outcome.status,orderId:outcome.orderId??submission.orderId,history:[...submission.history,history]});event(c,command,submission.jobId,submission.id,{status:outcome.status,orderId:saved.orderId});return saved
+}
+
+/** A quote transcribed by staff. Provider carts use their separate gateway contract. */
+export type StaffPartQuote = ReturnType<typeof staffPartQuote>
+export function staffPartQuote(c:Context, part:Row, asset:Row, p:any) {
+ const item=find(c.s,'stockItem',p.itemId)
+ const unitCents=integer(p.unitCents,'supplier unit cost',0,100_000_000)
+ const taxCents=integer(p.taxCents,'supplier tax',0,100_000_000),freightCents=integer(p.freightCents,'supplier freight',0,100_000_000)
+ const totalCents=integer(Math.round(part.charge.quantityMilli*unitCents/1000)+taxCents+freightCents,'total spend',0,1_000_000_000)
+ const eta=instant(p.eta,'quoted ETA'),cutoffAt=instant(p.cutoffAt,'supplier cutoff')
+ if(eta<=c.now||cutoffAt<=c.now||cutoffAt>eta)fail('INPUT','Enter a future cutoff no later than the quoted ETA.',null,400)
+ return {
+  id:crypto.randomUUID(),itemId:item.id,itemVersion:item.version,sku:item.sku,name:item.name,unit:item.unit,assetVersion:asset.version,
+  supplier:text(p.supplier,'supplier',200),reference:text(p.reference,'supplier quote reference',200),
+  fitment:choice(p.fitment,['fits','incompatible','unverified'] as const,'fitment'),
+  quality:choice(p.quality,['meets','fails','unverified'] as const,'quality and warranty'),
+  evidence:text(p.evidence,'quote, fitment and warranty evidence',2000),
+  availableMilli:amount(p.availableQuantity,'available quantity',true),unitCents,taxCents,freightCents,totalCents,eta,cutoffAt,
+  customerUnitCents:p.customerUnitCents==null?part.charge.unitCents:integer(p.customerUnitCents,'customer unit price'),
+  by:who(c),at:c.now,
+ }
 }

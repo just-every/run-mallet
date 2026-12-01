@@ -1,3 +1,4 @@
+import {assertAlternativeDecision} from './part-alternatives'
 import {fleetApproval} from './fleet-authority'
 import {createHash} from 'node:crypto'
 import {bump,choice,event,expectVersion,fail,find,integer,put,text,who,type Handler,type Row} from './model'
@@ -36,6 +37,7 @@ export const approvalLinks:Handler=(c,command,p)=>{
   if(!rev.approval||!estimate.sent.some((s:any)=>s.revision===rev.n))fail('NOT_SENT','This estimate revision was not shared.',null,409)
   if(new Set(approved).size!==approved.length||approved.some((id:string)=>!rev.lines.some((l:Row)=>l.id===id)))fail('INPUT','Approved lines must be unique lines on this exact revision.',null,400)
   const chosen=rev.lines.filter((l:Row)=>approved.includes(l.id))
+  if(chosen.length)assertAlternativeDecision(c.s,estimate)
   validateReplacements(c,job,chosen,estimate.id)
   const line=(l:Row)=>({lineId:l.id,description:l.description,quantity:l.quantity,unitCents:l.unitCents-(l.unitDiscountCents??0),salesTaxCents:l.salesTaxCents,totalCents:l.totalCents})
   const receipt={linkId:link.id,estimateId:estimate.id,jobId:job.id,revision:rev.n,revisionTotalCents:rev.totals.totalCents,approved:chosen.map(line),declined:rev.lines.filter((l:Row)=>!approved.includes(l.id)).map(line),approvedTotals:totals(chosen),typedName,email:link.to,consent:CONSENT,signature:SIGNATURE_LABEL,at:c.now}
@@ -49,7 +51,7 @@ export const approvalLinks:Handler=(c,command,p)=>{
  }
  if(!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','An owner or service advisor sends approval links.',null,403)
  if(command==='approvalLink.create') {
-  const estimate=find(c.s,'estimate',p.estimateId);expectVersion(estimate,p.version)
+  const estimate=find(c.s,'estimate',p.estimateId);expectVersion(estimate,p.version);assertAlternativeDecision(c.s,estimate)
   const rev=current(estimate),job=find(c.s,'job',estimate.jobId),asset=find(c.s,'asset',job.assetId)
   if(integer(p.revision,'revision',1)!==rev.n)fail('REVISION','Use the exact current estimate revision.',{current:rev.n})
   if(!rev.approval||estimate.authorisation||!['approved','sent'].includes(estimate.status))fail('NOT_APPROVED','A person must approve this exact undecided revision before it is sent.')

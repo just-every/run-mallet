@@ -62,6 +62,10 @@ function replacementTarget(c: Context, job: Row, line: ScopedLine, excludeEstima
   if (revision !== rev.n) fail('REVISION', 'A replacement must name the exact authorized source revision.', { estimateId, current: rev.n })
   const original = (rev.lines as ScopedLine[]).find(l => l.id === lineId)
   if (!original || !estimate.authorisation.lineIds.includes(lineId)) fail('REPLACEMENT_SCOPE', 'The customer must have authorized the line being replaced.')
+  if ((c.s.records.specialPart??[]).some(part=>part.jobId===job.id&&!part.receipt&&(
+    part.alternative?.estimateId===estimate.id&&part.alternative.lineId===lineId||
+    part.estimateId===estimate.id&&part.lineId===lineId&&(c.s.records.purchaseOrder??[]).some(po=>po.id===part.alternative?.purchaseId&&po.approval&&!po.shortClose)
+  ))) fail('ALTERNATIVE_ORDERED','Review the substitute purchase and receiving records before replacing this line.')
   if (original.kind !== line.kind) fail('REPLACEMENT_SCOPE', 'A replacement must keep the original part or labor kind.')
   if (quantityMilli !== line.quantityMilli) fail('REPLACEMENT_QUANTITY', 'The replacement quantity must equal the new line quantity.')
   return { estimate, original, ref: { estimateId, revision, lineId, quantityMilli } }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { preparePrompts } from './prompts.mjs'
+import { seedBackorder } from '../support/part-alternatives-journey.mjs'
 import { randomUUID } from 'node:crypto'
 
 export function personDoor({ request, origin, cookie }) {
@@ -40,6 +41,14 @@ export async function revisionFixtures(context) {
 export default async function prepare(context) {
  const { phase, request, origin, cookie } = context
  try { if (phase === 'autonomous') await preparePrompts(context) } catch (error) { console.error('Prompt preparation assertion:', error.message); throw error }
+ if (['autonomous','held'].includes(phase)) {
+  const json = personDoor(context)
+  const { refs, reference, shipTo } = await seedBackorder({
+   command: (command,input) => json('/api/mallet/commands',{command,input}),
+   state: () => json('/api/mallet/state'),
+  },phase==='held'?72:48)
+  return { values: { backorder: { ...refs, reference, shipTo } } }
+ }
  if (phase !== 'replay') return { values: {} }
  const json = async (path, body) => {
   const response = await request(origin + path, { method: body === undefined ? 'GET' : 'POST', redirect: 'manual',

@@ -267,6 +267,10 @@ function formInput(data:FormData) {
  if(input.command==='handoff.propose')input.keepHelper=data.get('keepHelper')==='yes'
  if(input.command==='chasePolicy.save'){input.linkDays=Number(input.linkDays);input.reminderDays=String(input.reminderDays??'').split(',').map(d=>d.trim()).filter(Boolean).map(Number)}
  if(input.command.startsWith('specialPart.')){if(input.partVersion!==undefined)input.partVersion=Number(input.partVersion);if(input.source){let source:any;try{source=JSON.parse(input.source)}catch{throw new HttpError(400,'invalid_source')};input.estimateId=source.estimateId;input.revision=source.revision;input.lineId=source.lineId}}
+ if(input.command==='specialPart.quote'){
+  input.availableQuantity=Number(input.availableQuantity)
+  for(const key of ['unit','tax','freight','customerUnit'])input[key+'Cents']=input[key+'Usd']===''?null:Math.round(Number(input[key+'Usd'])*100)
+ }
  if(['payRate.set','costRate.set'].includes(input.command)){input.centsPerHour=Math.round(Number(input.rate)*100);delete input.rate}
  reportFormInput(data,input)
  calendarFormInput(data,input);waitlistFormInput(data,input)
@@ -499,6 +503,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(['chasePolicy.save','chaseOptOut.record','chaseOptOut.lift'].includes(command)||command==='chaseTask.resolve'&&!input.jobId)return redirect('/app/approvals#'+(command==='chasePolicy.save'?'chase-policy':command==='chaseTask.resolve'?'chase-tasks':'chase-opt-outs'))
    if(command==='approvalChase.recordReply'||command==='chaseTask.resolve')return redirect(`/app/jobs/${encodeURIComponent(String(input.jobId))}#approval-links`)
    if(command==='specialPart.review')return redirect('/app/jobs#special-part-notices')
+   if(command.startsWith('specialPart.'))return redirect('/app/jobs/'+encodeURIComponent(String(input.jobId))+'#special-parts')
    if(command==='promise.timeZone')return redirect('/app/jobs#promise-plan')
    if(command.startsWith('time.')&&!input.jobId)return redirect('/app/time')
    // The saved rate is shown in the period the owner was reviewing, not silently today's.

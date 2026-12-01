@@ -17,7 +17,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 9 | RO 4127 · VIN decoded · 62,100 mi | `VEH-001` missing; `VEH-002` done | partial |
 | 10 | Inspection · 2 red, 3 yellow · texted to Dana Brooks | `DVI-001` done; `DVI-003` partial; `MSG-001` missing | partial |
 | 11 | Front brakes approved · cabin filter declined → due at 67,000 mi | `ESTIMATE-001` partial; `EST-005` done | partial |
-| 12 | Pads backordered at Worldpac → PartsTech +$8.40 · Dana re-approved 10:05 | `ADV-004` missing; `BUY-003` missing; `BUY-005` missing; `ESTIMATE-001` partial | partial |
+| 12 | Pads backordered at Worldpac → PartsTech +$8.40 · Dana re-approved 10:05 | `ADV-004` partial; `BUY-003` missing; `BUY-005` missing; `ESTIMATE-001` partial | partial |
 | 13 | Bay 3 · Luis Romero · 2.4 hrs sold · promise 5:00 pm · ready 4:10 | `WORKSHOP-001` partial; `FLOW-001` partial; `FLOW-002` done | partial |
 | 14 | Paid by text · $531.70 incl. 7.5% tax | `PAY-003` missing; `TAX-001` partial | partial |
 | 15 | Six-stop day timeline with "Promise 5:00 pm · kept" | `WORKSHOP-001` partial; `FLOW-002` done | partial |
@@ -33,7 +33,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 25 | "Checked by Kayla Ortiz" before it goes out | `ESTIMATE-001` partial; `AGENT-001` partial | partial |
 | 26 | "Dana says yes to the brakes and not now to the filter" (on her phone, signed) | `ESTIMATE-001` partial; `EST-003` done | partial |
 | 27 | Declined work kept with photo and price, due at 67,000 mi | `EST-005` done; `DVI-002` done | done |
-| 28 | "The agent finds pads in stock nearby" | `ADV-004` missing; `BUY-002` done; `BUY-003` missing | partial |
+| 28 | The advisor agent compares staff-recorded quotes, fitment and pickup impact | `ADV-004` partial; `BUY-002` done; `BUY-003` missing | partial |
 | 29 | "reprices the line" | `ESTIMATE-001` partial; `AGENT-001` partial | partial |
 | 30 | "checks Bay 3’s afternoon" | `AGENT-001` partial; `FLOW-002` done | partial |
 | 31 | "Dana re-approves by text" | `EST-003` done; `MSG-001` missing; `ESTIMATE-001` partial | partial |

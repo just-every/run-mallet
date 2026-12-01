@@ -10,6 +10,10 @@ export function purchasingPage(state:any,{delegated=false}:{delegated?:boolean}=
   const status=purchaseStatus(state,po),refs={purchaseId:po.id,version:po.version}
   let body=`<p>${e(po.supplier)} · ${e(po.status)} · Approved spend ${money(po.approval?.totalCents??0)}<br>Prepared total ${money(po.totalCents)} including supplier tax ${money(po.taxCents)} and freight ${money(po.freightCents)}<br>Ship to ${e(po.shipTo)} · Expected ${when(po.expectedAt)}</p>`
   body+='<ul class="list">'+status.lines.map((l:any)=>`<li class="plain"><strong>${e(l.name)}</strong><p>Ordered ${e(l.quantityMilli/1000)} × ${money(l.unitCents)} · Received ${e(l.receivedMilli/1000)} · Backorder ${e(l.backorderMilli/1000)}${l.shortClosedMilli?` · Short-closed ${e(l.shortClosedMilli/1000)}`:''}<br>${l.jobId?(delegated?'Reserved on receipt for waiting repair':`Reserved on receipt for <a href="/app/jobs/${e(l.jobId)}">waiting repair</a>`):'Stock need'}</p></li>`).join('')+'</ul>'
+  if(po.specialPartId&&!delegated){
+   const part=rows(state,'specialPart').find(row=>row.id===po.specialPartId)
+   if(part)body+=`<p><a href="/app/jobs/${e(part.jobId)}#special-parts">Backorder alternatives and customer approval</a></p>`
+  }
   if(!po.approval)body+=form('purchase.approve',area('Spend approval reason','reason','','required'),'Approve spend',refs)
   else body+=`<p>Spend approved by ${e(po.approval.by.name)} · ${when(po.approval.at)} · ${e(po.approval.reason)}</p>`
   if(po.approval&&!po.closed){

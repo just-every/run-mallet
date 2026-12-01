@@ -1,7 +1,8 @@
 import { ToolRefusal, type ToolContext, type ToolDefinition, type JsonSchemaObject } from '../../modules/agent-door/index.ts'
-import { execute, load, MalletError } from '../model'
+import { execute, load, MalletError, type Row, type State } from '../model'
 import { nativeAuthority, preparationActor } from './people.ts'
 import { readRepair, readableState } from './records.ts'
+import { compareAlternatives, selectedPartQuote } from '../part-alternatives'
 import { webhookFamily } from '../webhooks'
 
 const id = { type: 'string', minLength: 1, maxLength: 200 }
@@ -15,7 +16,12 @@ const line = { type: 'object', required: ['kind', 'description', 'quantity', 'un
 const lines = { type: 'array', minItems: 1, maxItems: 100, items: line }
 const object = (properties: JsonSchemaObject['properties'], required: string[] = []): JsonSchemaObject => ({ type: 'object', properties, required, additionalProperties: false })
 const output = { type: 'object', required: ['id', 'version'], properties: { id, version }, additionalProperties: true }
+const substituteCommand = 'specialPart.prepareAlternative'
 const definitions = [
+  { name: 'mallet.advisor.source', command: substituteCommand, scope: 'parts:prepare', kind: 'specialPart', target: 'specialPartId', resource: 'repairs',
+    title: 'Prepare a backordered-part substitute', clauses: ['ADV-004'],
+    schema: object({ jobId: id, version, specialPartId: id, partVersion: version, quoteId: id, reference: id, shipTo: { type: 'string', minLength: 1, maxLength: 2000 } },
+      ['jobId', 'version', 'specialPartId', 'partVersion', 'quoteId', 'reference', 'shipTo']) },
   { name: 'mallet.estimates.prepare', command: 'estimate.prepare', scope: 'estimate:prepare', kind: 'job', target: 'jobId', resource: 'estimates',
     title: 'Prepare an exact estimate', clauses: ['AGENT-001', 'ESTIMATE-001'], schema: object({ jobId: id, version, lines, notes: text, supplement: { type: 'boolean' }, reason: text }, ['jobId', 'version', 'lines']) },
   { name: 'mallet.estimates.revise', command: 'estimate.revise', scope: 'estimate:revise', kind: 'estimate', target: 'estimateId', resource: 'estimates',
@@ -30,12 +36,12 @@ async function target(def: typeof definitions[number], args: Record<string, unkn
   preparationActor(ctx)
   const state = await load(ctx.db)
   const row = state.records[def.kind]?.find(row => row.id === args[def.target])
-  if (!row) throw new ToolRefusal('not_found')
+  if (!row || def.command === substituteCommand && row.jobId !== args.jobId) throw new ToolRefusal('not_found')
   const family = webhookFamily(def.command)
   if (family && state.records.webhookSubscription?.some(subscription => subscription.active && subscription.families.includes(family))) {
     throw new ToolRefusal('queued_effect_not_adopted', 'This preparation would queue a native webhook. Queued webhook execution has not been adopted into the shared Mallet agent door.')
   }
-  return row
+  return { row, state }
 }
 
 const preparations: ToolDefinition[] = definitions.map(def => ({
@@ -46,10 +52,18 @@ const preparations: ToolDefinition[] = definitions.map(def => ({
     // Prices are draft proposals; preparing never moves money or shares a record.
     return [{ class: 'standard', facts: { measure: Array.isArray(args.lines) ? args.lines.length : 1 } }]
   },
-  async target(args, ctx) { const row = await target(def, args, ctx); return { kind: def.kind, id: row.id } },
-  async revision(args, ctx) { return (await target(def, args, ctx)).version },
+  async target(args, ctx) { const { row } = await target(def, args, ctx); return { kind: def.kind, id: row.id } },
+  async revision(args, ctx) { return (await target(def, args, ctx)).row.version },
   async summary(args, ctx) {
-    const row = await target(def, args, ctx)
+    const { row, state } = await target(def, args, ctx)
+    if (def.command === substituteCommand) {
+      const job = state.records.job?.find(job => job.id === row.jobId)
+      if (!job) throw new ToolRefusal('not_found')
+      const quote = nativeResult(() => selectedPartQuote(state, job, row, args.quoteId, new Date().toISOString()))
+      return { target: { id: row.id, name: row.charge.description },
+        items: [`${quote.supplier} · ${quote.sku} · ${row.charge.quantity} ${quote.unit} · USD ${quote.totalCents} cents landed`,
+          `Quoted ETA ${quote.eta} · customer unit price USD ${quote.customerUnitCents} cents`, `Ship to ${args.shipTo} · PO ${args.reference}`] }
+    }
     return { target: { id: row.id, name: String(row.title ?? def.title) },
       items: Array.isArray(args.lines) ? args.lines.map((line: any) => `${line.quantity} × ${line.description}, USD ${line.unitCents} cents per unit`) : [def.title] }
   },
@@ -63,7 +77,7 @@ const preparations: ToolDefinition[] = definitions.map(def => ({
       AND (json_type(r.value,'$.families')<>'array' OR EXISTS(SELECT 1 FROM json_each(r.value,'$.families') WHERE value=?)))`, params: [...native.params, family] } : native
     try {
       const result = await execute(ctx.db, actor, def.command, args, authority)
-      const uri = `mallet://${def.resource}/${def.command === 'dispatch.prepare' ? result.jobId : result.id}`
+      const uri = `mallet://${def.resource}/${def.command === substituteCommand ? args.jobId : def.command === 'dispatch.prepare' ? result.jobId : result.id}`
       ctx.emit(def.command, uri, { id: result.id, version: result.version })
       return { result, resources: [{ uri, name: def.title }] }
     } catch (error) {
@@ -73,7 +87,41 @@ const preparations: ToolDefinition[] = definitions.map(def => ({
   },
 }))
 
+function nativeResult<T>(resolve: () => T): T {
+  try { return resolve() }
+  catch (error) {
+    if (error instanceof MalletError) throw new ToolRefusal(error.code.toLowerCase(), error.message)
+    throw error
+  }
+}
+function backorder(state: State, jobId: unknown, partId: unknown): { job: Row; part: Row } {
+  const job = state.records.job?.find(row => row.id === jobId)
+  const part = state.records.specialPart?.find(row => row.id === partId && row.jobId === jobId)
+  if (!job || !part) throw new ToolRefusal('not_found')
+  return { job, part }
+}
+
 export const nativeTools: ToolDefinition[] = [...preparations, {
+  name: 'mallet.advisor.compareParts', title: 'Compare quotes for a backordered part',
+  description: 'Read staff-recorded fitment, landed costs, open purchase demand and pickup projections for one repair. Projections do not record receipt or change the pickup promise.',
+  scope: 'parts:read', readOnly: true, inputSchema: object({ jobId: id, specialPartId: id }, ['jobId']),
+  outputSchema: { type: 'object', required: ['jobId'] },
+  classes: ['standard'], clauses: ['ADV-004'], untrusted: true,
+  classify: () => [{ class: 'standard', facts: { measure: 1 } }],
+  async run(args, ctx) {
+    preparationActor(ctx)
+    const state = await load(ctx.db)
+    if (!args.specialPartId) {
+      const job = state.records.job?.find(row => row.id === args.jobId)
+      if (!job) throw new ToolRefusal('not_found')
+      const backorders = (state.records.specialPart ?? []).filter(row => row.jobId === job.id && !row.receipt)
+        .map(row => ({ id: row.id, description: row.charge.description, quoteCount: row.quotes?.length ?? 0 }))
+      return { result: { jobId: job.id, backorders } }
+    }
+    const { job, part } = backorder(state, args.jobId, args.specialPartId)
+    return { result: nativeResult(() => compareAlternatives(state, job, part, new Date().toISOString())) }
+  },
+}, {
   name: 'mallet.repairs.list', title: 'List visible repairs', description: 'Current native preparation records, with the sponsor’s assigned-repair restrictions.',
   scope: 'workshop:read', readOnly: true, inputSchema: object({ readyFor: { enum: ['estimate', 'invoice'] } }), outputSchema: { type: 'object', required: ['version', 'records'] },
   classes: ['standard'], clauses: ['AGENT-001', 'WORKSHOP-001'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],

@@ -7,8 +7,8 @@ import { totpCode } from '../support/second-factor.mjs'
 import preparationParity, { beforeStep as parityBefore, afterStep as parityAfter } from './preparation-parity.mjs'
 
 const installations = new Map()
-const writes = ['mallet.dispatch.prepare', 'mallet.estimates.prepare', 'mallet.estimates.revise', 'mallet.invoices.prepare']
-const reads = ['mallet.repairs.list', 'mallet.repairs.read']
+const writes = ['mallet.advisor.source', 'mallet.dispatch.prepare', 'mallet.estimates.prepare', 'mallet.estimates.revise', 'mallet.invoices.prepare']
+const reads = ['mallet.advisor.compareParts', 'mallet.repairs.list', 'mallet.repairs.read']
 const stateOf = state => ({ version: state.version, records: state.records, events: state.events })
 
 const personJson = async (c, path, body) => {
@@ -67,7 +67,7 @@ export async function preparePrompts(c) {
   const malformed = await rpc(c, 'prompts/get', { name: writes[0], arguments: { approved: true } })
   assert.equal(malformed.body.error.code, -32602)
   assert.deepEqual(stateOf(await personJson(c, '/api/mallet/state')), before, 'Listing, retrieval and refused retrieval preserve all business records')
-  console.log(`PROBE BASE-AGENT-013 prompts-${c.phase}: MCP discovery, four retrieved plans and registry comparison -> exact tools, scopes and classes; business records unchanged`)
+  console.log(`PROBE BASE-AGENT-013 prompts-${c.phase}: MCP discovery, retrieved plans and registry comparison -> exact tools, scopes and classes; business records unchanged`)
 }
 
 async function before(c) {
