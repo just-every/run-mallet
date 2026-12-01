@@ -159,7 +159,7 @@ export const counter:Handler=(c,command,p)=>{
   fail('COUNTER_REPLAY','This checkout reference already belongs to different instructions.')
  }
  const drawer=cashierDrawer(c,p.drawerId)
- let quote,accountId:string|null,binId:string,tenders:CounterTender[],saleId:string|null=null,reason:string|null=null
+ let quote,accountId:string|null,binId:string,tenders:CounterTender[],saleId:string|null=null,saleNumber:string|null=null,reason:string|null=null
  if(kind==='sale'){
   quote=saleQuote(c.s,drawer,p.cart)
   if(quote.review!==review)fail('COUNTER_REVIEW','Prices or tax changed. Review the cart again.')
@@ -176,11 +176,12 @@ export const counter:Handler=(c,command,p)=>{
   accountId=sale.accountId
   binId=sale.binId
   saleId=sale.id
+  saleNumber=sale.number
   reason=text(p.reason,'return reason',2000)
   tenders=quote.tenders.map(t=>t.method==='check'?{...t,check:paperCheck(p.check)}:t)
  }
  const number='POS-'+String(rows(c.s,'counterReceipt').length+1).padStart(6,'0')
- const receipt=put(c.s,'counterReceipt',{kind,number,reference,requestHash,drawerId:drawer.id,location:drawer.location,binId,saleId,accountId,reason,
+ const receipt=put(c.s,'counterReceipt',{kind,number,reference,requestHash,drawerId:drawer.id,location:drawer.location,binId,saleId,saleNumber,accountId,reason,
   lines:quote.lines,totals:quote.totals,tenders,cashier:who(c),at:c.now})
  for(const line of quote.lines)moveStock(c,line.id,binId,(kind==='sale'?-1:1)*line.quantityMilli,{kind:'counterReceipt',id:receipt.id},kind==='sale'?'Retail checkout':'Retail return')
  bump(c.s,'counterDrawer',drawer,{})

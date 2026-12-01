@@ -7,13 +7,14 @@ import type { Actor } from '../auth'
 import {e,initials,role,when,LOCAL_TIMES} from './common'
 import {ICONS,icon} from './icons'
 
-export type Section='board'|'jobs'|'customers'|'approvals'|'move-in'|'data'|'tax'|'inventory'
+export type Section='board'|'jobs'|'customers'|'approvals'|'move-in'|'data'|'tax'|'inventory'|'counter'
 // Figures beside a section's name, when the page knows them.
 export type Counts=Partial<Record<Section,number>>
 export type Frame={section?:Section|null,counts?:Counts,subtitle?:string,aside?:string,heading?:boolean,media?:boolean,restore?:boolean,security?:boolean,refresh?:number,liveBoard?:boolean}
 
 const sections:[Section|'settings',string,string,string][]=[
  ['board','/app','Board','board'],['jobs','/app/jobs','Repair orders','document'],['customers','/app/customers','Customers','people'],['approvals','/app/approvals','Approvals','check'],
+ ['counter','/app/counter','Retail counter','document'],
  ['inventory','/app/inventory','Stock & receiving','box'],
  ['move-in','/app/move-in','Move in','box'],['data','/app/data','Data & access','key'],['tax','/app/tax','Shop tax','percent'],['settings','/auth/settings/identity','Sign-in settings','gear'],
 ]
@@ -26,7 +27,7 @@ let restoreHash:Promise<string>|undefined
 let securityHash:Promise<string>|undefined
 
 function rail(actor:Actor,current:Section|null,counts:Counts) {
- const allowed=actor.staff?[['data','/app/staff','Staff workspace','document'],['settings','/app/security','My security','key']] as typeof sections:sections
+ const allowed=actor.staff?[['data','/app/staff','Staff workspace','document'],['settings','/app/security','My security','key']] as typeof sections:sections.filter(([id])=>id!=='counter'||actor.role==='owner'||actor.role==='admin')
  const links=allowed.map(([id,href,label,glyph])=>`<a href="${href}"${id===current?' aria-current="page"':''}>${icon(glyph)}<span>${e(label)}</span>${counts[id as Section]?`<span class="count">${counts[id as Section]}</span>`:''}</a>`).join('')
  return `<aside class="rail"><a class="brand" href="/app"><img src="/brand/mark.svg" alt="" width="40" height="40"><span data-rer-name>Mallet</span></a><nav class="navlinks" aria-label="Main">${links}</nav><div class="profile"><span class="avatar" aria-hidden="true">${e(initials(actor.name))}</span><p><strong>${e(actor.name)}</strong><span>${e(actor.staff?.role??role(actor.role))}</span></p></div></aside>`
 }

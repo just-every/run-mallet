@@ -1,5 +1,6 @@
 import {fail,rows,type Row,type State} from '../model'
 import {totals} from '../money'
+import {signedReceiptTotals} from '../drawer'
 import {shopTimeZone} from '../promise-zone'
 
 const DAY=86_400_000
@@ -56,10 +57,16 @@ export function salesReport(s:State,params:URLSearchParams,now=new Date().toISOS
  const advisorIds=[...new Set([...cohort.map(r=>r.advisor?.id),...completed.map(r=>r.advisor?.id)])].sort()
  const advisors=advisorIds.map(id=>{const sources=completed.filter(r=>r.advisor?.id===id),eligible=sources.filter((r):r is typeof r&{invoice:NonNullable<typeof r.invoice>}=>!!r.invoice&&!r.excluded),netSalesCents=sum(eligible.map(r=>r.invoice.subtotalCents)),funnelSources=cohort.filter(r=>r.advisor?.id===id);return {advisor:cohort.find(r=>r.advisor?.id===id)?.advisor??sources[0]?.advisor??null,netSalesCents,invoicedRepairCount:eligible.length,averageRepairOrderCents:roundedRatio(netSalesCents,eligible.length),closeFunnel:closeSummary(funnelSources),salesSources:sources,funnelSources}})
 
+ const counterSources=rows(s,'counterReceipt').filter(r=>inPeriod(r.at)).map(r=>({
+  id:r.id,number:r.number,kind:r.kind,location:r.location,at:r.at,...signedReceiptTotals(r),
+ })).sort((a,b)=>a.at.localeCompare(b.at)||a.number.localeCompare(b.number))
+ const saleCount=counterSources.filter(r=>r.kind==='sale').length
+ const counter={saleCount,returnCount:counterSources.length-saleCount,...totals(counterSources),sources:counterSources}
+
  return {schema:'mallet-sales-report/v1',currency:'USD',period:{from,to,timeZone,inclusive:true},location:'installation',
   definitions:{sales:'Approved or exported invoices on repairs completed in this period, less all issued credit notes as of this read; pretax after discounts. Refund outcomes are disclosed but never deducted twice. Not cash collected or settled.',completedVehicleCount:'Completed or invoiced repair orders in the period, including those without an approved invoice; fully credited invoices are excluded from car count and the ARO denominator, with their sources retained. Repeat visits count separately.',aro:'Pretax invoice sales divided by completed repairs with an approved or exported invoice; half up to cents; null for no invoices.',approvalRatio:'Customer decisions accepting at least one line divided by all recorded customer decisions in this period; tenths of a percent, half up; null for no decisions.',decisionValues:'Original authorized and declined pretax line values by decision date, including supplements and decisions on later canceled/lost repairs. Subsequent replacements do not rewrite earlier decisions. Not realized sales.',dates:'Inclusive installation-local calendar dates: completion time for sales, customer-decision time for decision values. Open, canceled or lost repairs and draft invoices contribute no sales.',closeFunnel:'Root estimates prepared in the period form one repair cohort. Approval and close divide by estimated, completion by approved, collection by completed. Closed means collection recorded and invoice exported. Current later outcomes are included; supplements are decision sources only.',advisor:'Booking recorder is the accountable advisor until GOV-001 adds advisor roles. Comparison uses identical sales and cohort denominators; original attribution is retained.',limitations:'Multiple locations require SHOP-001; this is not a settlement report.'},
   sales:{completedVehicleCount:completed.filter(r=>!r.excluded).length,invoicedRepairCount:billed.length,completedWithoutApprovedInvoice:completed.filter(r=>!r.invoice).length,netSalesCents,salesTaxCents,grossSalesCents,averageRepairOrderCents:roundedRatio(netSalesCents,billed.length),sources:completed},
-  funnel:{decisionCount:decisions.length,approvedDecisionCount:approved,fullyDeclinedDecisionCount:decisions.length-approved,approvalRatioTenths:roundedRatio(approved,decisions.length,1000),authorizedSubtotalCents:sum(decisions.map(d=>d.authorizedValue.subtotalCents)),declinedSubtotalCents:sum(decisions.map(d=>d.declinedValue.subtotalCents)),sources:decisions},closeFunnel,advisors}
+  funnel:{decisionCount:decisions.length,approvedDecisionCount:approved,fullyDeclinedDecisionCount:decisions.length-approved,approvalRatioTenths:roundedRatio(approved,decisions.length,1000),authorizedSubtotalCents:sum(decisions.map(d=>d.authorizedValue.subtotalCents)),declinedSubtotalCents:sum(decisions.map(d=>d.declinedValue.subtotalCents)),sources:decisions},closeFunnel,advisors,counter}
 }
 export type SalesReport=ReturnType<typeof salesReport>
 const cell=(value:unknown)=>{
@@ -77,6 +84,10 @@ export function salesReportCsv(report:SalesReport):string {
  for(const [key,value]of Object.entries(report.closeFunnel))if(key!=='sources')records.push(['close-summary',key,value])
  for(const source of report.closeFunnel.sources)records.push(['close-source',source.outcome,'',source.jobId,source.jobUrl,source.estimateId,source.decision?.revision,source.preparedAt,'',JSON.stringify({decision:source.decision,completed:source.completed,collected:source.collected,closed:source.closed})])
  for(const source of report.sales.sources)for(const credit of source.credits)records.push(['credit-note',source.excluded?'fully-credited-exclusion':'sales-adjustment','',source.jobId,source.jobUrl,credit.id,'',credit.at,'',credit.reason,'',-credit.totals.subtotalCents,-credit.totals.salesTaxCents,-credit.totals.totalCents])
+ if(report.counter.sources.length){
+  for(const [key,value] of Object.entries(report.counter))if(key!=='sources')records.push(['counter-summary',key,value])
+  for(const r of report.counter.sources)records.push(['counter-'+r.kind,'location',r.location,'','/app/counter/receipts/'+r.id,r.id,'',r.at,'',r.number,'',r.subtotalCents,r.salesTaxCents,r.totalCents])
+ }
  for(const advisor of report.advisors)records.push(['advisor',advisor.advisor?.name,advisor.netSalesCents,'','','','','','',JSON.stringify({advisor:advisor.advisor,closeFunnel:advisor.closeFunnel,averageRepairOrderCents:advisor.averageRepairOrderCents})])
  return records.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n'
 }
