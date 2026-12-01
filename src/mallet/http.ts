@@ -47,9 +47,10 @@ import {replenishmentPage,replenishmentFormInput} from './ui/replenishment'
 import {replenishmentReport} from './stock-replenishment'
 import {taxCustodyPage} from './ui/tax-custody'
 import {jurisdictionReport} from './tax'
-import {invoiceDocumentsPage} from './ui/invoice-documents'
+import {balanceLinkCopy,invoiceDocumentsPage} from './ui/invoice-documents'
 import {documentHtml,internalDocumentCommands} from './invoice-documents'
 import {sendInvoice} from './invoice-document-door'
+import {createInvoiceBalanceLink,invoiceBalanceResponse} from './invoice-balance-door'
 import {assetNativeInput} from './ui/asset-types'
 import {workshopPortabilityResponse} from './portability-door'
 import {timedMalletResponse} from './request-timing'
@@ -258,6 +259,7 @@ function formInput(data:FormData) {
  if(input.command==='tax.suppliesRule'){input.fixedCents=Math.round(Number(input.fixedUsd)*100);input.rateBps=Number(input.rateBps);input.capCents=Math.round(Number(input.capUsd)*100);input.taxable=data.has('taxable')}
  if(input.command==='tax.adjustEstimate'){input.consent=data.has('consent');if(input.feeSource){const source=JSON.parse(input.feeSource);input.feeRuleId=source.id;input.feeVersion=source.version}if(input.discountSource){const source=JSON.parse(input.discountSource);input.discountRuleId=source.id;input.discountVersion=source.version}}
  if(input.command==='invoice.send')input.consent=data.has('consent')
+ if(input.command==='invoice.createBalanceLink')input.version=Number(input.version)
  if(input.command==='tax.configure'){input.ratePercent=String(input.ratePercent??'').trim()===''?null:Number(input.ratePercent);input.partsTaxable=data.has('partsTaxable');input.laborTaxable=data.has('laborTaxable')}
  if(input.command==='decline.reprice')input.unitCents=Math.round(Number(input.unitCents)*100)
  if(input.channel)input.method=input.channel
@@ -302,6 +304,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
  const stripe=await stripeResponse(request,original);if(stripe)return stripe
  const deliveryEvent=await inspectionReportEventResponse(request,original);if(deliveryEvent)return deliveryEvent
  const customerDoor=await guardLinks(request,original,async()=>{
+  const balance=await invoiceBalanceResponse(request,original);if(balance)return balance
   const declined=await declinedCustomerResponse(request,original);if(declined)return declined
   const review=await reviewResponse(request,original);if(review)return review
   const booking=await bookingResponse(request,original);if(booking)return booking
@@ -408,6 +411,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    else if(command==='reportFilter.schedule')result=await configureReportSchedule(env,actor,auth.authority,input)
    else if(command==='ar.remind')result=await sendBalanceReminder(env,actor,auth.authority,input)
    else if(command==='invoice.send')result=await sendInvoice(env,actor,auth.authority,input)
+   else if(command==='invoice.createBalanceLink')result=await createInvoiceBalanceLink(env,actor,auth.authority,input)
    else if(retentionCommands.includes(command))result=await retentionCommand(env,actor,auth.authority,command,input)
    else if(command.startsWith('waitlist.'))result=await waitlistCommand(env,request,actor,auth.authority,command,input)
    else if(command.startsWith('calendar.')||['job.book','dispatch.approve'].includes(command))result=await execute(env.DB,actor as any,command,input,await calendarAuthority(env,command,input,auth.authority))
@@ -457,6 +461,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(isApi){if(!human(actor)&&result&&typeof result==='object'&&'billing' in result){const {billing,...rest}=result;result=rest}return json(actor.role==='agent'?withoutSubletCosts(withoutInspectionSource(result)):result)}
    if(retentionCommands.includes(command)){if(command==='customer.export')return new Response(JSON.stringify(result,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="customer-data.json"'}});return page('Retention & erasure',retentionPage(await load(env.DB),input.customerId??'',command==='retention.preview'?result:undefined,input,['customer.erase','retention.run'].includes(command)?result:undefined),actor,200,{section:'data'})}
    if(['invoice.issue','invoice.send'].includes(command)){const invoiceId=command==='invoice.issue'?input.invoiceId:result.invoiceId;return redirect('/app/invoices/'+encodeURIComponent(invoiceId))}
+   if(command==='invoice.createBalanceLink'){
+    const back=actor.role==='owner'?'/app/invoices/'+encodeURIComponent(input.invoiceId):'/app/jobs/'+encodeURIComponent(input.jobId)
+    return page('Share repair balance',balanceLinkCopy(result,back+'#balance-link'),actor,200,{section:'jobs',balanceCopy:true})
+   }
    if(command==='ar.saveBalanceReviewPolicy')return redirect('/app/settings/balance-reviews')
    if(command.startsWith('ar.'))return redirect('/app/receivables?'+new URLSearchParams({accountId:String(result.accountId??input.accountId??''),...(command==='ar.resolveBalanceReminder'?{recovery:'balance'}:{})}))
    if(command==='tender.clearance'||command==='tax.creditBasis')return redirect('/app/tax/filing')

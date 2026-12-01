@@ -838,6 +838,9 @@ test('DIAG-002: native private result import, mismatch and raw evidence at 1440/
 import {invoiceDocumentsJourney} from './support/invoice-documents-journey.mjs'
 test('INV-001: exact mixed USD copies, linked corrections, single Base mail handoff and private archive recovery',invoiceDocumentsJourney)
 
+import {invoiceBalanceJourney} from './support/invoice-balance-journey.mjs'
+test('PAY-003: share one live invoice balance without writing the ledger, replace it and expire it',()=>run(invoiceBalanceJourney))
+
 import {invoiceDocumentsBrowser} from './invoice-documents-browser.mjs'
 test('INV-001: owner issues, prints, emails and corrects invoice copies through native forms at 1440 and 390',invoiceDocumentsBrowser)
 

@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -902,15 +902,17 @@ Core · target · **missing** · Cites BASE-OPS-003, BASE-OPS-004 · Rules D-1, 
 
 #### PAY-003 — Text-to-pay and mobile wallets
 
-Core · target · **missing** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3
+Core · target · **partial** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3
 
 **Requirement.** Send a repair-scoped balance link supporting processor-hosted cards, Apple Pay and Google Pay where eligible; show invoice, payments and current balance, expire replaced links and preserve SMS delivery distinct from paid state.
+
+Owners and service advisors can copy a seven-day, read-only link for one approved repair invoice with reviewed in-person payment instructions. The link shows the invoice number, current balance and recorded payments. Opening it does not change the ledger. Replacing it retires the previous URL immediately, and a restored installation requires a new link.
 
 **Acceptance.**
 1. Text a balance link to a phone, make a partial wallet payment in provider test mode, reopen the link and verify remaining balance; link receipt alone never marks paid.
 
-**Evidence.** None.
-**Gap.** No text-to-pay page, wallet checkout, scoped payment links or receipt tracking.
+**Evidence.** `tests/mallet.test.mjs`; `tests/support/invoice-balance-journey.mjs`; `tests/invoice-documents-browser.mjs`
+**Gap.** The copyable repair invoice balance page reflects live recorded payments and provides in-person instructions. Replacement, expiry and archive exclusion are proved. SMS delivery, processor-hosted card and wallet checkout from the shared link, and SMS delivery tracking remain unbuilt.
 
 #### PAY-004 — Deposits and split tenders
 

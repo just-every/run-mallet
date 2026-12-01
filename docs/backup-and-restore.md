@@ -6,6 +6,8 @@ A backup holds your workshop records: assets, jobs, estimates and their frozen a
 
 Keep backups private. They contain your customers' names and contact details.
 
+Invoice balances and payment history restore with the workshop ledger. Shared balance link credentials and their per-link payment instructions stay with the source installation. Create a fresh link on the restored installation to share a balance again.
+
 ## Download a backup
 
 The owner can download one at any time from **Data & access**: press **Download workshop backup**. You get `workshop.rer`. Your browser saves it outside the `run-mallet` folder, readable by other users. Before you can import it, move it into the folder's `exports/` directory and make it private:

@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95b16e275283e02bb6156ea7a68f56aaecdaf39e9a2f8f9dee786119e54e9e51",
+      "sha256": "70a8050ac7078278b3fd7a229a3aa9e1ec3c9b8df2c32599a73500c30e24d38d",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "107fa2fe0a49f2cd3ecc46e4c8ac2a2ae8670e7e136a6f265fb4b23efcefd8ff",
+      "sha256": "dd1311e708544a01df146983722a42f4f50e4a346237459dbeb2ff17ad26e279",
       "executable": false
     },
     "deploy-demo.json": {
@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df62e4f32b429fc9d7f988245fb94045b0ff8db90090c50b6ad73aeae26c9d8f",
+      "sha256": "f2f37a6c4b7dfbc8ab19fc70490dae22c4940572601681f4f8fb3a2e169a477c",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -628,7 +628,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "9a421f24e72baf389c31f270dd993c0bafd6485989401119a8ec83bd12dadaa9",
+      "sha256": "93b85db5b5c22cd7b852cb7ea3a8b75954f8a9092e771a80f290111316268bd3",
       "executable": false
     },
     "docs/complete-a-repair.md": {
@@ -680,7 +680,7 @@
       "executable": false
     },
     "docs/invoices-and-tax.md": {
-      "sha256": "ffe9f48166155e8afbcad64b11b99d9143e66cc7a1d2b8678ef0a4c4232b7776",
+      "sha256": "ec4d1e6686306aa01fade6ba8891128e191da48be4f6c9d0f272da00f85010b8",
       "executable": false
     },
     "docs/limits.md": {
@@ -796,7 +796,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "ea7f60da90d193a6a04b5a20637ade0f56aa4837dfaac76054e4cb6396113801",
+      "sha256": "36ed200a5cdac367eb25caaccc14310439c0fd82e91af90182d082feb62c017e",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1025,6 +1025,10 @@
     },
     "migrations/core/0124_mallet_agent_door_relay.sql": {
       "sha256": "6282904674d90bd91e2c5967bf0046ad0c4c0f80c98d2fad2e283f03e0eced6e",
+      "executable": false
+    },
+    "migrations/core/0125_mallet_invoice_balance_links.sql": {
+      "sha256": "807d31438c89973be0073c75226db7ecbec8ad45848e8290152fa203e5e9eb09",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1716,7 +1720,7 @@
       "executable": false
     },
     "src/mallet/archive-policy.mjs": {
-      "sha256": "922c495003eff89769f9e2d9c0cabb1c17be86a1c67dc751d94b37cd6ada3544",
+      "sha256": "03d850d2f2869c27814aa8fb215319f2d5fcb9133a9b42c3099161b42186c96a",
       "executable": false
     },
     "src/mallet/asset-types.ts": {
@@ -1952,7 +1956,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "e63afcdbe62d463b999d8505df30e11ef4dd8532559e174fc18749ca2c9578f0",
+      "sha256": "97c634a9c70627c409e0443fd33b2e87246a68831ebeb5dc14930c87180591aa",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2049,6 +2053,10 @@
     },
     "src/mallet/inventory.ts": {
       "sha256": "97f65ba0d888c3dba96ee1cc7536d749ffeef00703cccd53fe799a8c9935ba79",
+      "executable": false
+    },
+    "src/mallet/invoice-balance-door.ts": {
+      "sha256": "f06c3df16cc53a82a2cd483b843a6ac121432f1fd2169297af185fe7b7fd383d",
       "executable": false
     },
     "src/mallet/invoice-document-door.ts": {
@@ -2408,7 +2416,7 @@
       "executable": false
     },
     "src/mallet/retention/cleanup.ts": {
-      "sha256": "f264163267363eca7edbf3e6991daa469c8b4965465ff8f0771c3a8206459422",
+      "sha256": "f15d81ad981fd178d69e7e0ce351a0f4dd1e118074ba86021db0fa70c4753a1b",
       "executable": false
     },
     "src/mallet/retention/consent.ts": {
@@ -2576,7 +2584,7 @@
       "executable": false
     },
     "src/mallet/strong-auth/link-guard.ts": {
-      "sha256": "b96cd85daaeb2463c0c6828f1d0601a63bd02c35ec2864b05edc02dc3c6e4424",
+      "sha256": "3c761e5dab802e33e4a79039bd28e495cf89bd72afe54ff8c00263af615b81c0",
       "executable": false
     },
     "src/mallet/strong-auth/recovery-notice.ts": {
@@ -2780,11 +2788,11 @@
       "executable": false
     },
     "src/mallet/ui/invoice-documents.ts": {
-      "sha256": "a73c17c9f5206a71164003ea017c82924acb74f1a0d598d7f09aaea72f361ba4",
+      "sha256": "58bc4fabfebc3f0dd116eb52901c833efee283a3a365a9aaa78eb5793d5de51f",
       "executable": false
     },
     "src/mallet/ui/job.ts": {
-      "sha256": "3b70d4e558e5dde68dd04cddf196f0d8b81ed9a8ab1e2582b21899bc5f856123",
+      "sha256": "23eab515c8868b7b232c0983e22542d17f4fda13401ded7fdf022f952fbe53e2",
       "executable": false
     },
     "src/mallet/ui/jobs.ts": {
@@ -2880,7 +2888,7 @@
       "executable": false
     },
     "src/mallet/ui/shell.ts": {
-      "sha256": "0b63e560472621e65aaade54e7ad030494f5577fd66ec01e49836b7bba38731e",
+      "sha256": "b9274e4a4daa7cb3ad52ef10d037e87e27279a3e766d73244d1d98535e3fe45c",
       "executable": false
     },
     "src/mallet/ui/special-parts.ts": {
@@ -5468,7 +5476,7 @@
       "executable": false
     },
     "tests/invoice-documents-browser.mjs": {
-      "sha256": "ec3b3c44f8c2c7f28c0d9015ec47fa6eeecb3612f692e240f957e0c947db0330",
+      "sha256": "ba5f6fe3837b34b483a39f9cfe957348812618b76bf3af460daf96832793eb21",
       "executable": false
     },
     "tests/jobs-browser.mjs": {
@@ -5476,7 +5484,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "dcd1057c4cfa28088d33ba21a04fd71187da90b12bec57be96a378128be3d5f0",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5785,6 +5793,10 @@
     },
     "tests/support/inventory-journey.mjs": {
       "sha256": "518fc2e96c4bad42044513281e8dc1b3e43858ca2ecb3fded0c740e40084f3f5",
+      "executable": false
+    },
+    "tests/support/invoice-balance-journey.mjs": {
+      "sha256": "65d835043e3dd6d1aa3006ec91eb53b578fc9aa037ff2b8b8d80de446194ea66",
       "executable": false
     },
     "tests/support/invoice-documents-journey.mjs": {

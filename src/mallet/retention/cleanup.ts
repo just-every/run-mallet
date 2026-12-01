@@ -26,6 +26,8 @@ export function personalCleanup(state:State,scope:CustomerScope,at:string){
  // Exact customer-merge consent receipts are authorization history. Their
  // historical snapshots remain with other signed decisions, not mutable data.
  queries.push({sql:'DELETE FROM mallet_portal_tokens WHERE account_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify([...scope.accountIds])]})
+ queries.push({sql:`DELETE FROM mallet_invoice_balance_links WHERE invoice_id IN
+  (SELECT id FROM mallet_records WHERE kind='invoice' AND json_extract(value,'$.jobId') IN (SELECT value FROM json_each(?)))`,params:[JSON.stringify([...scope.jobIds])]})
  for(const r of rows(state,'declinedReview').filter(r=>scope.jobIds.has(r.jobId)))queries.push(write('declinedReview',{...r,version:r.version+1,revisions:[],offers:[],erasedAt:at}))
  queries.push(...eraseCoverageContent(state,scope,at),...eraseReviewFeedback(state,scope,at))
  return {queries,counts}

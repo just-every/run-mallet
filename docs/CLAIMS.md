@@ -10,7 +10,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 2 | "texts photo inspections for line-by-line approval" | `DVI-002` done; `DVI-003` partial; `MSG-001` missing; `EST-003` done; `ESTIMATE-001` partial | partial |
 | 3 | "orders parts" | `BUY-002` done | done |
 | 4 | "runs the technician board" | `FLOW-001` partial | partial |
-| 5 | "takes payment" | `PAY-003` missing | missing |
+| 5 | "takes payment" | `PAY-003` partial | partial |
 | 6 | "brings customers back" | `AUTO-003` missing; `AUTO-004` partial; `ADV-005` partial | partial |
 | 7 | "100% free, open source" | `OPEN-001` done | done |
 | 8 | "alternative to Tekmetric, Shopmonkey and Mitchell 1 Manager SE" | `MOVE-001` missing; `MOVE-002` missing; `MOVE-003` missing | missing |
@@ -19,7 +19,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 11 | Front brakes approved · cabin filter declined → due at 67,000 mi | `ESTIMATE-001` partial; `EST-005` done | partial |
 | 12 | Pads backordered at Worldpac → PartsTech +$8.40 · Dana re-approved 10:05 | `ADV-004` missing; `BUY-003` missing; `BUY-005` missing; `ESTIMATE-001` partial | partial |
 | 13 | Bay 3 · Luis Romero · 2.4 hrs sold · promise 5:00 pm · ready 4:10 | `WORKSHOP-001` partial; `FLOW-001` partial; `FLOW-002` done | partial |
-| 14 | Paid by text · $531.70 incl. 7.5% tax | `PAY-003` missing; `TAX-001` partial | partial |
+| 14 | Paid by text · $531.70 incl. 7.5% tax | `PAY-003` partial; `TAX-001` partial | partial |
 | 15 | Six-stop day timeline with "Promise 5:00 pm · kept" | `WORKSHOP-001` partial; `FLOW-002` done | partial |
 | 16 | "Dana checks in from her phone at the drop box" | `INTAKE-003` done | done |
 | 17 | "Mallet decodes the VIN" | `VEH-001` missing | missing |
@@ -45,7 +45,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 37 | Agent "Next blocker" | `ADV-003` partial | partial |
 | 38 | "clocked in 7:28 am · 6.1 hrs sold today" | `TIME-001` partial | partial |
 | 39 | Quality check: road test, pedal, lug torque, signed | `QUALITY-001` partial | partial |
-| 40 | "Dana gets a ready text with her balance and pays from her phone" (Apple Pay) | `PAY-003` missing; `MSG-001` missing | missing |
+| 40 | "Dana gets a ready text with her balance and pays from her phone" (Apple Pay) | `PAY-003` partial; `MSG-001` missing | partial |
 | 41 | Invoice 10418 from labor and parts, sales tax 7.5% | `INVOICE-001` partial; `TAX-001` partial | partial |
 | 42 | "QuickBooks has it a minute later" | `BOOKS-001` missing | missing |
 | 43 | Collected 4:30 pm, miles out, keys returned | `RETURN-001` partial; `VEH-002` done | partial |
@@ -66,4 +66,4 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 58 | "100% free and open source. MIT licensed." | `OPEN-001` done | done |
 | 59 | "Free, open source shop management" | `OPEN-001` done | done |
 
-Claims: 59; 13 done, 34 partial, 12 missing.
+Claims: 59; 13 done, 36 partial, 10 missing.

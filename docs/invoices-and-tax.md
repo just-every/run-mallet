@@ -1,8 +1,12 @@
 # Issued invoice copies and tax custody
 
-The owner opens an approved repair invoice with **Issue, print and email invoice copies**. Review the recorded USD amounts, readings, tender allocations and warranty wording, then issue a permanent numbered copy. Download the same PDF or text later, or print the HTML copy. A corrected copy requires the latest copy and a reason; the earlier copy remains readable. These corrections do not alter financial amounts. Use the existing reviewed credit-note workflow for financial reversals.
+The owner opens an approved repair invoice with **Invoice copies and balance link**. Review the recorded USD amounts, readings, tender allocations and warranty wording, then issue a permanent numbered copy. Download the same PDF or text later, or print the HTML copy. A corrected copy requires the latest copy and a reason; the earlier copy remains readable. These corrections do not alter financial amounts. Use the existing reviewed credit-note workflow for financial reversals.
 
 Email is an explicit owner action to the invoice customer or the current recorded payer. Record the customer’s email request and confirm the exact recipient and copy. One copy gets one attempt. Provider acceptance means handed to the provider, not confirmed customer delivery. An uncertain or interrupted attempt stays unconfirmed and never retries automatically. A restored copy cannot reuse its former owner’s sending authority; the new owner must issue a reviewed corrected copy and obtain fresh email consent. Text delivery is not implemented.
+
+## Share a current balance
+
+On the approved invoice, the owner can enter the shop’s in-person payment instructions under **Share repair balance**. Service advisors use the same form on the repair order. Choose **Create or replace balance link**, then **Copy balance link** to share it. Anyone with the link can see that invoice’s current balance and recorded payments for up to seven days. Creating a replacement immediately expires the previous link.
 
 The PDF uses a standard Latin font. Characters outside ASCII have substitute visible glyphs, while PDF ActualText, HTML and text copies retain the exact Unicode content. Use HTML or text when visible non-ASCII names are required. Issued copies and delivery outcomes travel in the owner archive, without sessions or credentials.
 

@@ -15,7 +15,22 @@ export async function invoiceDocumentsBrowser(){
   const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));const dir=process.env.MALLET_C30_PROOF_DIR??'.cache/invoice-documents-browser';await mkdir(dir,{recursive:true})
   const shot=async name=>{for(const width of [1440,390]){await p.setViewportSize({width,height:1000});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' fits '+width);assert.equal(await p.locator('button,a').evaluateAll(nodes=>nodes.filter(n=>n.querySelector('svg')&&!n.textContent.trim()&&!n.getAttribute('data-tooltip')).length),0,'No icon-only control lacks a tooltip');await p.screenshot({path:join(dir,name+'-'+width+'.png'),fullPage:true})}}
   const form=c=>p.locator(`form:has(input[name="command"][value="${c}"])`)
-  await p.goto(h.origin+'/app/jobs/'+invoice.jobId);await p.getByRole('link',{name:'Issue, print and email invoice copies'}).click();await shot('invoice-01-review')
+  await p.goto(h.origin+'/app/jobs/'+invoice.jobId);await p.getByRole('link',{name:'Invoice copies and balance link'}).click();await shot('invoice-01-review')
+  await context.grantPermissions(['clipboard-read','clipboard-write'])
+  await p.getByLabel('In-person payment instructions').fill('Pay at the service counter.')
+  await p.getByRole('button',{name:'Create or replace balance link'}).click()
+  const balanceUrl=await p.getByLabel('Customer balance link').inputValue()
+  await p.getByRole('button',{name:'Copy balance link',exact:true}).click()
+  await p.getByText('Link copied.',{exact:true}).waitFor()
+  assert.ok(await p.evaluate(async url=>await navigator.clipboard.readText()===url,balanceUrl))
+  const customer=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:900}})
+  try{
+   const balance=await customer.newPage()
+   assert.equal((await balance.goto(balanceUrl)).status(),200)
+   assert.match(await balance.locator('main').innerText(),/Balance due \$196\.98 USD/)
+   assert.match(await balance.locator('main').innerText(),/Pay at the service counter/)
+  }finally{await customer.close()}
+  await p.getByRole('link',{name:'Back to invoice'}).click()
   await form('invoice.issue').locator('[name="reference"]').fill('synthetic-mallet-310');await form('invoice.issue').locator('[name="warrantyTerms"]').fill('12 months on supplied parts, subject to shop review.');await form('invoice.issue').getByRole('button',{name:'Issue exact invoice copy'}).click();await p.waitForLoadState('domcontentloaded')
   assert.match(await p.locator('main').innerText(),/45000 miles/);assert.match(await p.locator('main').innerText(),/206.98/);await shot('invoice-02-issued')
   const original=(await h.state()).records.invoiceDocument[0]
