@@ -10,6 +10,24 @@ export function creditAccount(s:State,id:string|undefined):string|null{
  return null
 }
 const originalLine=(a:any,b:any)=>a.lineId===b.lineId&&a.sourceEstimateId===b.sourceEstimateId&&a.sourceRevision===b.sourceRevision
+export const invoiceLineSource=(line:Row)=>({lineId:line.id,sourceEstimateId:line.sourceEstimateId,sourceRevision:line.sourceRevision})
+function creditedQuantity(notes:Row[],source:ReturnType<typeof invoiceLineSource>):number{
+ return notes.flatMap(n=>n.lines).filter(l=>originalLine(l,source)).reduce((n,l)=>n+l.quantityMilli,0)
+}
+export function refundableParts(s:State,invoice:Row){
+ const notes=rows(s,'creditNote').filter(n=>n.invoiceId===invoice.id)
+ return (invoice.lines as Row[]).filter(l=>l.kind==='part'&&l.totalCents>0)
+  .map(line=>({line,source:invoiceLineSource(line),remainingMilli:line.quantityMilli-creditedQuantity(notes,invoiceLineSource(line))}))
+  .filter(part=>part.remainingMilli>0)
+}
+export const isManualRefundTender=(method:string)=>['cash','check','other'].includes(method)
+export function unreservedTenderCents(s:State,payment:Row):number{
+ const refunds=rows(s,'refund')
+ const refundCents=refunds.filter(r=>r.paymentId===payment.id).reduce((n,r)=>n+r.amountCents,0)
+ const basisCents=rows(s,'taxCreditBasis').filter(b=>!refunds.some(r=>r.creditNoteId===b.creditNoteId&&r.paymentId===payment.id))
+  .flatMap(b=>b.allocations).filter(a=>a.paymentId===payment.id).reduce((n,a)=>n+a.amountCents,0)
+ return payment.amountCents-refundCents-basisCents
+}
 const portion=(cents:number,n:number,d:number)=>Number((BigInt(cents)*BigInt(n)*2n+BigInt(d))/(2n*BigInt(d)))
 function request(s:State,p:any){
  const invoice=find(s,'invoice',p.invoiceId);expectVersion(invoice,p.version)
@@ -22,9 +40,9 @@ function request(s:State,p:any){
 function preview(s:State,r:ReturnType<typeof request>){
  const invoice=find(s,'invoice',r.invoiceId),notes=rows(s,'creditNote').filter(n=>n.invoiceId===invoice.id)
  const lines=r.lines.map((selected:any)=>{
-  const source=invoice.lines.find((l:any)=>originalLine(selected,{lineId:l.id,sourceEstimateId:l.sourceEstimateId,sourceRevision:l.sourceRevision}))
+  const source=invoice.lines.find((l:Row)=>originalLine(selected,invoiceLineSource(l)))
   if(!source)fail('CREDIT_LINE','Choose a line from this exact invoice.')
-  const prior=notes.flatMap(n=>n.lines).filter((l:any)=>originalLine(l,selected)).reduce((n:number,l:any)=>n+l.quantityMilli,0),next=prior+selected.quantityMilli
+  const prior=creditedQuantity(notes,selected),next=prior+selected.quantityMilli
   if(next>source.quantityMilli)fail('CREDIT_QUANTITY','This return exceeds the uncredited original quantity.')
   const subtotalCents=portion(source.subtotalCents,next,source.quantityMilli)-portion(source.subtotalCents,prior,source.quantityMilli),salesTaxCents=portion(source.salesTaxCents,next,source.quantityMilli)-portion(source.salesTaxCents,prior,source.quantityMilli)
   return {...selected,description:source.description,kind:source.kind,quantity:selected.quantityMilli/1000,subtotalCents,salesTaxCents,totalCents:subtotalCents+salesTaxCents,taxRateMillionths:source.taxRateMillionths,taxable:source.taxable}
@@ -36,15 +54,15 @@ function preview(s:State,r:ReturnType<typeof request>){
  if(r.destination==='original-tender'){
   const payment=find(s,'payment',r.paymentId)
   if(payment.invoiceId!==invoice.id)fail('CREDIT_PAYMENT','Refund only tender allocated to this invoice.')
-  if(!['cash','check','other','stripe'].includes(payment.method))fail('CREDIT_PAYMENT','Return a customer-credit allocation to account credit, never to cash or another tender.')
-  const reserved=rows(s,'refund').filter(x=>x.paymentId===payment.id).reduce((n,x)=>n+x.amountCents,0)+rows(s,'taxCreditBasis').filter(b=>!rows(s,'refund').some(r=>r.creditNoteId===b.creditNoteId&&r.paymentId===payment.id)).flatMap(b=>b.allocations).filter((a:any)=>a.paymentId===payment.id).reduce((n:number,a:any)=>n+a.amountCents,0)
-  if(amount.totalCents>payment.amountCents-reserved)fail('CREDIT_AMOUNT','The original tender has insufficient unreserved refundable balance.')
+  if(!isManualRefundTender(payment.method)&&payment.method!=='stripe')fail('CREDIT_PAYMENT','Return a customer-credit allocation to account credit, never to cash or another tender.')
+  if(amount.totalCents>unreservedTenderCents(s,payment))fail('CREDIT_AMOUNT','The original tender has insufficient unreserved refundable balance.')
   method=payment.method
  }else{
   if(!accountId)fail('CREDIT_ACCOUNT','Account credit requires the invoice’s recorded customer account; do not infer identity from a name or email.')
  }
  return {stateVersion:s.version,invoiceId:invoice.id,invoiceVersion:invoice.version,invoiceNumber:invoice.number,accountId,lines,totals:amount,destination:r.destination,paymentId:r.paymentId,method}
 }
+export type CreditPreview=ReturnType<typeof preview>
 export const credits:Handler=(c,command,p)=>{
  if(!(creditCommands as readonly string[]).includes(command))return
  if(c.actor.role!=='owner'&&!['advisor','manager','cashier'].includes(c.actor.staffRole??''))fail('FORBIDDEN','Only the owner or an explicitly delegated finance operator may perform this action.',null,403)

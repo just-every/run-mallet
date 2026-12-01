@@ -6,6 +6,75 @@ import {taxDraftFixture,finishTaxInvoice,taxAccountFixture} from './support/tax-
 import {chromium} from '@playwright/test'
 import {installation} from './harness.mjs'
 import {mixedDocumentInvoice} from './support/invoice-documents-journey.mjs'
+import {creditAccountFixture,creditInvoice} from './support/refunds-journey.mjs'
+
+export async function invoiceRefundBrowser(){
+ const h=await installation({network:true,assets:true,secureNetwork:true,localhost:true});let browser
+ try{
+  const setup=await localHttps(h.origin+'/setup',{method:'POST',headers:{Origin:h.origin,Cookie:h.owner,'Content-Type':'application/x-www-form-urlencoded'},body:'confirm=yes&ratePercent=7.5&partsTaxable=yes'})
+  assert.equal(setup.status,303)
+  const {account}=await creditAccountFixture(h),{invoice,exported}=await creditInvoice(h,account,'1',2)
+  const payment=await h.command('payment.record',{invoiceId:invoice.id,version:invoice.version,amountCents:432,method:'cash',reference:'Cash receipt 472',evidence:'Cash received at the counter'})
+  const original=await h.command('invoice.issue',{invoiceId:invoice.id,version:invoice.version,reference:'Original invoice copy',warrantyTerms:'Reviewed terms',confirm:'issue-invoice'})
+  const invoiceUrl=h.origin+'/app/invoices/'+invoice.id
+  const pdfUrl=h.origin+'/api/mallet/invoice-documents/'+original.id+'.pdf'
+  const csvUrl='/api/mallet/exports/'+exported.id,csv=await (await h.request(csvUrl)).text()
+  // The refund uses the original 7.5% tax even after the shop changes its rate.
+  await h.command('tax.configure',{ratePercent:20,partsTaxable:true,laborTaxable:true})
+  await h.stepUp()
+  browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
+  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:900}})
+  await context.addCookies(h.owner.split('; ').map(pair=>({name:pair.slice(0,pair.indexOf('=')),value:pair.slice(pair.indexOf('=')+1),url:h.origin})))
+  const p=await context.newPage(),form=c=>p.locator(`form:has(input[name="command"][value="invoiceRefund.${c}"])`)
+  const submission=async c=>form(c).evaluate(f=>Object.fromEntries(new FormData(f)))
+  const replay=async values=>p.request.post(h.origin+'/app/actions',{form:values,headers:{Origin:h.origin},maxRedirects:0})
+  const fillReturn=async quantity=>{
+   await form('preview').getByLabel('Returned part').selectOption({label:`Returned accessory · ${quantity===1?2:1} available`})
+   await form('preview').getByLabel('Returned quantity').fill(String(quantity))
+   await form('preview').getByLabel('Original tender').selectOption(payment.id)
+   await form('preview').getByLabel('Return reason').fill('Customer returned one accessory')
+   await form('preview').getByLabel('Customer refund instruction').fill('Customer requested a cash refund')
+  }
+  await p.goto(h.origin+'/app/jobs/'+invoice.jobId)
+  await p.getByRole('link',{name:'Issue, print and email invoice copies'}).click()
+  const pdf=await (await p.request.get(pdfUrl)).body()
+  await fillReturn(1)
+  const before=(await h.state()).records
+  await p.getByRole('button',{name:'Preview credit note'}).click()
+  assert.match(await p.locator('main').innerText(),/Returned accessory · Quantity 1/)
+  assert.match(await p.locator('main').innerText(),/Before tax \$1\.01 · Sales tax reversal \$0\.08 · Total credit \$1\.09/)
+  assert.match(await p.locator('main').innerText(),/Original tender Cash · Cash receipt 472/)
+  assert.deepEqual((await h.state()).records,before)
+  await form('issue').getByRole('checkbox').check()
+  const issue=await submission('issue')
+  await p.getByRole('button',{name:'Issue credit note'}).click()
+  assert.match(await p.locator('#refunds').innerText(),/Awaiting manual refund/)
+  assert.match(await p.locator('#refunds').innerText(),/Refunds recorded \$0\.00/)
+  await form('record').getByLabel('Observed refund outcome').selectOption('refunded')
+  await form('record').getByLabel('Refund outcome evidence').fill('Handed $1.09 cash to the customer')
+  await form('record').getByRole('checkbox').check()
+  const record=await submission('record')
+  await p.getByRole('button',{name:'Record manual refund'}).click()
+  assert.match(await p.locator('#refunds').innerText(),/MC-000001 · \$1\.09 · Cash\s+Refund recorded/)
+  assert.match(await p.locator('#refunds [data-invoice-balance]').innerText(),/Credit notes \$1\.09 · Adjusted total \$3\.23 · Recorded tender net of adjustments \$3\.23 · Refunds recorded \$1\.09 · Balance due \$0\.00/)
+  assert.equal(await form('record').count(),0)
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  const after=(await h.state()).records
+  assert.equal(after.creditNote.length,1);assert.equal(after.refund.length,1);assert.equal(after.refund[0].history.length,1)
+  assert.deepEqual(after.invoice.find(i=>i.id===invoice.id),invoice)
+  assert.deepEqual(after.invoiceDocument.find(d=>d.id===original.id),original)
+  assert.deepEqual(await (await p.request.get(pdfUrl)).body(),pdf)
+  assert.equal(await (await h.request(csvUrl)).text(),csv)
+
+  assert.equal((await replay(issue)).status(),303)
+  assert.equal((await replay(record)).status(),303)
+  await p.goto(invoiceUrl+'#refunds')
+  await fillReturn(2)
+  await p.getByRole('button',{name:'Preview credit note'}).click()
+  assert.match(await p.getByRole('alert').innerText(),/exceeds the uncredited original quantity/)
+  assert.deepEqual((await h.state()).records,after)
+ }finally{await browser?.close();await h.close()}
+}
 export async function invoiceDocumentsBrowser(){
  const h=await installation({network:true,assets:true,secureNetwork:true,localhost:true});let browser
  try{

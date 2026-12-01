@@ -7,12 +7,12 @@ export async function creditAccountFixture(h,suffix='1'){
  const account=await h.command('customer.save',{name:'Credit household '+suffix,kind:'household',contactIds:[contact.id],payerId:contact.id,billingContactId:contact.id,driverId:contact.id,taxStatus:'unknown',notes:''})
  return {contact,account}
 }
-export async function creditInvoice(h,account,suffix='1'){
+export async function creditInvoice(h,account,suffix='1',returnedQuantity=3){
  await h.command('tax.configure',{ratePercent:7.5,partsTaxable:true,laborTaxable:true})
  let asset=await h.command('asset.create',{...assetInput('credit-'+suffix),customerName:account.name})
  asset=await h.command('customer.linkAsset',{assetId:asset.id,version:asset.version,customerId:account.id,customerVersion:account.version,reason:'Recorded customer instruction'})
  let {job}=await booking(h,{asset,startAt:new Date(Date.now()+Number(suffix)*7200000).toISOString(),endAt:new Date(Date.now()+Number(suffix)*7200000+3600000).toISOString(),bayId:'Credit bay '+suffix})
- const estimate=await authorise(h,await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'part',description:'Returned accessory',quantity:3,unitCents:101},{kind:'part',description:'Replacement accessory',quantity:1,unitCents:200}]}))
+ const estimate=await authorise(h,await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'part',description:'Returned accessory',quantity:returnedQuantity,unitCents:101},{kind:'part',description:'Replacement accessory',quantity:1,unitCents:200}]}))
  job=(await h.state()).records.job.find(j=>j.id===job.id)
  for(const l of estimate.revisions[0].lines)job=await h.command('work.record',{jobId:job.id,version:job.version,lineId:l.id,quantity:l.quantity})
  await qualityReady(h,job);job=await h.command('job.complete',{jobId:job.id,version:job.version})

@@ -47,7 +47,8 @@ import {replenishmentPage,replenishmentFormInput} from './ui/replenishment'
 import {replenishmentReport} from './stock-replenishment'
 import {taxCustodyPage} from './ui/tax-custody'
 import {jurisdictionReport} from './tax'
-import {invoiceDocumentsPage} from './ui/invoice-documents'
+import {invoiceDocumentsPage,invoiceRefundPath} from './ui/invoice-documents'
+import {invoiceRefundAction,invoiceRefundActions} from './invoice-refund-door'
 import {documentHtml,internalDocumentCommands} from './invoice-documents'
 import {sendInvoice} from './invoice-document-door'
 import {assetNativeInput} from './ui/asset-types'
@@ -385,7 +386,15 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    throw new HttpError(404,'not_found')
   }
   if((path==='/api/mallet/commands'||path==='/app/actions') && request.method==='POST') {
-   const data=path==='/app/actions'?formInput(await nativeForm(request)):await body(request),command=String(data.command),input=data.input??data
+   const native=path==='/app/actions'?await nativeForm(request):null
+   const nativeCommand=String(native?.get('command')??'')
+   if(native&&invoiceRefundActions.includes(nativeCommand)){
+    const invoiceId=String(native.get('invoiceId')??'')
+    submitted={command:nativeCommand,input:{invoiceId}}
+    const review=await invoiceRefundAction(env,auth,nativeCommand,native,invoiceId)
+    return review?page('Review credit note',review,actor,200,{section:'jobs'}):redirect(invoiceRefundPath(invoiceId))
+   }
+   const data=native?formInput(native):await body(request),command=String(data.command),input=data.input??data
    if(command.startsWith('webhook.'))throw new HttpError(403,'webhook_door_required')
    submitted={command,input}
    if(actor.assistantGrantId&&!command.startsWith('assistant.'))throw new HttpError(403,'assistant_scope_required')
@@ -657,11 +666,13 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const known=error instanceof HttpError || error instanceof MalletError || typeof error?.code==='string' || !!kitCode,status=known?(error.status??409):500,code=error.code??kitCode??'operation_failed'
   if(isApi)return json({error:code,message:known?error.message:'The operation failed.',details:error instanceof MalletError?error.details:undefined},status)
   if(code==='second_factor_required'||code==='step_up_required') {
+   if(invoiceRefundActions.includes(submitted?.command))return redirect('/app/security?stepUp=1&returnTo='+encodeURIComponent(invoiceRefundPath(submitted.input.invoiceId)))
    // A person is taken to confirm, then returns to the page they were on to repeat the action.
    const input=submitted?.input??{},back=request.method==='GET'?path+url.search:String(submitted?.command).startsWith('ar.')?'/app/receivables?'+new URLSearchParams({accountId:String(input.accountId??'')}):submitted?.command==='tender.clearance'?'/app/tax/filing':String(submitted?.command).startsWith('deposit.')?'/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}):typeof input.jobId==='string'?'/app/jobs/'+encodeURIComponent(input.jobId):retentionCommands.includes(String(submitted?.command))?'/app/retention':String(submitted?.command).startsWith('agent.')?'/app/data':submitted?.command==='asset.erase'?'/app/customers':'/app'
    return redirect('/app/security?'+(code==='step_up_required'?'stepUp=1&':'')+'returnTo='+encodeURIComponent(back))
   }
   if(status===401)return redirect('/signin?returnTo='+encodeURIComponent(path))
+  if(invoiceRefundActions.includes(submitted?.command))return page('Could not complete the refund',`<section class="card"><p role="alert">${e(known?errorMessage(code,error.message):'The refund action could not be completed.')}</p><p><a href="${e(invoiceRefundPath(submitted.input.invoiceId))}">Back to invoice</a></p></section>`,actor,status,{section:'jobs'})
   if(code==='TAX_NOT_CONFIGURED')return page('Set your tax policy',`<section class="card"><p role="alert">${e(error.message)}</p><p>${taxPolicyLink}</p></section>`,actor,status,{section:'tax'})
   const clashes=error instanceof MalletError&&error.code==='DISPATCH_CONFLICT'?error.details?.conflicts:null
   if(Array.isArray(clashes)&&submitted) {
