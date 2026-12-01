@@ -168,8 +168,8 @@ export async function execute(db: Database, actor: Actor, command: string, paylo
   for (const [kind, values] of Object.entries(s.records)) for (const row of values) before.set(`${kind}:${row.id}`, JSON.stringify(row))
   const at=now??new Date().toISOString()
   if(limits){
-    for(const [kind,field] of [['job','jobId'],['estimate','estimateId'],['invoice','invoiceId'],['purchaseOrder','purchaseId'],['stockBin','binId'],['stockCount','countId'],['refund','refundId']]){
-      if(!payload[field])continue;const row=find(s,kind,payload[field]);if((row.location??row.locationId??'shop')!=='shop')fail('LOCATION_SCOPE','This record belongs to another location.',null,403);if(row.binId&&(find(s,'stockBin',row.binId).location??'shop')!=='shop')fail('LOCATION_SCOPE','This record belongs to a bin at another location.',null,403)
+    for(const [kind,field] of [['job','jobId'],['estimate','estimateId'],['invoice','invoiceId'],['purchaseOrder','purchaseId'],['stockBin','binId'],['stockCount','countId'],['refund','refundId'],['counterDrawer','drawerId'],['counterReceipt','saleId']]){
+      if(!payload[field])continue;const row=find(s,kind,payload[field]);if((row.location??row.locationId??'shop')!=='shop')fail('LOCATION_SCOPE','This record belongs to another location.',null,403);if(row.binId){const bin=find(s,'stockBin',row.binId);if((bin.location??bin.locationId??'shop')!=='shop')fail('LOCATION_SCOPE','This record belongs to a bin at another location.',null,403)}
     }
     if(payload.binBarcode){const bin=rows(s,'stockBin').find(b=>b.barcode===payload.binBarcode);if(bin?.location&&bin.location!=='shop')fail('LOCATION_SCOPE','This bin belongs to another location.',null,403)}
   }
@@ -179,7 +179,8 @@ export async function execute(db: Database, actor: Actor, command: string, paylo
   try{result=reduce(s,actor,command,payload,at)}catch(error){const saved=await replay();if(saved)return saved.value;throw error}
   if(limits){
     if(command.startsWith('purchase.')&&Number(result.totalCents??0)>limits.spendCents)fail('SPEND_LIMIT','This purchase exceeds your delegated spend limit.',null,403)
-    if((command.startsWith('credit.')||command.startsWith('refund.'))&&Number(result.totals?.totalCents??result.amountCents??0)>limits.refundCents)fail('REFUND_LIMIT','This refund exceeds your delegated refund limit.',null,403)
+    if((command.startsWith('credit.')||command.startsWith('refund.')||command==='counter.return')&&Number(result.totals?.totalCents??result.amountCents??0)>limits.refundCents)fail('REFUND_LIMIT','This refund exceeds your delegated refund limit.',null,403)
+    if(command==='drawer.move'&&result.direction==='out'&&result.amountCents>limits.spendCents)fail('SPEND_LIMIT','This paid-out exceeds your delegated spend limit.',null,403)
     if(command.startsWith('estimate.')&&result.revisions){for(const line of result.revisions.at(-1).lines)if((line.unitDiscountCents??0)*10000>line.unitCents*limits.discountBps)fail('DISCOUNT_LIMIT','This estimate exceeds your delegated discount limit.',null,403)}
     if(command==='estimate.revise'){const previous=before.get('estimate:'+result.id);if(previous){const old=JSON.parse(previous).revisions[0].lines;for(const line of result.revisions.at(-1).lines){const source=old.find((l:any)=>l.id===line.id);if(!source||(line.unitCents-(line.unitDiscountCents??0))*10000<source.unitCents*(10000-limits.discountBps))fail('DISCOUNT_LIMIT','A revised line needs its original identity and must respect the delegated discount limit.',null,403)}}}
   }

@@ -2,7 +2,7 @@ import {bump,choice,event,expectVersion,fail,find,integer,put,rows,text,who,type
 import {sumCents,totals} from './money'
 
 export const drawerCommands=['drawer.open','drawer.move','drawer.close']
-export const binLocation=(bin:Row)=>bin.location??'shop'
+export const binLocation=(bin:Row)=>bin.location??bin.locationId??'shop'
 export const openDrawer=(s:State,cashierId:string)=>rows(s,'counterDrawer').find(d=>d.cashier.id===cashierId&&!d.close)
 
 export function cashierDrawer(c:Context,id:unknown){

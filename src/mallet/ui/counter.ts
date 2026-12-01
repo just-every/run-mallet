@@ -100,7 +100,8 @@ function checkout(s:State,actor:Actor,drawer:Row,params:URLSearchParams){
   if(wanted.length)quote=saleQuote(s,drawer,wanted)
  }catch(error){
   if(!(error instanceof MalletError))throw error
-  notice=`<p role="alert">${e(error.message)}${error.code==='TAX_NOT_CONFIGURED'?' <a href="/app/tax">Configure shop tax</a>.':''}</p>`
+  const message=error.code==='TAX_NOT_CONFIGURED'?(actor.staff?'Ask the owner to configure shop tax before taking payment.':'Configure shop tax before taking payment. Enter 0 if sales are exempt.'):error.message
+  notice=`<p role="alert">${e(message)}${error.code==='TAX_NOT_CONFIGURED'&&!actor.staff?' <a href="/app/tax">Shop tax</a>.':''}</p>`
   if(barcode&&cart.length){
    try{quote=saleQuote(s,drawer,cart)}catch(priorError){if(!(priorError instanceof MalletError))throw priorError}
   }
@@ -117,7 +118,7 @@ function checkout(s:State,actor:Actor,drawer:Row,params:URLSearchParams){
  const tenders=usd('Cash (USD)','tender.cash',usdValue(quote.totals.totalCents))+usd('Paper check (USD)','tender.check')+
   '<details><summary>Paper check details</summary>'+checkFields('Received paper check')+'</details>'+
   rows(s,'counterTender').filter(t=>t.active).map(t=>usd(t.name+' (USD)','tender.'+t.id)).join('')
- const accounts=rows(s,'customerAccount').filter(a=>!a.mergedInto)
+ const accounts=actor.staff?[]:rows(s,'customerAccount').filter(a=>!a.mergedInto)
  const sources=actor.role==='owner'?counterCredits(s):[]
  const customer=accounts.length?select('Customer account','accountId',[['','Walk-in'],...accounts.map(a=>[a.id,a.name] as [string,string])]):''
  const credit=sources.length?select('Customer credit source','creditSource',[['','Choose credit'],...sources.map(source=>[source.sourceId,`${accounts.find(a=>a.id===source.accountId)?.name} · ${source.reference} · ${money(source.availableCents)} available`] as [string,string])])+usd('Customer credit (USD)','tender.credit')+area('Customer instruction for the credit','creditInstruction','','maxlength="2000"'):''
@@ -146,7 +147,7 @@ export function returnPage(s:State,actor:Actor,sale:Row,params:URLSearchParams){
 export function counterPage(s:State,actor:Actor,params:URLSearchParams){
  const drawer=openDrawer(s,actor.id),bins=rows(s,'stockBin')
  const open=bins.length?form('drawer.open',select('Stock bin','binId',bins.map(bin=>[bin.id,`${bin.code} · ${binLocation(bin)}`]))+
-  usd('Opening cash float (USD)','floatUsd','',true),'Open drawer'):'<p><a href="/app/inventory">Register a stock bin</a> to open a drawer.</p>'
+  usd('Opening cash float (USD)','floatUsd','',true),'Open drawer'):actor.staff?'<p>Ask the owner to register a stock bin for your shop.</p>':'<p><a href="/app/inventory">Register a stock bin</a> to open a drawer.</p>'
  const close=drawer?box('Open drawer',`<p>${e(drawer.cashier.name)} · ${e(drawer.location)} · Opened ${when(drawer.openedAt)}</p><p><a href="${drawerCloseUrl(drawer.id)}">Cash movements and close</a></p>`):box('Open a drawer',open)
  const search=params.get('receipt')?.trim().toUpperCase()??''
  const receipts=rows(s,'counterReceipt').filter(r=>!search||r.number===search).sort((a,b)=>b.number.localeCompare(a.number)).slice(0,15)
@@ -154,7 +155,8 @@ export function counterPage(s:State,actor:Actor,params:URLSearchParams){
   '<ul class="list">'+(receipts.map(r=>`<li><a href="${counterReceiptUrl(r.id)}">${e(r.number)}</a> · ${r.kind==='sale'?'Sale':'Return'} · ${money(r.totals.totalCents)} · ${e(r.location)}</li>`).join('')||'<li>No matching receipts.</li>')+'</ul>')
  const closes=rows(s,'counterDrawer').filter(d=>d.close).sort((a,b)=>b.close.at.localeCompare(a.close.at)).slice(0,15)
  const historyClose=closes.length?box('Recent drawer closes','<ul class="list">'+closes.map(d=>`<li><a href="${drawerCloseUrl(d.id)}">${e(d.cashier.name)} · ${e(d.location)} · ${when(d.close.at)}</a></li>`).join('')+'</ul>'):''
- return `<p><a href="/app/inventory">Stock &amp; receiving</a> · <a href="${root}/sales">Daily counter sales</a></p><div class="grid wide-left"><div class="stack">${drawer?checkout(s,actor,drawer,params):''}${history}</div><div class="stack">${close}${stockPrices(s,params)}${actor.role==='owner'?tenderSettings(s):''}${historyClose}</div></div>`
+ const inventory=actor.staff?'':'<a href="/app/inventory">Stock &amp; receiving</a> · '
+ return `<p>${inventory}<a href="${root}/sales">Daily counter sales</a></p><div class="grid wide-left"><div class="stack">${drawer?checkout(s,actor,drawer,params):''}${history}</div><div class="stack">${close}${actor.staff?'':stockPrices(s,params)}${actor.role==='owner'?tenderSettings(s):''}${historyClose}</div></div>`
 }
 
 export function receiptPage(receipt:Row,printing:boolean){

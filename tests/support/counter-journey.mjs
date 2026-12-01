@@ -121,3 +121,39 @@ export async function counterTrackedJourney(h){
   assert.deepEqual(restored,await trace())
  }finally{await fresh.close()}
 }
+
+export async function delegatedCounterJourney(h){
+ const {item,bin}=await counterFixture(h)
+ const remote=await h.command('stock.bin',{code:'Other location',barcode:'POS-REMOTE-BIN'})
+ await h.command('stock.location',{binId:remote.id,version:remote.version,location:'Other shop'})
+ const cashier=await h.person('retail-cashier@example.test')
+ const grantInput={operatorId:cashier.id,role:'cashier',location:'shop',version:0,refundCents:500,spendCents:50,reason:'Approved counter shift',confirm:'grant-staff'}
+ const grant=await h.command('staff.grant',grantInput)
+ const as=cashier.cookie
+ const workspace=await h.request('/app/staff',{as})
+ assert.match(await workspace.text(),/href="\/app\/counter"/)
+ const counter=await h.request('/app/counter',{as})
+ const screen=await counter.text()
+ assert.equal(counter.status,200)
+ assert.doesNotMatch(screen,/Other location|Set retail prices/)
+ assert.equal((await h.command('drawer.open',{binId:remote.id,floatCents:500},{as,status:403})).error,'LOCATION_SCOPE')
+ const drawer=await h.command('drawer.open',{binId:bin.id,floatCents:500},{as})
+ const cart=[{barcode:item.barcode,quantity:1}]
+ const quote=await h.api('/api/mallet/counter/quote?'+new URLSearchParams({cart:JSON.stringify(cart)}),undefined,{as})
+ const sale=await h.command('counter.sale',{drawerId:drawer.id,cart,review:quote.review,reference:'POS-cashier-sale',tenders:[{method:'cash',amountCents:quote.totals.totalCents}]},{as})
+ assert.equal(sale.cashier.id,cashier.id)
+ assert.equal(sale.cashier.staffRole,'cashier')
+ const lines=[{lineId:sale.lines[0].id,quantity:1}]
+ const review=await h.api('/api/mallet/counter/quote?'+new URLSearchParams({saleId:sale.id,lines:JSON.stringify(lines)}),undefined,{as})
+ const refund={saleId:sale.id,drawerId:drawer.id,lines,review:review.review,reference:'POS-cashier-refund',reason:'Customer returned the item'}
+ assert.equal((await h.command('counter.return',refund,{as,status:403})).error,'REFUND_LIMIT')
+ const drawerPath='/api/mallet/counter/drawers/'+drawer.id
+ const current=await h.api(drawerPath,undefined,{as})
+ assert.equal((await h.command('drawer.move',{drawerId:drawer.id,version:current.version,direction:'out',amountCents:51,reason:'Till change'},{as,status:403})).error,'SPEND_LIMIT')
+ const closed=await h.command('drawer.close',{drawerId:drawer.id,version:current.version,countedCashCents:500+quote.totals.totalCents},{as})
+ assert.equal(closed.close.deposit.cashCents,quote.totals.totalCents)
+ assert.equal((await h.state()).records.counterReceipt.length,1)
+ await h.command('staff.revoke',{...grantInput,version:grant.version})
+ assert.equal((await h.request('/app/counter',{as})).status,403)
+ await h.command('drawer.open',{binId:bin.id,floatCents:500},{as,status:403})
+}
