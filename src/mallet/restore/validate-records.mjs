@@ -30,7 +30,7 @@ export async function validateRecords({ table, rejectIf, index }) {
  }
  await reference('recallReference','jobId','job',true)
  await check('recallReference','recall_reference_shape',requiredText(['campaign.number','search.make','search.model','by.id','by.name'])+` OR ${j('campaign.number')} GLOB '*[^A-Z0-9]*' OR length(${j('campaign.number')})>24 OR ${type('campaign.component')} IS NOT 'text' OR ${type('campaign.summary')} IS NOT 'text' OR ${type('search.modelYear')} IS NOT 'integer' OR ${j('search.modelYear')}<1900 OR ${j('source.provider')} IS NOT 'NHTSA' OR ${type('source.url')} IS NOT 'text' OR ${j('source.url')} NOT LIKE 'https://api.nhtsa.gov/recalls/recallsByVehicle?%' OR julianday(${j('source.retrievedAt')}) IS NULL OR julianday(${j('at')}) IS NULL`)
- await rejectIf('recall_reference_unique',`SELECT 1 FROM ${records} r WHERE r.kind='recallReference' GROUP BY ${j('jobId')},${j('campaign.number')} HAVING count(*)>1`)
+ await rejectIf('recall_reference_unique',`SELECT 1 FROM ${records} r WHERE r.kind='recallReference' GROUP BY ${j('jobId')},${j('source.url')},${j('campaign.number')} HAVING count(*)>1`)
  await check('counterPrint','counter_print_shape',requiredText(['subject','subjectId','format','status'])+` OR
   ${j('subject')} NOT IN ('job','stockItem','handover') OR
   NOT EXISTS(SELECT 1 FROM ${records} target WHERE target.kind=${j('subject')} AND target.id=${j('subjectId')}) OR

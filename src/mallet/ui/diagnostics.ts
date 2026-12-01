@@ -1,6 +1,6 @@
 import {area,box,e,field,form,rows,when} from './common'
 import {fail} from '../model'
-import {canReadRecalls,LINK_DAYS,linkActive,recallSourceUrl,recallYearMax,recallYearMin,type RecallLookup} from '../diagnostics'
+import {canReadRecalls,LINK_DAYS,linkActive,recallYearMax,recallYearMin,type RecallLookup} from '../diagnostics'
 import {human,type Actor} from '../auth'
 
 const codes=(r:any)=>r.dtcs.map((d:any)=>`${d.code}${d.description?' '+d.description:''}`).join('\n')
@@ -22,7 +22,7 @@ export function diagnosisFormInput(data:FormData,input:any) {
 }
 const modelLevel='<p>Model-level matches. Confirm whether a campaign applies to the vehicle by VIN with NHTSA or the manufacturer.</p>'
 const recallVehicle=({modelYear,make,model}:RecallLookup['search'])=>e(`${modelYear} ${make} ${model}`)
-const recallSource=(search:RecallLookup['search'])=>`<a href="${e(recallSourceUrl(search))}">NHTSA public recall feed</a>`
+const recallSource=(source:RecallLookup['source'])=>`<a href="${e(source.url)}" rel="noreferrer">NHTSA public recall feed</a>`
 function recallForm(jobId:string,version:number,search?:RecallLookup['search']) {
  return form('diagnosis.recallLookup',
   field('Model year','modelYear','number',search?.modelYear??'',`required min="${recallYearMin}" max="${recallYearMax()}" step="1"`)+
@@ -32,12 +32,12 @@ function recallForm(jobId:string,version:number,search?:RecallLookup['search']) 
 }
 function recallPanel(state:any,job:any,actor:Actor) {
  if(!canReadRecalls(job,actor))return ''
- const references=rows(state,'recallReference').filter(r=>r.jobId===job.id).map(r=>`<li class="plain"><strong>Campaign ${e(r.campaign.number)}</strong> · ${recallVehicle(r.search)}${r.campaign.component?`<p>${e(r.campaign.component)}</p>`:''}${r.campaign.summary?`<p>${e(r.campaign.summary)}</p>`:''}<p class="muted">${recallSource(r.search)} · Retrieved ${when(r.source.retrievedAt)} · Attached by ${e(r.by.name)}</p></li>`).join('')
+ const references=rows(state,'recallReference').filter(r=>r.jobId===job.id).map(r=>`<li class="plain"><strong>Campaign ${e(r.campaign.number)}</strong> · ${recallVehicle(r.search)}${r.campaign.component?`<p>${e(r.campaign.component)}</p>`:''}${r.campaign.summary?`<p>${e(r.campaign.summary)}</p>`:''}<p class="muted">${recallSource(r.source)} · Retrieved ${when(r.source.retrievedAt)} · Attached by ${e(r.by.name)}</p></li>`).join('')
  return `<section id="recalls"><h3>Vehicle recalls</h3>${modelLevel}<ul class="list">${references||'<li>No recall campaigns attached.</li>'}</ul>${['booked','working'].includes(job.status)?recallForm(job.id,job.version):''}</section>`
 }
-export function recallResults({jobId,version,search,campaigns}:RecallLookup) {
+export function recallResults({jobId,version,search,source,campaigns}:RecallLookup) {
  const items=campaigns.map(c=>`<li class="plain"><h3>Campaign ${e(c.number)}</h3>${c.component?`<p>${e(c.component)}</p>`:''}${c.summary?`<p>${e(c.summary)}</p>`:''}${form('diagnosis.recallAttach','','Attach campaign',{jobId,version,...search,campaignNumber:c.number})}</li>`).join('')
- return `<div class="narrow">${box(`Recalls for ${search.modelYear} ${search.make} ${search.model}`,`${modelLevel}<p>Source: ${recallSource(search)}</p>${items?`<ul class="list">${items}</ul>`:'<p>No model-level matches returned by NHTSA.</p>'}${recallForm(jobId,version,search)}<p><a href="/app/jobs/${e(jobId)}#recalls">Return to the repair order</a></p>`)}</div>`
+ return `<div class="narrow">${box(`Recalls for ${search.modelYear} ${search.make} ${search.model}`,`${modelLevel}<p>Source: ${recallSource(source)}</p>${items?`<ul class="list">${items}</ul>`:'<p>No model-level matches returned by NHTSA.</p>'}${recallForm(jobId,version,search)}<p><a href="/app/jobs/${e(jobId)}#recalls">Return to the repair order</a></p>`)}</div>`
 }
 function fields(r:any,media:any[]) {
  const chosen=new Set((r?.attachments??[]).map((a:any)=>a.id))
