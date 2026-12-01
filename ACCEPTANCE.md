@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1495,7 +1495,7 @@ Core · target · **missing** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-
 1. Import a real owner-authorized source capture spanning paid/open ROs, declined work, deposits and inspection media; reconcile customer populations beyond filtered customer reports, counts, dollars and attachment access; reproduce three Smart Jobs and one matrix-priced part with the source totals and reconcile inventory per SKU and bin as MOVE-013 requires.
 
 **Evidence.** None.
-**Gap.** Only RepairShopr register snapshots supported; no Tekmetric CSV/API/history/media importer or reconciled capture.
+**Gap.** No Tekmetric CSV/API/history/media importer or reconciled capture.
 
 #### MOVE-002 — Shopmonkey move-in
 
@@ -1511,15 +1511,15 @@ Core · target · **missing** · Cites BASE-INPUT-003, BASE-DATA-001, BASE-DATA-
 
 #### MOVE-003 — Mitchell 1 Manager SE move-in
 
-Core · target · **missing** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-1, D-2, D-3 · Register R-9
+Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-1, D-2, D-3 · Register R-9
 
 **Requirement.** Process an owner-supplied native Manager SE database backup with an explicit database/schema adapter and associated media files; use MM Create Data Export File Followup.csv for contact/follow-up data and PDF invoices as labeled source evidence. The database adapter also extracts canned jobs, labor rates, parts pricing/markup tables, shop supply and hazardous-waste fees, inspection checklists where present, vendors with account numbers and inventory with locations, quantities and cost into MOVE-013 setup. The filtered CSV/PDF route is not a substitute for structured repair, recommendation, setup, inventory and balance migration.
 
 **Acceptance.**
 1. Restore an authorized database copy into an isolated extraction tool, preview source counts and map customer/vehicle/RO IDs, invoices, recommendations, balances, canned jobs and inventory; open matching PDF/media evidence and reconcile an open RO at cutover.
 
-**Evidence.** None.
-**Gap.** No Manager SE database extractor, Followup.csv/PDF importer or schema/media mapping.
+**Evidence.** `src/mallet/imports/mitchell1.ts`; `tests/mitchell1-import.test.mjs`
+**Gap.** Reviewed Followup.csv import adds vehicles with their customer name and email and retains the exact CSV. Native database, PDF/media and full migration acceptance remain pending.
 
 #### MOVE-004 — Shop-Ware move-in
 

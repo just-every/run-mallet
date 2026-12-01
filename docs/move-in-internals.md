@@ -1,4 +1,4 @@
-How the move-in kit is wired into Mallet, for anyone changing or reviewing it. Owners moving in need only [Move in from RepairShopr](/docs/move-in).
+How the move-in kit is wired into Mallet, for anyone changing or reviewing it. For the owner workflow, see [Move into Mallet](/docs/move-in).
 
 ## Server integration
 
@@ -8,9 +8,10 @@ Import `src/mallet/imports/index.ts`. All entry points are server-only:
 type ImportActor = { id: string; name: string; role: string }
 type ImportAuthority = { sql: string; params: any[] }
 type SnapshotInput = { customers: object; assets: object }
+type MoveInInput = SnapshotInput | { format: 'mitchell1-followup-csv'; csvBase64: string }
 
-preview(db, actor, input: SnapshotInput, authority)
-apply(db, actor, input: SnapshotInput & { fingerprint: string }, authority)
+preview(db, actor, input: MoveInInput, authority)
+apply(db, actor, input: MoveInInput & { fingerprint: string }, authority)
 journal(db, actor, jobId: string, authority)
 undo(db, actor, jobId: string, authority)
 portabilityCheckpoint(db) // Promise<D1Sql[]>

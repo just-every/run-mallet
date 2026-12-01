@@ -2090,8 +2090,8 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 1 | 8 | 0 | 9 |
-| Target and push further | 22 | 80 | 59 | 161 |
-| All | 23 | 88 | 59 | 170 |
+| Target and push further | 22 | 81 | 58 | 161 |
+| All | 23 | 89 | 58 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2212,9 +2212,9 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | `API-002` | Webhooks and visible integration recovery | target | partial | `tests/mallet.test.mjs`; `tests/support/webhook-journey.mjs`; `tests/support/real-crank.mjs`; `docs/webhooks.md` | Identifier-event API slice only. Native staff integration settings and recovery screens and delegated operator rights remain unbuilt or unproved. The conservative owner-only endpoint approval, event disclosure and recovery policy awaits ct review. Complete per-sentence mutation and exact-SHA hosted proof remain pending; API-002 stays PARTIAL. |
 | `MOBILE-001` | Responsive staff and customer work | target | partial | `src/mallet/ui/common.ts`; `tests/browser-journey.mjs` | Existing core is exercised at both widths; target roles, media, approval/payment and accessibility journeys do not exist. |
 | `MOBILE-002` | Native iOS and Android workshop apps | target | missing |  | No native apps, mobile distribution, push or offline capture/sync. |
-| `MOVE-001` | Tekmetric move-in | target | missing |  | Only RepairShopr register snapshots supported; no Tekmetric CSV/API/history/media importer or reconciled capture. |
+| `MOVE-001` | Tekmetric move-in | target | missing |  | No Tekmetric CSV/API/history/media importer or reconciled capture. |
 | `MOVE-002` | Shopmonkey move-in | target | missing |  | No Shopmonkey XLS/XLSX/API importer or inspection/history capture. |
-| `MOVE-003` | Mitchell 1 Manager SE move-in | target | missing |  | No Manager SE database extractor, Followup.csv/PDF importer or schema/media mapping. |
+| `MOVE-003` | Mitchell 1 Manager SE move-in | target | partial | `src/mallet/imports/mitchell1.ts`; `tests/mitchell1-import.test.mjs` | Reviewed Followup.csv import adds vehicles with their customer name and email and retains the exact CSV. Native database, PDF/media and full migration acceptance remain pending. |
 | `MOVE-004` | Shop-Ware move-in | target | missing |  | No Shop-Ware importer; complete vendor offboarding format/media access must be provisioned and validated. |
 | `MOVE-005` | AutoLeap move-in | target | missing |  | No AutoLeap importer; outbound archive schema and media delivery need provider discovery/provisioning, not a scope reduction. |
 | `MOVE-006` | RepairDesk move-in | target | missing |  | No RepairDesk CSV/XLS importer, media mapping or historic stock/financial reconciliation. |
