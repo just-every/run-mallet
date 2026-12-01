@@ -158,7 +158,7 @@ import {shopBoard} from './ui/board'
 import {repair,waiting} from './ui/repair'
 import {qualityFormInput} from './ui/quality'
 import {jobPage} from './ui/job'
-import {taxPage,taxNotice,invoiceTotals,lineTax} from './ui/tax'
+import {taxPage,taxNotice,taxPolicyLink,invoiceTotals,lineTax} from './ui/tax'
 import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
 import {previewTekmetric,applyTekmetric,hasTekmetricHistory,readTekmetricOriginal} from './imports/tekmetric'
 import {decodeTekmetricFile,tekmetricLimits} from './imports/tekmetric-source'
@@ -273,7 +273,7 @@ function formInput(data:FormData) {
  if(input.command==='tax.suppliesRule'){input.fixedCents=Math.round(Number(input.fixedUsd)*100);input.rateBps=Number(input.rateBps);input.capCents=Math.round(Number(input.capUsd)*100);input.taxable=data.has('taxable')}
  if(input.command==='tax.adjustEstimate'){input.consent=data.has('consent');if(input.feeSource){const source=JSON.parse(input.feeSource);input.feeRuleId=source.id;input.feeVersion=source.version}if(input.discountSource){const source=JSON.parse(input.discountSource);input.discountRuleId=source.id;input.discountVersion=source.version}}
  if(input.command==='invoice.send')input.consent=data.has('consent')
- if(input.command==='tax.configure'){input.ratePercent=input.ratePercent===''?null:Number(input.ratePercent);input.partsTaxable=data.has('partsTaxable');input.laborTaxable=data.has('laborTaxable')}
+ if(input.command==='tax.configure'){input.ratePercent=String(input.ratePercent??'').trim()===''?null:Number(input.ratePercent);input.partsTaxable=data.has('partsTaxable');input.laborTaxable=data.has('laborTaxable')}
  if(input.command==='decline.reprice')input.unitCents=Math.round(Number(input.unitCents)*100)
  if(input.channel)input.method=input.channel
  if(input.command==='approvalLink.create')input.days=Number(input.days)
@@ -692,6 +692,8 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(print){const estimate=rows(state,'estimate').find(x=>x.id===print[1]);if(!estimate)throw new HttpError(404,'not_found');const rev=estimate.revisions.at(-1);return page('Repair estimate',`<section class="card print-sheet"><p class="sub">${estimate.supplementOf?`Supplement ${e(estimate.sequence)} · incremental scope · `:''}Revision ${e(rev.n)} · ${status(estimate.status)}</p>${estimate.supplementOf?`<p>${e(estimate.reason)}</p><p>Prior accepted scope and completed work remain unchanged. Decide only the incremental lines below.</p>`:''}<ul class="list">${rev.lines.map((l:any)=>`<li class="plain"><span class="row-name">${e(l.description)}</span><span class="row-meta">${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax · ${lineTax(l)}</span></li>`).join('')}</ul>${invoiceTotals(rev.totals)}<p>Tell the shop exactly which lines you authorize. The shop records your decision and its evidence against this revision.</p></section>`,actor,200,frame('jobs'))}
   throw new HttpError(404,'not_found')
  } catch(error:any) {
+  if(error instanceof Error&&/\bTEKMETRIC_ASSET_IN_USE\b/.test(error.message))
+   error=new HttpError(409,'TEKMETRIC_ASSET_IN_USE','This vehicle has imported Tekmetric history and must be kept.')
   const kitCode=error instanceof Error && /^[A-Z][A-Z0-9_]{1,100}$/.test(error.message)?error.message:null
   const known=error instanceof HttpError || error instanceof MalletError || typeof error?.code==='string' || !!kitCode,status=known?(error.status??409):500,code=error.code??kitCode??'operation_failed'
   if(isApi)return json({error:code,message:known?error.message:'The operation failed.',details:error instanceof MalletError?error.details:undefined},status)
@@ -701,6 +703,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    return redirect('/app/security?'+(code==='step_up_required'?'stepUp=1&':'')+'returnTo='+encodeURIComponent(back))
   }
   if(status===401)return redirect('/signin?returnTo='+encodeURIComponent(path))
+  if(code==='TAX_NOT_CONFIGURED')return page('Set your tax policy',`<section class="card"><p role="alert">${e(error.message)}</p><p>${taxPolicyLink}</p></section>`,actor,status,{section:'tax'})
   const clashes=error instanceof MalletError&&error.code==='DISPATCH_CONFLICT'?error.details?.conflicts:null
   if(Array.isArray(clashes)&&submitted) {
    const {command,input}=submitted,names=(await operators(env.DB)).names

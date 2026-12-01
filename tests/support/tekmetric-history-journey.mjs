@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
-import {archive,assetInput,restore,run} from '../harness.mjs'
+import {archive,assetInput,restore,run,snapshots} from '../harness.mjs'
 import {shopSetup} from './diagnosis-journey.mjs'
 
 const previewPath='/api/mallet/imports/tekmetric-preview',applyPath='/api/mallet/imports/tekmetric-apply'
@@ -111,6 +111,12 @@ export async function tekmetricHistoryJourney(h){
  const repeat=await h.api(applyPath,{raw:overlapping,fingerprint:overlap.fingerprint})
  assert.equal(repeat.added+repeat.updated,0)
  assert.equal(await (await h.request(originalPath(overlap.sourceDigest))).text(),overlapping)
+ const bareCapture='\uFEFF'+JSON.stringify({content:[{...capture.content[0],id:804,repairOrderNumber:4133}]})
+ const bare=await h.api(previewPath,{raw:bareCapture})
+ assert.equal(bare.unmatched,1)
+ await h.api(applyPath,{raw:bareCapture,fingerprint:bare.fingerprint})
+ const bareDownload=await h.request(originalPath(bare.sourceDigest))
+ assert.deepEqual(Buffer.from(await bareDownload.arrayBuffer()),Buffer.from(bareCapture))
  const portable=await archive(h)
  await run(async destination=>{
   assert.deepEqual((await destination.api(history)).orders,[],'an independent installation has its own history')
@@ -134,11 +140,12 @@ export async function tekmetricHistoryJourney(h){
  assert.equal((await h.command('retention.preview',{customerId,categories})).counts.tekmetricOriginals,0)
  await h.command('retention.release',{holdId:hold.id,version:hold.version,reason:'Hold satisfied',consent:true})
  const erasure=await h.command('retention.preview',{customerId,categories})
- assert.equal(erasure.counts.tekmetricOriginals,2)
+ assert.equal(erasure.counts.tekmetricOriginals,3,'another order from the same source vehicle is covered even without a VIN')
  const receipt=await h.command('customer.erase',{customerId,categories,fingerprint:erasure.fingerprint,reason:'Customer requested erasure',consentEvidence:'Owner verified request TM-1',consent:true,confirm:'ERASE'})
- assert.equal(receipt.counts.tekmetricOriginals,2)
+ assert.equal(receipt.counts.tekmetricOriginals,3)
  assert.equal((await h.request(originalPath(result.sourceDigest))).status,404)
  assert.equal((await h.request(originalPath(overlap.sourceDigest))).status,404)
+ assert.equal((await h.request(originalPath(bare.sourceDigest))).status,404)
  assert.equal((await h.api(previewPath,{raw:raw.trim()},{status:409})).error,'TEKMETRIC_SOURCE_WITHDRAWN')
  assert.equal((await h.api(history+'?assetId='+asset.id)).orders[0].totals.totalSales,53170)
  const afterErasure=await archive(h)
@@ -166,4 +173,18 @@ export async function tekmetricInputJourney(h){
  assert.equal((await h.api(previewPath,{raw:raw.replace('"id": 801','"id": 999, "id": 801')},{status:400})).error,'TEKMETRIC_SHAPE')
  assert.equal((await h.api(previewPath,{raw:raw.replace('"id": 801','"apiKey": "synthetic-placeholder", "id": 801')},{status:400})).error,'TEKMETRIC_SOURCE')
  assert.deepEqual((await h.api(history)).orders,[])
+}
+
+export async function tekmetricUndoJourney(h){
+ const raw=await fixture(),capture=JSON.parse(raw),move=await snapshots()
+ move.assets.assets[0].asset_serial=capture.vehicles[0].vin
+ const register=await h.api('/api/mallet/imports/preview',move)
+ const job=await h.api('/api/mallet/imports/apply',{...move,fingerprint:register.fingerprint})
+ const preview=await h.api(previewPath,{raw})
+ const asset=preview.rows[0].order.assetId
+ assert.ok(asset)
+ await h.api(applyPath,{raw,fingerprint:preview.fingerprint})
+ assert.equal((await h.api('/api/mallet/imports/undo',{id:job.id},{status:409})).error,'TEKMETRIC_ASSET_IN_USE')
+ assert.equal((await h.api('/api/mallet/imports/journal?id='+job.id)).job.state,'completed')
+ assert.equal((await h.api(history+'?assetId='+asset)).orders.length,1)
 }

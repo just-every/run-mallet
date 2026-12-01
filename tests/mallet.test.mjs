@@ -507,6 +507,11 @@ test('MOVE-001: Tekmetric preview rejects mixed shops, open orders and inexact t
  await tekmetricInputJourney(h)
 }))
 
+test('MOVE-001: Tekmetric history prevents undo from deleting a linked RepairShopr vehicle',()=>run(async h=>{
+ const {tekmetricUndoJourney}=await import('./support/tekmetric-history-journey.mjs')
+ await tekmetricUndoJourney(h)
+}))
+
 test('RepairShopr dry run, reviewed fingerprint, original custody, replay and undo',()=>run(async h=>{
  const input=await snapshots()
  input.assets.assets=Array.from({length:14},(_,i)=>({...input.assets.assets[0],id:1000+i,asset_serial:'BATCH-'+i}))
