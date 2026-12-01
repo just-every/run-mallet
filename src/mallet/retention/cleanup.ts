@@ -11,7 +11,7 @@ export function erasedAsset(asset:Row,at:string):Row{
  return {id:asset.id,version:asset.version+1,label:asset.label,identifier:asset.identifier,visits:asset.visits??[],createdAt:asset.createdAt,customerAccountId:asset.customerAccountId,customerName:'Erased customer',customerEmail:'',driverContactId:null,privacyErasedAt:at,updatedAt:at}
 }
 export function personalCleanup(state:State,scope:CustomerScope,at:string){
- const queries:Sql[]=[],counts={accounts:0,contacts:0,sharedContactsRetained:0}
+ const queries:Sql[]=[],counts={accounts:0,contacts:0,sharedContactsRetained:0,inspectionQuestions:0}
  for(const a of scope.accounts){
   queries.push(write('customerAccount',{id:a.id,version:a.version+1,name:'Erased customer',kind:a.kind,contactIds:a.contactIds??[],payerId:a.payerId,billingContactId:a.billingContactId,driverId:null,authorizerId:null,taxStatus:a.taxStatus,mergedInto:a.mergedInto??null,history:[],notes:'',payerRevision:(a.payerRevision??1)+1,privacyErasedAt:at,at}));counts.accounts++
  }
@@ -26,6 +26,7 @@ export function personalCleanup(state:State,scope:CustomerScope,at:string){
  // Exact customer-merge consent receipts are authorization history. Their
  // historical snapshots remain with other signed decisions, not mutable data.
  queries.push({sql:'DELETE FROM mallet_portal_tokens WHERE account_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify([...scope.accountIds])]})
+ counts.inspectionQuestions=rows(state,'inspectionReportQuestion').filter(row=>scope.jobIds.has(row.jobId)).length
  queries.push({sql:"DELETE FROM mallet_records WHERE kind='inspectionReportQuestion' AND json_extract(value,'$.jobId') IN (SELECT value FROM json_each(?))",params:[JSON.stringify([...scope.jobIds])]})
  for(const r of rows(state,'declinedReview').filter(r=>scope.jobIds.has(r.jobId)))queries.push(write('declinedReview',{...r,version:r.version+1,revisions:[],offers:[],erasedAt:at}))
  queries.push(...eraseCoverageContent(state,scope,at),...eraseReviewFeedback(state,scope,at))

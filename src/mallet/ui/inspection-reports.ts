@@ -5,6 +5,7 @@ import {inspectionQuestions,type InspectionAnswer,type InspectionQuestion} from 
 import type {Row,State} from '../model'
 export function reportFormInput(data:FormData,input:any){
  if(input.command==='inspectionReport.send'){input.consent=data.get('consent')==='yes';input.days=Number(input.days);return}
+ if(input.command==='inspectionReport.approveReply'){input.useAdvisorReply=data.get('useAdvisorReply')==='yes';return}
  if(input.command!=='inspectionReport.review')return
  input.entries=[]
  for(const [name,value]of data){if(!name.startsWith('include:'))continue
@@ -31,7 +32,7 @@ function citedAnswer(report:Row,answer:InspectionAnswer,base?:string){
  if(!entry)return ''
  const finding='Shared finding · '+entry.label,quote='Shared estimate revision '+entry.proposal.revision+' · '+entry.label
  if(answer.kind==='finding')return `<p>${base?`<a href="${e(base)}#finding-${e(entry.id)}">${e(finding)}</a>`:e(finding)}</p><p>${measurement(entry.measurement)}</p><p>${e(entry.explanation)}</p>`
- return `<p>${base?`<a href="${e(base)}/proposal/${e(entry.id)}">${e(quote)}</a>`:e(quote)}</p>${proposalLines(entry.proposal.lines)}`
+ return `<p>${base?`<a href="${e(base)}/proposal/${e(entry.id)}">${e(quote)}</a>`:e(quote)}</p><p>Prices for the lines shared with this finding.</p>${proposalLines(entry.proposal.lines)}`
 }
 
 function customerQuestions(report:Row,base:string,questions:InspectionQuestion[]){
@@ -40,7 +41,7 @@ function customerQuestions(report:Row,base:string,questions:InspectionQuestion[]
 }
 
 const advisorReasons={discount:'Discount request',safety:'Safety question',dispute:'Dispute',scope:'Change to repair scope',other:'Question needs advisor review'}
-export function inspectionQuestionPanel(state:State,job:Row,actor:Actor){
+export function inspectionQuestionPanel(state:State,job:Row,actor:Actor,liveLinks:ReadonlySet<string>|undefined){
  if(!human(actor))return ''
  const questions=inspectionQuestions(state,{jobId:job.id})
  if(!questions.length)return ''
@@ -51,9 +52,11 @@ export function inspectionQuestionPanel(state:State,job:Row,actor:Actor){
   if(!report||!link)return ''
   const inputs={jobId:job.id,questionId:q.id,version:q.version}
   const reply=q.reply?`<p>Approved by ${e(q.reply.approvedBy.name)} · ${when(q.reply.approvedAt)}</p>${q.reply.answer?citedAnswer(report,q.reply.answer):`<p>${message(q.reply.message??'')}</p>`}`:''
-  const review=q.draft?`<p><strong>Mallet draft awaiting approval</strong></p>${citedAnswer(report,q.draft)}${form('inspectionReport.approveReply','','Approve and publish draft',inputs)}`:
-    `<p><strong>Needs advisor · ${e(advisorReasons[q.reason??'other'])}</strong></p>${form('inspectionReport.approveReply',area('Reply to the customer','message','','required maxlength="2000"'),'Approve and publish reply',inputs)}`
-  return `<article><h3>${e(report.title)} · ${when(q.askedAt)}</h3><p>${message(q.question)}</p>${reply||(!linkActive(link,now)?'<p>This customer link is closed.</p>':review)}</article>`
+  const advisorReply=form('inspectionReport.approveReply',area('Reply to the customer','message','','required maxlength="2000"'),'Approve and publish reply',{...inputs,useAdvisorReply:'yes'})
+  const review=q.draft?`<p><strong>Mallet draft awaiting approval</strong></p>${citedAnswer(report,q.draft)}${form('inspectionReport.approveReply','','Approve and publish draft',inputs)}<details><summary>Write your own reply</summary>${advisorReply}</details>`:
+    `<p><strong>Needs advisor · ${e(advisorReasons[q.reason??'other'])}</strong></p>${advisorReply}`
+  const active=liveLinks?.has(link.id)&&linkActive(link,now)
+  return `<article><h3>${e(report.title)} · ${when(q.askedAt)}</h3><p>${message(q.question)}</p>${reply||(active?review:'<p>This customer link is closed.</p>')}</article>`
  }).join('')
  return box('Customer inspection questions',transcript,{id:'inspection-questions'})
 }

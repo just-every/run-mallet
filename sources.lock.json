@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6d288e90e4579b9ce61bd5b24b52fc16b1cc442ee698cafe18a061e239c680e6",
+      "sha256": "6362b69bd720305f9a1917a198b869e48553e5d2bb27f461ec9ebe97f65444a2",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6926c7aa1113b544b50e24ee08eb83e823bce10c96f058d1f5e63f037e238ec1",
+      "sha256": "db01ea52821dd1ad17f568da704fab2bafd7be8a2738b1892a6c9682be8bed23",
       "executable": false
     },
     "deploy-demo.json": {
@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df62e4f32b429fc9d7f988245fb94045b0ff8db90090c50b6ad73aeae26c9d8f",
+      "sha256": "71918bed208f7b1bc0e59b7ff79849c558f900623ecc25e454e4d304017e6d0c",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "9cc5f7f7abe454d7571790e502fa09910693783b442ecdcfd9c14e9a7c8bf107",
+      "sha256": "6840e4538039557aab979f0c3acd4f60290a8a6512b30a68593331a58d3e43aa",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -1996,11 +1996,11 @@
       "executable": false
     },
     "src/mallet/inspection-questions.ts": {
-      "sha256": "ff39ff202bcfc557d0bdd86696ad59a7749c26cb8d2a6e5adb49b4314a4862b9",
+      "sha256": "eb357a1298da80856a382761d1faf2e3abfcaf0b487ae446b3056b9004413342",
       "executable": false
     },
     "src/mallet/inspection-report-door.ts": {
-      "sha256": "48819cd86780b6227f2868264a6186d11e8c288c37a4caa7a269883f63f1b60e",
+      "sha256": "c8c429885d4736dfdd5811c8ff8de9b7d3c0a34b284e08ed8fe52ddfb1552cab",
       "executable": false
     },
     "src/mallet/inspection-report-events.ts": {
@@ -2384,7 +2384,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "c881e46a823342f6e8edf1b8bd46a7b6baaa84e13904224ac4389c6982fc6084",
+      "sha256": "3f838d53f153762d783d0e0ac57a350349ecdc51600ab569f411848ab365ce8c",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2416,7 +2416,7 @@
       "executable": false
     },
     "src/mallet/retention/cleanup.ts": {
-      "sha256": "32948166e4d9b516a033b80f2cf058f8897073c278bfced55258e67ee2f6badd",
+      "sha256": "9b58a1625b2ff569794f7d275f27d0688bb16df3e28e2025c4f8ded791a61a90",
       "executable": false
     },
     "src/mallet/retention/consent.ts": {
@@ -2444,7 +2444,7 @@
       "executable": false
     },
     "src/mallet/retention/plans.ts": {
-      "sha256": "7679058914dfba581f2a91783776bacb4586a110182e12a59e6927b068765ce3",
+      "sha256": "7d29f77466c0c328b22f55d2d23f3be7d60f6f37bf65448b35592bf92ba938d2",
       "executable": false
     },
     "src/mallet/retention/reviews.ts": {
@@ -2768,7 +2768,7 @@
       "executable": false
     },
     "src/mallet/ui/inspection-reports.ts": {
-      "sha256": "161b3ee0dd0dfb9a59550f6ea33ee25171421eee8e7423ba669def425ad956cd",
+      "sha256": "1a4ada494aa48683c8a062aa91c2b786edbe41ec28a9b72702f12bee2d99303a",
       "executable": false
     },
     "src/mallet/ui/inspections.ts": {
@@ -2792,7 +2792,7 @@
       "executable": false
     },
     "src/mallet/ui/job.ts": {
-      "sha256": "cfa9fafc9b6e36cc6d135e24d84a26bee76e0a3173c69d25b3243b397bd38084",
+      "sha256": "cdc57ec6513bcb0274c657db8c59fb7eaa9b53e34019d7f81af0c545252c3738",
       "executable": false
     },
     "src/mallet/ui/jobs.ts": {
@@ -2868,7 +2868,7 @@
       "executable": false
     },
     "src/mallet/ui/retention.ts": {
-      "sha256": "5a50a0289826ab4a2add1fac481722c8f0d826f10935c6306069a17cd2be6271",
+      "sha256": "5a1b15136cd769bba77f388c043d0066eea771ee4f99a8872d079d0058a577b1",
       "executable": false
     },
     "src/mallet/ui/returns.ts": {
@@ -5780,7 +5780,7 @@
       "executable": false
     },
     "tests/support/inspection-questions-journey.mjs": {
-      "sha256": "136d11e8ea732d9063828d4c1a72de78e0d290aa1bb87c71fb86d32b21637cc1",
+      "sha256": "fc37b5aca8b7c4667551290035ad2ad87f6d9a4b5cbf6b6b6bf2d64955aa2c49",
       "executable": false
     },
     "tests/support/inspection-report-journey.mjs": {

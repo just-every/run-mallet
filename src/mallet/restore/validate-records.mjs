@@ -149,8 +149,8 @@ export async function validateRecords({ table, rejectIf, index }) {
    ELSE ${type('draft')} IS NOT 'object' OR ${type('draft.kind')} IS NOT 'text' OR ${j('draft.kind')} NOT IN ('quote','finding') OR ${type('reason')} IS NOT 'null'
     OR NOT ${exists('inspectionReport',j('reportId'),`AND EXISTS(SELECT 1 FROM json_each(target.value,'$.entries') entry WHERE json_extract(entry.value,'$.id')=${j('draft.entryId')})`)} END
   OR (${type('reply')} IS NOT 'null' AND (${type('reply')} IS NOT 'object' OR julianday(${j('reply.approvedAt')}) IS NULL OR ${type('reply.approvedBy.name')} IS NOT 'text'
-    OR CASE WHEN ${type('draft')}='null' THEN ${type('reply.answer')} IS NOT 'null' OR ${type('reply.message')} IS NOT 'text' OR length(trim(${j('reply.message')})) NOT BETWEEN 1 AND 2000
-     ELSE ${j('reply.answer.kind')} IS NOT ${j('draft.kind')} OR ${j('reply.answer.entryId')} IS NOT ${j('draft.entryId')} OR ${type('reply.message')} IS NOT 'null' END))`)
+    OR CASE WHEN ${type('reply.answer')}='null' THEN ${type('reply.message')} IS NOT 'text' OR length(trim(${j('reply.message')})) NOT BETWEEN 1 AND 2000
+     ELSE ${type('reply.answer')} IS NOT 'object' OR ${type('draft')} IS NOT 'object' OR ${j('reply.answer.kind')} IS NOT ${j('draft.kind')} OR ${j('reply.answer.entryId')} IS NOT ${j('draft.entryId')} OR ${type('reply.message')} IS NOT 'null' END))`)
  for (const [kind, allowed] of [ ['estimate',['draft','approved','sent','authorised','declined']], ['invoice',['draft','approved','exported']], ['proposal',['pending','approved']] ]) await check(kind,kind+'_status',`${type('status')} IS NOT 'text' OR ${j('status')} NOT IN (${sqlList(allowed)})`)
  await check('diagnosticResult','diagnostic_result_shape', requiredText(['sha256','adapter']) + ` OR ${type('raw')} IS NOT 'text' OR length(CAST(${j('raw')} AS BLOB))>65536 OR ${j('adapter')}<>'phonecheck-device-info' OR ${j('status')} NOT IN ('matched','quarantined') OR NOT json_valid(${j('raw')}) OR length(${j('sha256')})<>64`)
  await check('estimate','estimate_revisions',`${type('revisions')} IS NOT 'array' OR json_array_length(r.value,'$.revisions')<1 OR ${type('sent')} IS NOT 'array'`)

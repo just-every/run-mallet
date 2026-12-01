@@ -1,7 +1,7 @@
 import {e} from './ui/common'
 import type {Bindings} from '../auth.server'
 import {HttpError,originGuard,type Actor,type Authority} from './auth'
-import {execute,fail,load,MalletError,rows,type Row,type State} from './model'
+import {execute,fail,load,MalletError,rows,text,type Row,type State} from './model'
 import {uploadScope} from './media/storage'
 import type {ChunkRow,UploadRow} from './media/types'
 import {streamMedia} from './media/http'
@@ -40,6 +40,22 @@ export async function sendInspectionReport(env:Bindings,actor:Actor,authority:Au
  const delivery=await execute(env.DB,actor as any,'inspectionReport.outcome',{deliveryId:claim.id,version:claim.version,linkId:link.id,status:outcome.status==='rejected'?'failed':outcome.status,provider:outcome.provider??'mail',providerMessageId:outcome.providerMessageId??null},authority)
  return {...delivery,url:link.url}
 }
+export async function liveInspectionLinkIds(db:D1Database,jobId:string){
+ const result=await db.prepare('SELECT id FROM mallet_customer_links WHERE job_id=?').bind(jobId).all<{id:string}>()
+ return new Set(result.results.map(link=>link.id))
+}
+
+export async function approveInspectionReply(db:D1Database,actor:Actor,authority:Authority,input:any){
+ if(!['owner','admin'].includes(actor.role))fail('FORBIDDEN','Service advisor review required.',null,403)
+ const jobId=text(input.jobId,'jobId'),questionId=text(input.questionId,'questionId')
+ const hasLocalLink=`EXISTS(SELECT 1 FROM mallet_records q JOIN mallet_customer_links l
+   ON l.id=json_extract(q.value,'$.linkId') AND l.job_id=json_extract(q.value,'$.jobId')
+   WHERE q.kind='inspectionReportQuestion' AND q.id=? AND l.job_id=?)`
+ if(!await db.prepare('SELECT 1 WHERE '+hasLocalLink).bind(questionId,jobId).first())
+  fail('NOT_FOUND','This inspection conversation has no active customer link.',null,404)
+ return execute(db,actor,'inspectionReport.approveReply',input,{sql:`(${authority.sql}) AND ${hasLocalLink}`,params:[...authority.params,questionId,jobId]})
+}
+
 const privateHeaders={'cache-control':'private, no-store','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow'}
 
 async function submitQuestion(request:Request,env:Bindings,link:Row,hash:string,base:string){
@@ -50,11 +66,12 @@ async function submitQuestion(request:Request,env:Bindings,link:Row,hash:string,
    if(error instanceof TypeError)throw new HttpError(400,'invalid_form')
    throw error
   })
-  const fields=new URLSearchParams(raw)
+  const question=new URLSearchParams(raw).get('question')
+  if(question?.includes(base.slice('/inspection/'.length)))fail('INPUT','Remove the private inspection link from your message.',null,400)
   const authority={sql:`EXISTS(SELECT 1 FROM mallet_customer_links l JOIN mallet_records r ON r.kind='diagnosisLink' AND r.id=l.id
     WHERE l.id=? AND l.token_hash=? AND l.job_id=? AND json_extract(r.value,'$.reportId')=?
       AND json_extract(r.value,'$.revokedAt') IS NULL AND json_extract(r.value,'$.expiresAt')>?)`,params:[link.id,hash,link.jobId,link.reportId,new Date().toISOString()]}
-  await execute(env.DB,{id:link.id,name:'Customer inspection link',role:'customer'},'inspectionReport.ask',{linkId:link.id,question:fields.get('question')},authority)
+  await execute(env.DB,{id:link.id,name:'Customer inspection link',role:'customer'},'inspectionReport.ask',{linkId:link.id,question},authority)
   return new Response(null,{status:303,headers:{...privateHeaders,location:base+'#inspection-questions'}})
  }catch(error){
   if(error instanceof HttpError&&error.status===403)return new Response('Not available',{status:403,headers:privateHeaders})

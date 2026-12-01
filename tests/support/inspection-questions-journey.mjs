@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {archive,assetInput,installation,restore} from '../harness.mjs'
+import {shopSetup} from './diagnosis-journey.mjs'
 import {prepareReport} from './inspection-report-journey.mjs'
 
 export async function inspectionQuestionsJourney(h){
@@ -19,6 +20,7 @@ export async function inspectionQuestionsJourney(h){
  assert.equal((await ask(price,path,'https://unrelated.example.test')).status,403)
  assert.equal((await ask(' ')).status,400)
  assert.equal((await ask('x'.repeat(24_001))).status,413)
+ assert.equal((await ask('Please see '+delivered.url)).status,400,'Private links stay out of the transcript')
  const res=await ask(price)
  assert.equal(res.status,303);assert.equal(res.headers.get('location'),path+'#inspection-questions')
  assert.match(await customer(),/Waiting for your advisor to reply/)
@@ -48,10 +50,13 @@ export async function inspectionQuestionsJourney(h){
  assert.equal((await ask(discount)).status,303)
  assert.equal((await ask('Is it safe to keep driving?')).status,303)
  assert.equal((await ask('Can you also replace the rear pads?')).status,303)
+ const wholeRepair='How much is this repair?'
+ assert.equal((await ask(wholeRepair)).status,303)
  let panel=await staff()
  for(const reason of ['Discount request','Safety question','Change to repair scope'])assert.ok(panel.includes('Needs advisor · '+reason))
  const questions=(await h.state()).records.inspectionReportQuestion
  const escalated=questions.find(q=>q.question===discount)
+ assert.equal(questions.find(q=>q.question===wholeRepair).draft,null,'One shared line cannot answer the price of the whole repair')
  assert.equal(escalated.draft,null)
  assert.equal(escalated.reply,null)
  assert.ok((await customer()).includes(discount))
@@ -59,6 +64,14 @@ export async function inspectionQuestionsJourney(h){
  const message='Possible discounts can be discussed by phone. The quoted price is unchanged.'
  await h.command('inspectionReport.approveReply',{jobId:job.id,questionId:escalated.id,version:escalated.version,message},{as:advisor.cookie})
  html=await customer();assert.ok(html.includes(message))
+ const overrideQuestion='What is the cost for Front brake pads?'
+ assert.equal((await ask(overrideQuestion)).status,303)
+ const override=(await h.state()).records.inspectionReportQuestion.find(q=>q.question===overrideQuestion)
+ assert.equal(override.draft.kind,'quote')
+ const custom='The shared price covers the front pads. We can confirm the complete repair price in a separate estimate.'
+ const amended=await h.command('inspectionReport.approveReply',{jobId:job.id,questionId:override.id,version:override.version,useAdvisorReply:true,message:custom},{as:advisor.cookie})
+ assert.equal(amended.reply.answer,null)
+ assert.match(await customer(),/Reply from your advisor[\s\S]+We can confirm the complete repair price/)
 
  const sameReport=await h.command('diagnosisLink.create',{jobId:job.id,reportId:report.id})
  const different=await prepareReport(h,{asset:await h.command('asset.create',assetInput('ADV2-OTHER')),startAt:'2026-10-26T09:00:00Z',endAt:'2026-10-26T10:00:00Z'})
@@ -82,15 +95,32 @@ export async function inspectionQuestionsJourney(h){
   await restore(fresh,backup)
   assert.deepEqual((await fresh.state()).records.inspectionReportQuestion,after.records.inspectionReportQuestion)
   assert.equal((await fresh.request(path,{as:''})).status,404)
+  await shopSetup(fresh)
+  const pending=after.records.inspectionReportQuestion.find(q=>q.question===wholeRepair)
+  const restoredRepair=await fresh.request(staffPath)
+  assert.equal(restoredRepair.status,200)
+  const restoredStaff=await restoredRepair.text()
+  assert.match(restoredStaff,/How much is this repair\?[\s\S]+This customer link is closed/)
+  assert.doesNotMatch(restoredStaff,/Approve and publish reply/)
+  await fresh.command('inspectionReport.approveReply',{jobId:job.id,questionId:pending.id,version:pending.version,message:'A reply without a local link.'},{status:404})
+  const newLink=await fresh.command('diagnosisLink.create',{jobId:job.id,reportId:report.id})
+  const newCustomerView=await fresh.request(new URL(newLink.url).pathname,{as:''})
+  assert.equal(newCustomerView.status,200)
+  assert.doesNotMatch(await newCustomerView.text(),/How much is this repair|We can confirm the complete repair price/)
   const contact=await fresh.command('contact.save',{name:'Restored inspection customer',email:'',phone:'',communication:'none',notes:''})
   const account=await fresh.command('customer.save',{name:contact.name,kind:'person',contactIds:[contact.id],payerId:contact.id,billingContactId:contact.id,taxStatus:'unknown',notes:''})
   const asset=(await fresh.state()).records.asset.find(a=>a.id===ready.asset.id)
   await fresh.command('customer.linkAsset',{assetId:asset.id,version:asset.version,customerId:account.id,customerVersion:account.version,reason:'Associate the inspection customer.'})
+  const customerData=await fresh.command('customer.export',{customerId:account.id})
+  assert.deepEqual(customerData.records.inspectionReportQuestion,after.records.inspectionReportQuestion)
   const scope={customerId:account.id,categories:['personal','import']}
   const preview=await fresh.command('retention.preview',scope)
+  assert.equal(preview.counts.inspectionQuestions,after.records.inspectionReportQuestion.length)
   const receipt=await fresh.command('customer.erase',{...scope,fingerprint:preview.fingerprint,consent:true,confirm:'ERASE',reason:'Requested personal-data erasure',consentEvidence:'Owner confirmed the request.'})
   assert.equal(receipt.phase,'complete')
+  assert.equal(receipt.counts.inspectionQuestions,preview.counts.inspectionQuestions)
   assert.equal((await fresh.state()).records.inspectionReportQuestion,undefined)
+  assert.doesNotMatch(await (await fresh.request(new URL(newLink.url).pathname,{as:''})).text(),/Your question|Send question/)
  }finally{await fresh.close()}
 
  const link=after.records.diagnosisLink.find(l=>l.id===delivered.linkId)
