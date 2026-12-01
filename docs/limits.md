@@ -2,8 +2,8 @@ Mallet runs the repair bench today, from booking to handover: the register, esti
 
 ## Customers and messages
 
-- Today Mallet does not email or text customers. **Record estimate shared** records how you handed the estimate over.
-- There is no customer portal or e-signature yet. Staff record what the customer authorized, how and the evidence.
+- **Record estimate shared** records how you handed the estimate over. Staff record what the customer authorized, how they authorized it and the evidence.
+- Current payers can request a one-time email link at `/portal` on the workshop's address. After confirming sign-in, open **Repairs and service history** from **Account billing** to see current stages, approved pickup times in shop time and completed visits. The portal shows visits booked under that account or a reviewed merge alias for vehicles still linked to the account.
 - Reminders, SMS and calendar sync are not in this release.
 
 ## Money and accounting

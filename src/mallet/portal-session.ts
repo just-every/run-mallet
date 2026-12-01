@@ -79,7 +79,7 @@ export async function portalRepairRecords(env:Bindings,request:Request){
    const promise=!['collected','closed'].includes(stage)?currentPromise(state,job.id)?.revisions.at(-1):null
    return {
     id:job.id,title:job.title,stage,startAt:job.startAt,completedAt:job.completedAt??null,
-    pickup:promise?{at:promise.pickupAt,timeZone:promise.timeZone??timeZone}:null,
+    pickup:promise?{at:promise.pickupAt,timeZone}:null,
    }
   }
   return {

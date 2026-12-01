@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {setTimeout as delay} from 'node:timers/promises'
-import {authorise,estimate,installation} from '../harness.mjs'
+import {archive,authorise,estimate,installation,restore} from '../harness.mjs'
 import {shopSetup} from './diagnosis-journey.mjs'
 import {qualityReady} from './quality-ready.mjs'
 export async function portalPost(h,path,values,{as='',...options}={}){
@@ -103,6 +103,10 @@ export async function portalRepairJourney(h){
   await h.api(api,undefined,{as,status:403})
   assert.equal((await h.request(page,{as})).status,403)
  }
+ for(const path of [api,page]){
+  const crossSite=await h.request(path,{as:carLogin.cookie,headers:{origin:'https://another-shop.example.test','sec-fetch-site':'cross-site'}})
+  assert.equal(crossSite.status,403)
+ }
  const home=await html(carLogin.cookie,'/portal/billing')
  assert.match(home,/href="\/portal\/repairs">Repairs and service history/)
  const forCar=async()=>(await read(carLogin.cookie)).vehicles.find(v=>v.id===car.id)
@@ -129,6 +133,24 @@ export async function portalRepairJourney(h){
  for(const body of [vanPage,JSON.stringify(vanView)])for(const value of [car.identifier,openCar.id,openCar.title,oldCar.title,recentCar.title,secret])assert.ok(!body.includes(value),value)
  assert.deepEqual(await read(carLogin.cookie,`${api}?accountId=${fleet.id}&assetId=${van.id}&jobId=${openVan.id}`),carView)
  for(const path of [`${page}/${openVan.id}`,`${api}/${openVan.id}`])assert.equal((await h.request(path,{as:carLogin.cookie})).status,404)
+
+ const newZone='America/Denver'
+ await h.command('promise.timeZone',{timeZone:newZone,settingsVersion:1,reason:'Shop moved to Mountain time'})
+ assert.deepEqual((await forCar()).currentRepairs[0].pickup,{at:at(12),timeZone:newZone},'Changing the shop zone changes the displayed time, not the approved instant')
+ const movedPage=await html(carLogin.cookie)
+ assert.ok(movedPage.includes(`datetime="${at(12)}"`)&&movedPage.includes(newZone)&&!movedPage.includes(zone))
+
+ const archiveRecords=(await h.state()).records
+ const fresh=await installation({bindings:{OWNER_EMAIL:'portal-recovery@example.test'}})
+ try{
+  await restore(fresh,await archive(h))
+  assert.deepEqual((await fresh.state()).records,archiveRecords)
+  for(const [login,payer,customer] of [[carLogin,householdPayer,household],[vanLogin,fleetPayer,fleet]]){
+   await fresh.api(api,undefined,{as:login.cookie,status:403})
+   const restoredLogin=await portalSignIn(fresh,payer.email,customer.name)
+   assert.deepEqual(await fresh.api(api,undefined,{as:restoredLogin.cookie}),await read(login.cookie))
+  }
+ }finally{await fresh.close()}
 
  await link(await current('asset',car.id),fleet)
  assert.equal(await forCar(),undefined,'An existing session immediately loses the reassigned vehicle')

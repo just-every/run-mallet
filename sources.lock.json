@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "09b7ac001ae8e01ed0294f1c51c91448327ba07ac8e802cbc467eeeb972c0b3b",
+      "sha256": "11186ec1c27a18c0d0d5357b576b1f398eb3d28c6ae340fbc6a3b85b12e2537e",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a0c2696e04437274f75a9353180cfef1d387ec70055f5a67b5041718459f7054",
+      "sha256": "fa0988f9f1b9d518d0f58396ba52b4564d5ec57d56da0b394e1e5d204837c8b2",
       "executable": false
     },
     "deploy-demo.json": {
@@ -684,7 +684,7 @@
       "executable": false
     },
     "docs/limits.md": {
-      "sha256": "e687f36ce58da4dfdfd1a12aa00ee463763bc08fa82dcf543ed707e87cf65b60",
+      "sha256": "99e88aace543b1af0b414fb61bcfece7c1852049f24197271ee9e7cb9042a418",
       "executable": false
     },
     "docs/move-in-internals.md": {
@@ -2184,7 +2184,7 @@
       "executable": false
     },
     "src/mallet/portal-session.ts": {
-      "sha256": "139c3e68dd8d35a0bd2e6fd84c933b32c4a0c7687c5a910ed3d5ec9af0230756",
+      "sha256": "aa1f6e4da958bdb5333d4397951fe1fc75ad60d5bd9a8052cdd090c783c04d9d",
       "executable": false
     },
     "src/mallet/pricing.ts": {
@@ -5820,7 +5820,7 @@
       "executable": false
     },
     "tests/support/portal-journey.mjs": {
-      "sha256": "9bbebcc5f4f1ce3b9d48ef5e6000105d81c59603ce500297f2404e2ffe4d7e9a",
+      "sha256": "fdb36f7e8d47fc430996809eefe85b0e6210a95d648a902874bcdb03bd957541",
       "executable": false
     },
     "tests/support/preparation-worker.ts": {
