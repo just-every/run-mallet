@@ -1519,7 +1519,7 @@ Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-
 1. Restore an authorized database copy into an isolated extraction tool, preview source counts and map customer/vehicle/RO IDs, invoices, recommendations, balances, canned jobs and inventory; open matching PDF/media evidence and reconcile an open RO at cutover.
 
 **Evidence.** `src/mallet/imports/mitchell1.ts`; `tests/mitchell1-import.test.mjs`
-**Gap.** Reviewed Followup.csv import adds vehicles with their customer name and email and retains the exact CSV. Native database, PDF/media and full migration acceptance remain pending.
+**Gap.** Reviewed Followup.csv import adds vehicles with their customer name and email. Tests cover bounded apply, rollback, exact original restore and withdrawal on eligible personal erasure. Owner-authorized source proof, native database, PDF/media and full migration acceptance remain pending.
 
 #### MOVE-004 — Shop-Ware move-in
 

@@ -1,4 +1,7 @@
-Bring your customer and asset register across from RepairShopr without retyping it. You save two lists from RepairShopr, Mallet shows you exactly what it will add, and nothing changes until you approve that exact plan. You can undo it afterwards.
+## RepairShopr
+
+Save two lists from RepairShopr and preview the assets Mallet will add. The
+register changes only after you approve the plan.
 
 Move-in brings the register: customers and their assets. Past tickets, appointments, estimates, invoices and payments stay in RepairShopr. Mallet makes no call to RepairShopr and never needs your RepairShopr password or API key.
 
@@ -79,7 +82,9 @@ service dates and filters that determine which vehicles are included. Select
 In Mallet, open **Move in → Mitchell 1 Manager SE**, choose the original CSV,
 then select **Preview Mitchell 1 import**. Read the row notes and approve the
 review fingerprint. If the journal shows work remaining, select **Continue
-approved import**. Use the same journal to undo an unused import.
+approved import**. To abandon a partial import, choose **Stop and roll back
+this import** in its journal. The journal also lets you undo a completed import
+whose vehicles have seen no later workshop changes.
 
 Each vehicle gets its year, make, model, plate (or fleet unit number when the
 plate is blank), and the customer's company or name and optional email.
@@ -90,6 +95,7 @@ vehicle whose source fields or workshop record have changed. Reapplying the
 same file resumes or returns the existing job. The journal retains the exact
 CSV, including phone numbers, dates, balances, and skipped rows. Standalone
 customer accounts, repair history, and financial records require separate migration.
+Eligible personal erasure withdraws the original files for that source customer.
 Each review accepts up to 100 data rows and 128 KiB. Export larger registers in
 batches using the Manager SE filters.
 

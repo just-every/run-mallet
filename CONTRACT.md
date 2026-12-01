@@ -2214,7 +2214,7 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | `MOBILE-002` | Native iOS and Android workshop apps | target | missing |  | No native apps, mobile distribution, push or offline capture/sync. |
 | `MOVE-001` | Tekmetric move-in | target | missing |  | No Tekmetric CSV/API/history/media importer or reconciled capture. |
 | `MOVE-002` | Shopmonkey move-in | target | missing |  | No Shopmonkey XLS/XLSX/API importer or inspection/history capture. |
-| `MOVE-003` | Mitchell 1 Manager SE move-in | target | partial | `src/mallet/imports/mitchell1.ts`; `tests/mitchell1-import.test.mjs` | Reviewed Followup.csv import adds vehicles with their customer name and email and retains the exact CSV. Native database, PDF/media and full migration acceptance remain pending. |
+| `MOVE-003` | Mitchell 1 Manager SE move-in | target | partial | `src/mallet/imports/mitchell1.ts`; `tests/mitchell1-import.test.mjs` | Reviewed Followup.csv import adds vehicles with their customer name and email. Tests cover bounded apply, rollback, exact original restore and withdrawal on eligible personal erasure. Owner-authorized source proof, native database, PDF/media and full migration acceptance remain pending. |
 | `MOVE-004` | Shop-Ware move-in | target | missing |  | No Shop-Ware importer; complete vendor offboarding format/media access must be provisioned and validated. |
 | `MOVE-005` | AutoLeap move-in | target | missing |  | No AutoLeap importer; outbound archive schema and media delivery need provider discovery/provisioning, not a scope reduction. |
 | `MOVE-006` | RepairDesk move-in | target | missing |  | No RepairDesk CSV/XLS importer, media mapping or historic stock/financial reconciliation. |

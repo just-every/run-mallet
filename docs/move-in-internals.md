@@ -13,7 +13,9 @@ type MoveInInput = SnapshotInput | { format: 'mitchell1-followup-csv'; csvBase64
 preview(db, actor, input: MoveInInput, authority)
 apply(db, actor, input: MoveInInput & { fingerprint: string }, authority)
 journal(db, actor, jobId: string, authority)
+resume(db, actor, jobId: string, authority)
 undo(db, actor, jobId: string, authority)
+rollback(db, actor, jobId: string, authority)
 portabilityCheckpoint(db) // Promise<D1Sql[]>
 erase(db, actor, assetId: string, authority, {
   nativeStatements: D1Sql[], checkpoint: D1Sql[]
@@ -29,8 +31,8 @@ IDs have changed. That principal is an attribution key; it grants no authority.
 
 `preview` returns `{name,fingerprint,counts,diagnostics,links,plan}` and executes
 SELECT-only authorization fences. It creates no jobs or native rows. `apply`
-rebuilds the plan from the supplied snapshots and requires the exact reviewed
-fingerprint. A changed snapshot needs a new review. Jobs are idempotently keyed
+rebuilds the plan from the supplied input and requires the exact reviewed
+fingerprint. A changed input needs a new review. Jobs are idempotently keyed
 by that fingerprint. The kit is insert-only: it refuses to overwrite an existing
 native target, and changed data under an already imported source identity is a
 conflict. Identical apply requests return/resume the same job.
@@ -38,8 +40,10 @@ conflict. Identical apply requests return/resume the same job.
 `apply` and `undo` return a Base `ImportJob` with `id`, `fingerprint`, `state`,
 `checkpoint`, `total` and the remaining standard job binding fields. Each call
 processes one batch of up to ten **source entries**, including customer records.
-If state is `queued` or `applying`, repeat the same approved apply payload. If
-state is `undoing`, repeat undo. `journal` returns `{job,plan,originals,links}`.
+If state is `queued` or `applying`, resume the retained job or repeat the same
+approved apply payload. Rollback reverses an interrupted job. Repeat the same
+action while a job is `rolling_back` or `undoing`.
+`journal` returns `{job,plan,originals,links,batches}`.
 Undo uses Base's strict native edit checks: a changed version, any changed value,
 or a later native booking blocks reversal with `NATIVE_EDIT_CONFLICT`. Successful
 undo removes the imported assets and preserves the audit/original custody.

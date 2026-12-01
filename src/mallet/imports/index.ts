@@ -1,4 +1,4 @@
-export { preview, apply, journal, undo, resume } from './service.ts'
+export { preview, apply, journal, undo, rollback, resume } from './service.ts'
 export { erase } from './erasure.ts'
 export { portabilityCheckpoint } from './portability.ts'
 export { kitName, snapshotLimits, missingCreatedAt } from './snapshots.ts'

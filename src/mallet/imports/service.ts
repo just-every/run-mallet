@@ -1,6 +1,7 @@
-import { resumeD1Import, applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, undoD1Import, type D1Database } from '../../modules/import-kit/src/d1/index.ts'
+import { resumeD1Import, applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, rollbackD1Import, undoD1Import, type D1Database } from '../../modules/import-kit/src/d1/index.ts'
 import { stored, boundary } from '../../modules/import-kit/src/d1/jobs.ts'
 import { readAtomic } from '../../modules/import-kit/src/d1/database.ts'
+import { guardErasedSources } from '../../modules/import-kit/src/d1/erasure-claims.ts'
 import { canonicalJson, d1RequestContext, sha256, type ImportPlan, type Json, type TargetRow } from '../../modules/import-kit/src/d1/index.ts'
 import { assetTargets } from './targets.ts'
 import { authorize, destination, importContext, principalId } from './context.ts'
@@ -11,11 +12,22 @@ import { reject, type ApplyInput, type ImportActor, type ImportAuthority, type I
 const linksFor = (plan: ImportPlan) => plan.namespace === mitchellBinding.namespace ? mitchellLinks(plan) : sourceLinks(plan)
 const operationKey = (plan: ImportPlan) => `mallet-move-in:${plan.fingerprint}`
 
+function checkIdentifiers(entries: ImportPlan['entries'], native: TargetRow[]) {
+  const byIdentifier = new Map(native.map(row => [String((row.value as Record<string, Json>).identifier).toLowerCase(), row.targetId]))
+  for (const effect of entries.flatMap(entry => entry.effects)) {
+    const identifier = String((effect.value as Record<string, Json>).identifier).toLowerCase()
+    const existing = byIdentifier.get(identifier)
+    if (existing !== undefined && existing !== effect.targetId)
+      reject('IMPORT_DUPLICATE_IDENTIFIER', 'A vehicle on file already uses an imported identifier.')
+  }
+}
+
 /** Reject known conflicts anywhere in a new CSV before any batch can write. */
 async function checkMitchellReview(db: D1Database, plan: ImportPlan, native: TargetRow[]) {
   const existingJob = await db.prepare('SELECT id FROM ik_jobs WHERE destination=? AND principal_id=? AND operation_key=?')
     .bind(plan.destination, plan.principalId, operationKey(plan)).first()
   if (existingJob) return
+  await guardErasedSources(plan, db)
 
   const sources = await db.prepare(`SELECT s.identity, s.source_hash, p.record_json
     FROM ik_sources s
@@ -50,13 +62,7 @@ async function prepare(db: D1Database, actor: ImportActor, input: MoveInInput, a
   const context = d1RequestContext(importContext(db, actor, authority, mitchell ? mitchellBinding : undefined))
   const plan = await planD1Import(source, mapping, context)
   const native = await assetTargets.list(context.storage.database, context.destination)
-  const byIdentifier = new Map(native.map(row => [String((row.value as Record<string, Json>).identifier).toLowerCase(), row.targetId]))
-  for (const effect of plan.entries.flatMap(entry => entry.effects)) {
-    const identifier = String((effect.value as Record<string, Json>).identifier).toLowerCase()
-    const existing = byIdentifier.get(identifier)
-    if (existing !== undefined && existing !== effect.targetId)
-      reject('IMPORT_DUPLICATE_IDENTIFIER', 'A vehicle on file already uses an imported identifier.')
-  }
+  checkIdentifiers(plan.entries, native)
   if (mitchell) await checkMitchellReview(context.storage.database, plan, native)
   await authorize(context.storage.database, actor, authority)
   return { plan, context, name: mitchell ? mitchellName : kitName }
@@ -113,7 +119,21 @@ export async function undo(db: D1Database, actor: ImportActor, id: string, autho
   return undoD1Import(id, await jobContext(db, actor, id, authority))
 }
 
-/** Continue from retained custody without re-uploading snapshots. */
+export async function rollback(db: D1Database, actor: ImportActor, id: string, authority: ImportAuthority) {
+  const context = await jobContext(db, actor, id, authority)
+  return rollbackD1Import(id, context)
+}
+
+/** Continue from retained custody without re-uploading the source. */
 export async function resume(db:D1Database, actor:ImportActor, id:string, authority:ImportAuthority) {
-  return resumeD1Import(id, await jobContext(db, actor, id, authority))
+  const context = await jobContext(db, actor, id, authority)
+  if (context.namespace === mitchellBinding.namespace) {
+    const { job, plan } = await stored(id, context, 'apply')
+    if (['queued', 'applying', 'failed'].includes(job.state)) {
+      const native = await assetTargets.list(db, context.destination)
+      await authorize(db, actor, authority)
+      checkIdentifiers(plan.entries.slice(job.checkpoint), native)
+    }
+  }
+  return resumeD1Import(id, context)
 }

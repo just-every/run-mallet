@@ -39,6 +39,18 @@ function csvText(bytes: Uint8Array) {
   }
 }
 
+/** Include custody-only rows when identifying originals affected by personal erasure. */
+export function followupContainsCustomer(bytes: Uint8Array, name: string, customerIds: ReadonlySet<string>) {
+  if (name !== artifactName) return false
+  const rows = csvRecords(csvText(bytes))
+  const customerColumn = rows.next().value?.cells.findIndex(cell => cell.trim() === 'CustId') ?? -1
+  if (customerColumn < 0) return false
+  for (const { cells } of rows) {
+    if (customerIds.has(cells[customerColumn]?.trim())) return true
+  }
+  return false
+}
+
 function validText(value: string, max: number) {
   return value.length > 0 && value.length <= max && !/[\x00-\x1f\x7f]/.test(value)
 }

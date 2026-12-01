@@ -373,15 +373,17 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    return response
   }
   if(path==='/restore'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed');return page('Restore workshop',restorePage(),actor,200,{section:'data',restore:true})}
-  if(path.startsWith('/api/mallet/imports/') || path.startsWith('/app/move-in/')) {
+  const importPath=path.match(/^\/(?:api\/mallet\/imports|app\/move-in)\/(preview|apply|journal|resume|undo|rollback)$/)
+  const mitchellPreview=path==='/app/move-in/mitchell1/preview'
+  if(importPath||mitchellPreview) {
    if(!human(actor))throw new HttpError(403,'manager_required')
-   const api=path.startsWith('/api/'),action=path.split('/').at(-1)
+   const api=isApi,action=importPath?.[1]
    if(action==='journal' && request.method==='GET') {
     const result=await imports.journal(env.DB,actor,url.searchParams.get('id')??'',auth.authority)
     return api?json(result):page('Import journal',importJournal(result),actor,200,{section:'move-in'})
    }
    if(request.method!=='POST')throw new HttpError(405,'post_required')
-   if(path==='/app/move-in/mitchell1/preview'){
+   if(mitchellPreview){
     const input=await mitchellUpload(request,bytesBody)
     const result=await imports.preview(env.DB,actor,input,auth.authority)
     return page('Review move-in',importPreview(input,result),actor,200,{section:'move-in'})
@@ -389,11 +391,13 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    const data=api?await body(request):Object.fromEntries(await nativeForm(request))
    if(action==='resume'){const result=await imports.resume(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
    if(action==='undo') {const result=await imports.undo(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
+   if(action==='rollback') {const result=await imports.rollback(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
    const input=api||data.format===mitchellFormat?data:{customers:JSON.parse(String(data.customers)),assets:JSON.parse(String(data.assets)),fingerprint:data.fingerprint}
    if(action==='preview'){const result=await imports.preview(env.DB,actor,input,auth.authority);return api?json(result):page('Review move-in',importPreview(input,result),actor,200,{section:'move-in'})}
    if(action==='apply') {if(!api && data.confirm!=='yes')throw new HttpError(400,'confirmation_required');const result=await imports.apply(env.DB,actor,input,auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
    throw new HttpError(404,'not_found')
   }
+  if(path.startsWith('/api/mallet/imports/')||path.startsWith('/app/move-in/'))throw new HttpError(404,'not_found')
   if((path==='/api/mallet/commands'||path==='/app/actions') && request.method==='POST') {
    const data=path==='/app/actions'?formInput(await nativeForm(request)):await body(request),command=String(data.command),input=data.input??data
    if(command.startsWith('webhook.'))throw new HttpError(403,'webhook_door_required')
