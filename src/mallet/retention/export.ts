@@ -6,6 +6,7 @@ import {mediaInventory} from './plans'
 import {customerCsvRows,importJournals} from './import-custody'
 import {customerJobHistory} from './job-history'
 import type {CloseSource} from '../reports/daily-close-sources'
+import {tekmetricSources} from './tekmetric'
 import type {Sql} from '../media/types'
 import {redactDeclinedOutreachLinks} from '../outreach-links.mjs'
 
@@ -28,9 +29,15 @@ export async function customerExport(env:Bindings,actor:Actor,authority:Authorit
  for(const correction of rows(snap.state,'dailyCloseCorrection')){
   if(relatedCloseSource(correction.source))(records.dailyCloseCorrection??=[]).push(correction)
  }
+ const repairHistory=await env.DB.prepare(`SELECT value FROM mallet_records WHERE kind='tekmetricOrder'
+  AND json_extract(value,'$.assetId') IN (SELECT value FROM json_each(?)) ORDER BY id`)
+  .bind(JSON.stringify([...scope.assetIds])).all<{value:string}>()
+ if(repairHistory.results.length)records.tekmetricOrder=repairHistory.results.map(row=>JSON.parse(row.value))
+ const source=tekmetricSources(scope,true)
+ const tekmetricOriginals=(await env.DB.prepare(source.sql).bind(...source.params).all<{digest:string;original:string|null;withdrawn_at:string|null}>()).results
  const uploadIds=JSON.stringify(media.uploads.map(u=>u.id)),chunks=(await env.DB.prepare('SELECT * FROM mallet_media_chunks WHERE upload_id IN (SELECT value FROM json_each(?)) ORDER BY upload_id,ordinal').bind(uploadIds).all()).results
  const background=await customerJobHistory(env.DB,scope.jobIds,new Set((records.invoice??[]).map(i=>i.id)))
  const receipt={id:crypto.randomUUID(),version:1,action:'customer.export',customerId:scope.customerId,at:new Date().toISOString(),by:actor,counts:{records:Object.values(records).reduce((n,r)=>n+r.length,0),findings:media.findings.length,uploads:media.uploads.length,chunks:chunks.length,importJournals:imports.length,jobs:background.jobs.length,jobRecoveries:background.recoveries.length}}
  await commit(env,grant,[write('retentionReceipt',receipt)],snap)
- return {format:'mallet-customer-export-v1',customerId:scope.customerId,records,media:{...media,chunks},imports,background,receipt,notice:'Private owner export. Import originals are exact shared source artifacts and may also contain other customers. Review before giving any copy to a customer. Credentials, sessions and temporary unlock material are excluded. Declined-work booking and withdrawal links are redacted. This customer data package is separate from the installation restore archive.'}
+ return {format:'mallet-customer-export-v1',customerId:scope.customerId,records,media:{...media,chunks},imports,tekmetricOriginals,background,receipt,notice:'Private owner export. Import originals are exact shared source artifacts and may also contain other customers. Review before giving any copy to a customer. Credentials, sessions and temporary unlock material are excluded. Declined-work booking and withdrawal links are redacted. This customer data package is separate from the installation restore archive.'}
 }

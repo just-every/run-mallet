@@ -7,6 +7,7 @@ import { validateMedia } from './validate-media.mjs'
 import { validateFinance } from './validate-finance.mjs'
 import { validateDailyClose } from './validate-daily-close.mjs'
 import { prepareSearchProjection } from './prepare-search.mjs'
+import { validateTekmetricSources } from './validate-tekmetric.mjs'
 
 export const quote = name => '"' + name.replaceAll('"', '""') + '"'
 export function refuse(code) { throw new PortabilityError('mallet_graph:' + code, 409) }
@@ -27,6 +28,7 @@ export async function validateStaged({ db, tables, manifest }) {
  }
  const context = { db, tables, table, rejectIf, index }
  await validateRecords(context)
+ await validateTekmetricSources(context)
  await validateCostRates(context)
  await validateFinance(context)
  await validateDailyClose(context)

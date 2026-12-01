@@ -1496,8 +1496,8 @@ Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-
 **Acceptance.**
 1. Import a real owner-authorized source capture spanning paid/open ROs, declined work, deposits and inspection media; reconcile customer populations beyond filtered customer reports, counts, dollars and attachment access; reproduce three Smart Jobs and one matrix-priced part with the source totals and reconcile inventory per SKU and bin as MOVE-013 requires.
 
-**Evidence.** `src/mallet/imports/tekmetric.ts`; `tests/support/tekmetric-import-journey.mjs` checks the customer CSV upload, native accounts and contacts, replay, isolation, undo and erasure.
-**Gap.** The register CSV is covered with a synthetic fixture. Owner-authorized production capture, API and history/media ingestion, financial and stock reconciliation, shop setup and cutover remain unproved.
+**Evidence.** `src/mallet/imports/tekmetric.ts`; `src/mallet/imports/tekmetric-history.ts`; `src/mallet/read-model/search.ts`; `tests/support/tekmetric-import-journey.mjs`; `tests/support/tekmetric-history-journey.mjs`
+**Gap.** Reviewed customer CSV imports create accounts and contacts. Posted repair order JSON imports retain original totals and link searchable history by VIN. Synthetic fixtures cover replay, isolation, custody, undo where applicable, erasure and restore. Production extraction and reconciliation, API capture, open orders, decisions, deposits, media, setup, stock and cutover remain unproved.
 
 #### MOVE-002 — Shopmonkey move-in
 

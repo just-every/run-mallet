@@ -58,7 +58,7 @@ import {assetNativeInput,vehicleRegistrationPage} from './ui/asset-types'
 import {workshopPortabilityResponse} from './portability-door'
 import {timedMalletResponse} from './request-timing'
 import {loadRepairState} from './read-model/repair'
-import {searchAccounts} from './read-model/search'
+import {searchAccounts,searchRepairHistory} from './read-model/search'
 import {jobsResponse} from './jobs/door'
 import {retentionCommand,retentionCommands} from './retention'
 import {retentionPage} from './ui/retention'
@@ -175,6 +175,9 @@ import {taxPage,taxNotice,taxPolicyLink,invoiceTotals,lineTax} from './ui/tax'
 import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
 import {shopmonkeyImportForm,shopmonkeyImportReview} from './ui/shopmonkey-import'
 import {shopmonkey} from './imports/shopmonkey'
+import {previewTekmetric,applyTekmetric,hasTekmetricHistory,readTekmetricOriginal} from './imports/tekmetric-history'
+import {decodeTekmetricFile,tekmetricLimits} from './imports/tekmetric-source'
+import {repairHistoryPage,tekmetricReview,tekmetricApplied} from './ui/tekmetric'
 import * as imports from './imports/index'
 import { mitchellFormat } from './imports/mitchell1'
 import { mitchellUpload } from './imports/mitchell1-upload'
@@ -183,6 +186,17 @@ const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
 const redirect=(path:string)=>new Response(null,{status:303,headers:{...headers,location:path}})
 const csv=(value:string,name:string)=>new Response(value,{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="${name}.csv"`}})
 const xlsx=(value:string,name:string)=>new Response(reportXlsx(value),{headers:{...headers,'content-type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','content-disposition':`attachment; filename="${name}.xlsx"`}})
+async function tekmetricHistoryUpload(request:Request) {
+ const contentType=request.headers.get('content-type')??''
+ if(!contentType.toLowerCase().startsWith('multipart/form-data;'))throw new HttpError(415,'form_required')
+ const bytes=await requestBytes(request,tekmetricLimits.bytes+4096)
+ let data:FormData
+ try{data=await new Response(bytes,{headers:{'content-type':contentType}}).formData()}
+ catch{throw new HttpError(400,'invalid_tekmetric_upload','Choose a Tekmetric JSON file and try again.')}
+ const files=data.getAll('file')
+ if(files.length!==1||typeof files[0]==='string')throw new HttpError(400,'invalid_tekmetric_upload','Choose one Tekmetric JSON file.')
+ return {raw:decodeTekmetricFile(new Uint8Array(await files[0].arrayBuffer())),fingerprint:data.get('fingerprint'),confirm:data.get('confirm')}
+}
 async function body(request:Request) {
  if(!request.headers.get('content-type')?.startsWith('application/json'))throw new HttpError(415,'json_required')
  try { const input=JSON.parse(await textBody(request));if(!input||typeof input!=='object'||Array.isArray(input))throw Error();return input } catch(error) {if(error instanceof HttpError)throw error;throw new HttpError(400,'invalid_json')}
@@ -403,6 +417,11 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(coreRepair&&['GET','HEAD'].includes(request.method))return json({actor,...visible(await loadRepairState(env.DB,actor,auth.authority,coreRepair[1]),actor)})
   if(path==='/api/mallet/accounts'&&['GET','HEAD'].includes(request.method))return json(await searchAccounts(env.DB,actor,auth.authority,url.searchParams.get('q')??'',url.searchParams.get('cursor')??undefined))
   if(path==='/app/accounts'&&['GET','HEAD'].includes(request.method)&&!url.searchParams.has('manage')){const q=url.searchParams.get('q')??'';return page('Customer accounts',accountResultsPage(q,await searchAccounts(env.DB,actor,auth.authority,q,url.searchParams.get('cursor')??undefined)),actor,200,{section:'customers'})}
+  if(path==='/app/repair-history'||path==='/api/mallet/repair-history'){
+   if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
+   const result=await searchRepairHistory(env.DB,actor,auth.authority,url.searchParams)
+   return isApi?json(result):page('Repair history',repairHistoryPage(result,actor.role==='owner'),actor,200,{section:'customers'})
+  }
   if(path.startsWith('/api/mallet/media/'))return await mediaResponse(request,env,actor,auth.authority)
   if(!['GET','POST','PUT','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
   if(path.startsWith('/api/portability/')) {
@@ -438,7 +457,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    const result=await imports.apply(env.DB,actor,{shopmonkeyWorkbook:data.shopmonkeyWorkbook,fingerprint:data.fingerprint},auth.authority)
    return isApi?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)
   }
-  const importPath=path.match(/^\/(?:api\/mallet\/imports|app\/move-in)\/(preview|apply|journal|resume|undo|rollback)$/)
+  const importPath=path.match(/^\/(?:api\/mallet\/imports|app\/move-in)\/(preview|apply|journal|resume|undo|rollback|tekmetric-preview|tekmetric-apply|tekmetric-original)$/)
   const mitchellPreview=path==='/app/move-in/mitchell1/preview'
   if(importPath||mitchellPreview||path==='/app/move-in/shopmonkey/original') {
    if(!human(actor))throw new HttpError(403,'manager_required')
@@ -455,11 +474,29 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
      'content-disposition':`attachment; filename="shopmonkey-paid-invoices.${extension}"`,
     }})
    }
+   if(action==='tekmetric-original'){
+    if(!api)throw new HttpError(404,'not_found')
+    if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
+    const original=await readTekmetricOriginal(env.DB,actor,auth.authority,url.searchParams.get('digest')??'')
+    return new Response(request.method==='HEAD'?null:original,{headers:{...headers,'content-type':'application/json; charset=utf-8','content-disposition':'attachment; filename="tekmetric-original.json"'}})
+   }
    if(action==='journal' && request.method==='GET') {
     const result=await imports.journal(env.DB,actor,url.searchParams.get('id')??'',auth.authority)
     return api?json(result):page('Import journal',importJournal(result),actor,200,{section:'move-in'})
    }
    if(request.method!=='POST')throw new HttpError(405,'post_required')
+   if(action==='tekmetric-preview'||action==='tekmetric-apply'){
+    if(actor.role!=='owner')throw new HttpError(403,'owner_required')
+    if(action==='tekmetric-preview'){
+     const {raw}=api?await body(request):await tekmetricHistoryUpload(request)
+     const result=await previewTekmetric(env.DB,actor,auth.authority,raw)
+     return api?json(result):page('Review move-in',tekmetricReview(result),actor,200,{section:'move-in'})
+    }
+    const input=api?await body(request):await tekmetricHistoryUpload(request)
+    if(!api&&input.confirm!=='yes')throw new HttpError(400,'confirmation_required')
+    const result=await applyTekmetric(env.DB,actor,auth.authority,input.raw,input.fingerprint)
+    return api?json(result):page('Move-in complete',tekmetricApplied(result),actor,200,{section:'move-in'})
+   }
    if(mitchellPreview){
     const input=await mitchellUpload(request,requestBytes)
     const result=await imports.preview(env.DB,actor,input,auth.authority)
@@ -891,14 +928,17 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const asset=path.match(/^\/app\/assets\/([^/]+)$/),job=path.match(/^\/app\/jobs\/([^/]+)$/)
   const people=asset||job?await operators(env.DB):undefined
   const photos=job&&actor.role!=='agent'&&rows(state,'inspection').some(i=>i.jobId===job[1])?await inspectionPhotos(env.DB,actor,auth.authority,job[1]):[]
+  const importedHistory=asset&&human(actor)?await hasTekmetricHistory(env.DB,asset[1]):false
   const inspectionLinks=job&&human(actor)&&rows(state,'inspectionReportQuestion').some(q=>q.jobId===job[1])?await liveInspectionLinkIds(env.DB,job[1]):undefined
   const jobAssetId=job&&actor.role==='owner'?rows(state,'job').find(r=>r.id===job[1])?.assetId:null
-  const view=asset?assetPage(state,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)]))):job?jobPage(jobAssetId?await declinedOutreachState(env,state,jobAssetId):state,job[1],actor,people!.names,photos,actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list,url.searchParams.getAll('pickupCost'),inspectionLinks):null
+  const view=asset?assetPage(state,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)])),importedHistory):job?jobPage(jobAssetId?await declinedOutreachState(env,state,jobAssetId):state,job[1],actor,people!.names,photos,actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list,url.searchParams.getAll('pickupCost'),inspectionLinks):null
   if(view)return page(view.title,view.body,actor,200,frame(asset?'customers':'jobs',{subtitle:view.subtitle}))
   const print=path.match(/^\/app\/estimates\/([^/]+)\/print$/)
   if(print){const estimate=rows(state,'estimate').find(x=>x.id===print[1]);if(!estimate)throw new HttpError(404,'not_found');const rev=estimate.revisions.at(-1);return page('Repair estimate',`<section class="card print-sheet"><p class="sub">${estimate.supplementOf?`Supplement ${e(estimate.sequence)} · incremental scope · `:''}Revision ${e(rev.n)} · ${status(estimate.status)}</p>${estimate.supplementOf?`<p>${e(estimate.reason)}</p><p>Prior accepted scope and completed work remain unchanged. Decide only the incremental lines below.</p>`:''}${tireQuoteSummary(rev)}<ul class="list">${rev.lines.map((l:any)=>`<li class="plain"><span class="row-name">${e(l.description)}</span><span class="row-meta">${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax · ${lineTax(l)}</span></li>`).join('')}</ul>${invoiceTotals(rev.totals)}<p>Tell the shop exactly which lines you authorize. The shop records your decision and its evidence against this revision.</p></section>`,actor,200,frame('jobs'))}
   throw new HttpError(404,'not_found')
  } catch(error:any) {
+  if(error instanceof Error&&/\bTEKMETRIC_ASSET_IN_USE\b/.test(error.message))
+   error=new HttpError(409,'TEKMETRIC_ASSET_IN_USE','This vehicle has imported Tekmetric history and must be kept.')
   const kitCode=error instanceof Error && /^[A-Z][A-Z0-9_]{1,100}$/.test(error.message)?error.message:null
   const known=error instanceof HttpError || error instanceof MalletError || typeof error?.code==='string' || !!kitCode,status=known?(error.status??409):500,code=error.code??kitCode??'operation_failed'
   if(isApi)return json({error:code,message:known?error.message:'The operation failed.',details:error instanceof MalletError?error.details:undefined},status)

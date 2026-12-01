@@ -514,6 +514,21 @@ test('Tekmetric undo refuses an edit before removing any batch',tekmetricEditedU
 test('Tekmetric register larger than 100 rows completes through bounded continuation',tekmetricLargerRegister)
 test('Tekmetric customer erasure withdraws the CSV and fences replay',tekmetricImportErasure)
 
+test('MOVE-001: Tekmetric file preview, reviewed apply, search, replay and restore',()=>run(async h=>{
+ const {tekmetricHistoryJourney}=await import('./support/tekmetric-history-journey.mjs')
+ await tekmetricHistoryJourney(h)
+}))
+
+test('MOVE-001: Tekmetric preview rejects mixed shops, open orders and inexact totals',()=>run(async h=>{
+ const {tekmetricInputJourney}=await import('./support/tekmetric-history-journey.mjs')
+ await tekmetricInputJourney(h)
+}))
+
+test('MOVE-001: Tekmetric history prevents undo from deleting a linked RepairShopr vehicle',()=>run(async h=>{
+ const {tekmetricUndoJourney}=await import('./support/tekmetric-history-journey.mjs')
+ await tekmetricUndoJourney(h)
+}))
+
 test('RepairShopr dry run, reviewed fingerprint, original custody, replay and undo',()=>run(async h=>{
  const input=await snapshots()
  input.assets.assets=Array.from({length:14},(_,i)=>({...input.assets.assets[0],id:1000+i,asset_serial:'BATCH-'+i}))

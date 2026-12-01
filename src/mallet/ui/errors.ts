@@ -14,6 +14,7 @@ const sentences:Record<string,string>={
  body_too_large:'That is too large to send in one go.',
  invalid_origin:'Nothing was changed: the request came from another site. Open Mallet at its own address and try again.',
  invalid_host:'Nothing was changed: the request came from another site. Open Mallet at its own address and try again.',
+ TEKMETRIC_ASSET_IN_USE:'This vehicle has imported Tekmetric history and must be kept.',
  unknown_command:'Mallet does not know that action.',
 }
 // A message written for people (a sentence) shows as it is; a bare code shows its sentence, or a plain fallback.

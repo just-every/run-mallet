@@ -1,5 +1,6 @@
 export {buildSearchProjection,validateSearchProjection} from './search-projection.mjs'
 import {HttpError,type Actor,type Authority} from '../auth'
+import type {TekmetricOrder} from '../imports/tekmetric-source'
 
 type Match={id:string;name:string}
 type Cursor={version:number;q:string;name:string;id:string}
@@ -111,4 +112,33 @@ export async function searchAccounts(db:D1Database,actor:Actor,authority:Authori
  if(rows.length!==page.length)throw new HttpError(409,'search_changed')
  const accounts=page.map(p=>JSON.parse(rows.find(r=>r.id===p.id)!.value)),end=page.at(-1)
  return {accounts,nextCursor:orderedPage.length>PAGE_SIZE&&end?encode({q,version:state.version,name:end.name,id:end.id}):null,total:count.count+unicode.total}
+}
+
+
+/** Read imported history independently of the live repair and financial state. */
+export async function searchRepairHistory(db:D1Database,actor:Actor,authority:Authority,params:URLSearchParams){
+ const q=(params.get('q')??'').trim(),assetId=params.get('assetId')??'',offset=Number(params.get('offset')??0)
+ if(q.length>200||assetId.length>200||!Number.isSafeInteger(offset)||offset<0||offset>10000000||
+    /[\u0000-\u001f]/.test(q+assetId))throw new HttpError(400,'invalid_history_search','Enter a valid repair order, VIN or vehicle name.')
+ const [asset]=assetId?await checked<{label:string}>(db,actor,authority,
+  "SELECT json_extract(value,'$.label') AS label FROM mallet_records WHERE kind='asset' AND id=?",[assetId]):[]
+ if(assetId&&!asset)throw new HttpError(404,'not_found')
+ const bindings:unknown[]=[],filters=["r.kind='tekmetricOrder'"]
+ if(assetId){filters.push("json_extract(r.value,'$.assetId')=?");bindings.push(assetId)}
+ if(q){
+  filters.push(`EXISTS(SELECT 1 FROM json_each(json_array(
+   'RO '||json_extract(r.value,'$.repairOrderNumber'), 'Tekmetric '||json_extract(r.value,'$.sourceId'),
+   json_extract(r.value,'$.vin'), json_extract(a.value,'$.identifier'), json_extract(a.value,'$.label')
+  )) WHERE instr(lower(value),lower(?))>0)`)
+  bindings.push(q)
+ }
+ const records=await checked<{value:string;label:string|null;original_available:number}>(db,actor,authority,`SELECT r.value,json_extract(a.value,'$.label') AS label,
+   EXISTS(SELECT 1 FROM mallet_tekmetric_sources s
+     WHERE s.digest=json_extract(r.value,'$.sourceDigest') AND s.withdrawn_at IS NULL) AS original_available
+  FROM mallet_records r LEFT JOIN mallet_records a ON a.kind='asset' AND a.id=json_extract(r.value,'$.assetId')
+  WHERE ${filters.join(' AND ')}
+  ORDER BY julianday(json_extract(r.value,'$.postedDate')) DESC,r.id DESC LIMIT ? OFFSET ?`,[...bindings,PAGE_SIZE+1,offset])
+ return {q,assetId,assetLabel:asset?.label??null,orders:records.slice(0,PAGE_SIZE).map(row=>({
+  ...(JSON.parse(row.value) as TekmetricOrder),assetLabel:row.label,originalAvailable:row.original_available===1,
+ })),nextOffset:records.length>PAGE_SIZE?offset+PAGE_SIZE:null}
 }

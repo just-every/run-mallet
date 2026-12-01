@@ -150,7 +150,7 @@ export function reduce(s: State, actor: Actor, command: string, payload: any, no
   return fail('COMMAND', 'Unknown Mallet command.', null, 400)
 }
 export async function load(db: Database, normalize = true): Promise<State> {
-  const [meta, values] = await db.batch([db.prepare('SELECT version FROM mallet_meta WHERE id=1'), db.prepare('SELECT kind,value FROM mallet_records ORDER BY kind,id')])
+  const [meta, values] = await db.batch([db.prepare('SELECT version FROM mallet_meta WHERE id=1'), db.prepare("SELECT kind,value FROM mallet_records WHERE kind<>'tekmetricOrder' ORDER BY kind,id")])
   const version = meta.results?.[0]?.version
   if (!Number.isSafeInteger(version)) fail('STORAGE', 'Mallet migrations have not been applied.', null, 503)
   const s: State = { version, records: {} }

@@ -240,6 +240,10 @@ export async function journal(db: D1Database, actor: ImportActor, id: string, au
 export async function undo(db: D1Database, actor: ImportActor, id: string, authority: ImportAuthority) {
   await authorize(db, actor, authority)
   jobId(id)
+  const retained = await db.prepare(`SELECT 1 FROM ik_provenance p JOIN mallet_records o
+    ON o.kind='tekmetricOrder' AND json_extract(o.value,'$.assetId')=p.target_id
+    WHERE p.job_id=? AND p.target_kind='asset' AND p.reversed=0 LIMIT 1`).bind(id).first()
+  if (retained) reject('TEKMETRIC_ASSET_IN_USE', 'An imported vehicle now has Tekmetric repair history and must be kept.')
   const context = await jobContext(db, actor, id, authority)
   if (context.destination !== tekmetric.destination) return undoD1Import(id, context)
 

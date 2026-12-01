@@ -20,6 +20,10 @@ Keep backups private. They contain your customers' names and contact details.
 
 Backups retain reviewed inspection reports and their question threads, including draft citations and approved replies. On restore, staff can read the historical thread. Customers need a new private link, which starts a new thread. The owner’s customer export includes the thread, and eligible personal-data erasure removes it.
 
+Tekmetric move-in backups carry searchable repair history and exact source JSON,
+including fields outside the history view. A post-erasure backup carries the
+withdrawal record for an affected file and excludes its original bytes.
+
 ## Download a backup
 
 The owner can download one at any time from **Data & access**: press **Download workshop backup**. You get `workshop.rer`. Your browser saves it outside the `run-mallet` folder, readable by other users. Before you can import it, move it into the folder's `exports/` directory and make it private:
