@@ -876,8 +876,8 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
     const drawer=find(fullState,'counterDrawer',drawerPath[2])
     if(!withinGrant(drawer)||((actor.staff||!drawer.close)&&drawer.cashier.id!==actor.id))throw new HttpError(403,'drawer_cashier_required')
     if(drawerPath[3]&&!drawer.close)throw new HttpError(404,'not_found')
-    if(drawerPath[1]!=='app')return json({...drawer,ledger:drawer.close??drawerLedger(state,drawer)})
-    return page(drawer.close?'Drawer close':'Cash drawer',drawerPage(state,actor,drawer,!!drawerPath[3]),actor,200,frame('counter'))
+    if(drawerPath[1]!=='app')return json({...drawer,ledger:drawer.close??drawerLedger(counterState,drawer)})
+    return page(drawer.close?'Drawer close':'Cash drawer',drawerPage(counterState,actor,drawer,!!drawerPath[3]),actor,200,frame('counter'))
    }
    throw new HttpError(404,'not_found')
   }

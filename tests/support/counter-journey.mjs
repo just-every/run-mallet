@@ -150,6 +150,12 @@ export async function delegatedCounterJourney(h){
  assert.equal((await h.command('counter.return',refund,{as,status:403})).error,'REFUND_LIMIT')
  const drawerPath='/api/mallet/counter/drawers/'+drawer.id
  const current=await h.api(drawerPath,undefined,{as})
+ assert.equal(current.ledger.cashSalesCents,quote.totals.totalCents)
+ assert.equal(current.ledger.expectedCashCents,500+quote.totals.totalCents)
+ assert.deepEqual(current.ledger.receipts.map(receipt=>receipt.id),[sale.id])
+ assert.match(await (await h.request('/app/counter/drawers/'+drawer.id,{as})).text(),
+  new RegExp(`Expected cash</dt><dd>\\$${((500+quote.totals.totalCents)/100).toFixed(2).replace('.', '\\.')}`))
+ await h.api(drawerPath,undefined,{status:403})
  assert.equal((await h.command('drawer.move',{drawerId:drawer.id,version:current.version,direction:'out',amountCents:51,reason:'Till change'},{as,status:403})).error,'SPEND_LIMIT')
  const closed=await h.command('drawer.close',{drawerId:drawer.id,version:current.version,countedCashCents:500+quote.totals.totalCents},{as})
  assert.equal(closed.close.deposit.cashCents,quote.totals.totalCents)
