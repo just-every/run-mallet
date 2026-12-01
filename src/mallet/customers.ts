@@ -58,7 +58,7 @@ export const customers:Handler=(c,command,p)=>{
   // The survivor's role choices remain explicit. Alias contacts and vehicles move without granting a billing identity.
   bump(c.s,'customerAccount',target,{contactIds:[...new Set([...target.contactIds,...source.contactIds])],history:[...target.history,{...targetSnapshot,history:undefined}],mergeReceipts:[...(target.mergeReceipts??[]),receipt.id]})
   const saved=bump(c.s,'customerAccount',source,{mergedInto:target.id,mergeReceiptId:receipt.id})
-  for(const asset of rows(c.s,'asset').filter(a=>a.customerAccountId===source.id))bump(c.s,'asset',asset,{customerAccountId:target.id,customerName:target.name,updatedAt:c.now})
+  for(const asset of rows(c.s,'asset').filter(a=>a.customerAccountId===source.id))bump(c.s,'asset',asset,{customerAccountId:target.id,customerName:target.name,customerOwnershipVersion:(asset.customerOwnershipVersion??0)+1,updatedAt:c.now})
   // Earlier aliases follow the survivor; their own receipts remain unchanged.
   for(const alias of rows(c.s,'customerAccount').filter(a=>a.mergedInto===source.id))bump(c.s,'customerAccount',alias,{mergedInto:target.id})
   audit(c,command,saved,{receiptId:receipt.id,reason});return receipt
@@ -69,6 +69,7 @@ export const customers:Handler=(c,command,p)=>{
  const driverId=p.driverId?text(p.driverId,'driver'):account.driverId
  if(driverId&&!account.contactIds.includes(driverId))fail('CONTACT_SCOPE','The driver must be one of this account’s contacts.')
  if(command==='customer.linkAsset'&&asset.customerAccountId!==account.id&&(account.kind==='fleet'||rows(c.s,'customerAccount').some(a=>a.id===asset.customerAccountId&&a.kind==='fleet')))voidFleetApprovals(c,new Set([asset.id]),'The vehicle fleet account changed; review the account and authorize a new revision.')
- const saved=bump(c.s,'asset',asset,{customerAccountId:account.id,customerName:account.name,driverContactId:driverId,updatedAt:c.now})
+ const accountChanged=asset.customerAccountId!==account.id
+ const saved=bump(c.s,'asset',asset,{customerAccountId:account.id,customerName:account.name,driverContactId:driverId,...(accountChanged?{customerOwnershipVersion:(asset.customerOwnershipVersion??0)+1}:{}),updatedAt:c.now})
  event(c,command,null,asset.id,{accountId:account.id,driverId,reason:text(p.reason,'relationship change reason',2000)});return saved
 }

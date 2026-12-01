@@ -6,7 +6,7 @@ import {optedOut} from './approval-chasing'
 import {balanceReminderReview,balanceReminderContent} from './receivables'
 import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type State} from './model'
 import {instant} from './workshop'
-import {readings} from './mileage'
+import {declinedMileageObservation} from './declined-work-review'
 export const outreachCommands=['outreach.schedule','outreach.stop','outreach.claim','outreach.outcome','outreach.consent','outreach.withdraw','outreach.availability','outreach.resolve','outreach.customerWithdraw']
 export const internalOutreachCommands=['outreach.claim','outreach.outcome','outreach.customerWithdraw']
 export function allowedHour(at:string,zone:string,start:number,end:number){
@@ -44,7 +44,7 @@ export function outreachStop(s:State,r:any,now:string):string{
 export function outreachDue(s:State,r:any,now:string){
  if(r.dueAt>now||!allowedHour(now,r.timeZone,r.allowedStart,r.allowedEnd))return false
  if(r.kind==='declined'){
-  const item=find(s,'declinedWork',r.subjectId),latest=readings(s,item.assetId).filter(x=>x.unit===item.unit).at(-1)
+  const item=find(s,'declinedWork',r.subjectId),latest=declinedMileageObservation(s,item)
   return !!(item.dueDate&&now.slice(0,10)>=item.dueDate||item.dueValue!==null&&latest&&latest.value>=item.dueValue)
  }
  return true

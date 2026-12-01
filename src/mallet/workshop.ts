@@ -56,7 +56,8 @@ export const workshop: Handler = (c, command, p) => {
       expectVersion(asset, p.version)
       const fields = assetFields(p,asset)
       if (rows(c.s, 'asset').some(a => a.id !== asset.id && a.identifier.toLowerCase() === fields.identifier.toLowerCase())) fail('DUPLICATE', 'An asset with that identifier is already on file.')
-      const row = bump(c.s, 'asset', asset, fields)
+      const customerChanged = fields.customerName !== asset.customerName || fields.customerEmail !== asset.customerEmail
+      const row = bump(c.s, 'asset', asset, {...fields,...(customerChanged?{customerOwnershipVersion:(asset.customerOwnershipVersion??0)+1}:{})})
       event(c, command, null, row.id, { before: assetFields(asset), after: fields })
       return row
     }

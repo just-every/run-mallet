@@ -19,7 +19,8 @@ import {storagePage,storageRulesPage,storageFormInput} from './ui/storage'
 import {profitabilityReport} from './reports/profitability'
 import {profitabilityPage,profitabilitySettings} from './ui/profitability'
 import {reviewCommand,reviewState} from './review-door'
-import {declinedCustomerResponse} from './declined-customer-door'
+import {createDeclinedMileageLink,declinedCustomerResponse} from './declined-customer-door'
+import {declinedMileageReplyCommand} from './declined-work-review'
 import {reviewResponse} from './review-customer-door'
 import {internalReviewCommands} from './reviews'
 import {reviewPanel} from './ui/reviews'
@@ -189,7 +190,7 @@ function withoutFleetApproval(value:any):any {
  return value
 }
 export function visible(s:State,actor:Actor):State {
- if(!human(actor))s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>kind!=='declinedReview').map(([kind,values])=>[kind,kind==='event'?values.filter(r=>!r.kind.startsWith('declineReview.')):values]))}
+ if(!human(actor))s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!['declinedReview','declinedMileageReply'].includes(kind)).map(([kind,values])=>[kind,kind==='event'?values.filter(r=>!r.kind.startsWith('declineReview.')):values]))}
  if(actor.role!=='owner')s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!kind.startsWith('coverage')).map(([kind,values])=>[kind,kind==='event'?values.filter(x=>!x.kind.startsWith('coverage.')):values]))}
  if(actor.role!=='owner')s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!kind.startsWith('webhook')&&!kind.startsWith('assistant')).map(([kind,values])=>[kind,kind==='event'?values.filter(x=>!x.kind.startsWith('assistant.')):values]))}
  if(!human(actor)){const {repairBlockerPacket:_packet,repairBlockerTask:_task,...records}=s.records;s={...s,records:{...records,event:rows(s,'event').filter(e=>!e.kind.startsWith('blocker.'))}}}
@@ -398,7 +399,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command==='coverage.sweep')throw new HttpError(404,'unknown_command')
    if(internalStatusCommands.includes(command))throw new HttpError(404,'unknown_command')
    if(internalReviewCommands.includes(command))throw new HttpError(404,'unknown_command')
-   if(internalOutreachCommands.includes(command))throw new HttpError(404,'unknown_command')
+   if(command===declinedMileageReplyCommand||internalOutreachCommands.includes(command))throw new HttpError(404,'unknown_command')
    if(command.startsWith('stripe.'))throw new HttpError(404,'unknown_command')
    if(command.startsWith('reportDelivery.'))throw new HttpError(404,'unknown_command')
    if(['ar.reminderClaim','ar.reminderOutcome'].includes(command)||internalSupplierCommands.includes(command)||internalDocumentCommands.includes(command)||internalWaitlistCommands.includes(command)||internalReportCommands.includes(command)||internalBookingCommands.includes(command)||internalCheckInCommands.includes(command)||internalRefundCommands.includes(command)||internalIntakeFormCommands.includes(command)||command==='payment.verified'||['routing.sweep','blocker.sweep'].includes(command)||internalPromiseCommands.includes(command)||internalApprovalCommands.includes(command)||internalChaseCommands.includes(command))throw new HttpError(404,'unknown_command')
@@ -428,6 +429,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    else if(command.startsWith('statusNotice.'))result=await statusNoticeCommand(env,actor,auth.authority,command,input)
    else if(command.startsWith('review.'))result=await reviewCommand(env,actor,auth.authority,command,input)
    else if(command.startsWith('coverage.'))result=await coverageCommand(env,actor,auth.authority,command,input)
+   else if(command==='declineReview.createMileageLink')result=await createDeclinedMileageLink(env,actor,auth.authority,input)
    else if(command.startsWith('outreach.'))result=await outreachCommand(env,actor,auth.authority,command,input)
    else if(command.startsWith('blocker.'))result=await repairBlockerCommand(env.DB,actor,auth.authority,command,input)
    else if(command.startsWith('routing.'))result=await routingCommand(env.DB,actor as any,auth.authority,command,input)
@@ -483,6 +485,11 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command.startsWith('storage.'))return redirect(command==='storage.rule'?'/app/settings/storage':'/app/jobs/'+encodeURIComponent(String(input.jobId))+'/storage')
    if(command.startsWith('return.')||command==='payment.verifyStripe'||command==='flow.collect')return redirect(`/app/jobs/${e(input.jobId)}/return`)
    if(command==='payment.record'&&input.returnTo==='return')return redirect(`/app/jobs/${e(input.jobId)}/return`)
+   if(command==='declineReview.createMileageLink'){
+    const response=await page('Private customer mileage link',`<section class="card"><p>Share this link directly with the customer. It accepts one reading and replaces any earlier link for this service. It expires ${when(result.expiresAt)}.</p><pre>${e(result.url)}</pre><p><a href="/app/jobs/${e(input.jobId)}/declined-review">Return to declined-work review</a></p></section>`,actor,200,{section:'jobs'})
+    response.headers.set('referrer-policy','no-referrer')
+    return response
+   }
    if(command.startsWith('declineReview.'))return redirect('/app/jobs/'+encodeURIComponent(String(input.jobId))+'/declined-review')
    if(command.startsWith('coverage.'))return redirect('/app/jobs/'+encodeURIComponent(String(input.jobId))+'/coverage')
    if(command.startsWith('warranty.')||command==='payment.record')return redirect(`/app/jobs/${e(command==='warranty.open'?result.jobId:input.jobId)}/warranty`)
