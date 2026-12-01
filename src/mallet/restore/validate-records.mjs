@@ -31,6 +31,12 @@ export async function validateRecords({ table, rejectIf, index }) {
   r.revision<>2*${j('attempt')}-CASE WHEN ${j('status')}='pending' THEN 1 ELSE 0 END OR
   CASE WHEN ${j('subject')}='handover' THEN ${j('format')}<>'star' OR ${type('code')} IS NOT 'null'
    ELSE ${j('format')} NOT IN ('dymo','zebra') OR ${type('code')} IS NOT 'text' OR length(${j('code')})<>16 OR ${j('code')} GLOB '*[^0-9]*' END`)
+ await check('counterPrint','counter_print_history',`${type('previousAttempts')} IS NOT NULL AND (
+  ${type('previousAttempts')} IS NOT 'array' OR json_array_length(r.value,'$.previousAttempts') NOT BETWEEN 1 AND ${j('attempt')}-1 OR
+  EXISTS(SELECT 1 FROM json_each(r.value,'$.previousAttempts') a WHERE CASE WHEN a.type='object' THEN
+   ${j('status','a')} IS NULL OR ${j('status','a')} NOT IN ('printed','failed') OR ${j('format','a')} IS NULL OR
+   CASE WHEN ${j('subject')}='handover' THEN ${j('format','a')}<>'star' ELSE ${j('format','a')} NOT IN ('dymo','zebra') END
+   ELSE 1 END))`)
  await rejectIf('counter_print_subject_unique',`SELECT 1 FROM ${records} r WHERE kind='counterPrint' GROUP BY ${j('subject')},${j('subjectId')} HAVING count(*)>1`)
  await rejectIf('counter_print_code_unique',`SELECT 1 FROM ${records} r WHERE kind='counterPrint' AND ${j('code')} IS NOT NULL GROUP BY ${j('code')} HAVING count(*)>1`)
  await check('webhookSubscription','webhook_subscription_shape',requiredText(['label','by.id','at'])+` OR ${type('consentEvidence')} IS NOT 'text' OR length(trim(${j('consentEvidence')}))=0 OR length(${j('consentEvidence')})>2000`+` OR ${type('active')} NOT IN ('true','false') OR ${type('families')} IS NOT 'array' OR json_array_length(r.value,'$.families')<1 OR EXISTS(SELECT 1 FROM json_each(r.value,'$.families') f WHERE f.value NOT IN ('booking','inspection','approval','parts','status','invoice','payment'))`)

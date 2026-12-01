@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "fd894596d338ceada327624f0cd02581028150df35cd520be76673b556dafc7e",
+      "sha256": "1583f48b7950131f904b216927a389b06925c9a65e2ae032a7702b75fe950bd9",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "078a643ec29a638da3d5d9c43eb592262d97162780c4f79e67575b55a478c113",
+      "sha256": "e9f8e7a5aec20c798dcb26e02919c5598c1d6f645ce1926ae219e9d82bdfed02",
       "executable": false
     },
     "deploy-demo.json": {
@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df62e4f32b429fc9d7f988245fb94045b0ff8db90090c50b6ad73aeae26c9d8f",
+      "sha256": "8eee32244d25b6f5a2c123992d4cc4e509590174dc7c8a0880591b9192fb6821",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -1812,7 +1812,7 @@
       "executable": false
     },
     "src/mallet/counter-print.ts": {
-      "sha256": "292ef2cc3caefb3b766b8b07ccc72fb505f3d19d3ea57ec421aea38c1128cb7e",
+      "sha256": "360167159e8bf32480cab91468fd7e1a291fac9b9f6ac86224e4ff8d0b3bba28",
       "executable": false
     },
     "src/mallet/coverage-door.ts": {
@@ -2384,7 +2384,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "4e06f7572419fee89493ee845d59d87cd8280801dec68433a495737490ffb972",
+      "sha256": "b0a4e2c142aa9dfba3da9c49f61d111fe0c2fa849b5a8e5a5e90272d8fb388bd",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2716,7 +2716,7 @@
       "executable": false
     },
     "src/mallet/ui/counter-print.ts": {
-      "sha256": "cd0962f678bbc445d424161018b4c1aa11b4af392b41f02d408bda0bc92b7804",
+      "sha256": "8e7f445b36dd8491925dfb82bc7c63f0999674fec9f0627a2a1d766c63e01fc7",
       "executable": false
     },
     "src/mallet/ui/coverage-follow-up.ts": {
@@ -5376,7 +5376,7 @@
       "executable": false
     },
     "tests/counter-print-browser.mjs": {
-      "sha256": "7bd96b6686ddada7e93e97ca2aaef9f1a114e8ae5c9b6dfb1155e19595b828a8",
+      "sha256": "c2ab01c84b563134b786b070b1602ec3a2bcd7690396613264ba77b79854bdcd",
       "executable": false
     },
     "tests/coverage-follow-up-browser.mjs": {

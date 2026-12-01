@@ -1348,7 +1348,7 @@ Core · target · **partial** · Rules D-1, D-2, D-3 · Register R-5
 **Acceptance.**
 1. Through the declared printer and scanner transport fixture print and scan a repair label on DYMO and Zebra, print a Star receipt, disconnect a printer and recover the pending print without new receiving events.
 
-**Evidence.** `tests/counter-print-browser.mjs`; `tests/mallet.test.mjs`. Browser printer and keyboard scanner fixtures cover DYMO 2⅛ × 1 in and Zebra 2 × 1 in Code 128 labels, a Star 80 mm handover receipt layout, exact repair and SKU lookup, and a retained failed attempt retried as a marked reprint without stock movement.
+**Evidence.** `tests/counter-print-browser.mjs`; `tests/mallet.test.mjs`. Browser printer and keyboard scanner fixtures cover DYMO 2⅛ × 1 in and Zebra 2 × 1 in Code 128 labels, a Star 80 mm handover receipt layout, exact repair and SKU lookup, and a failed attempt retained through a marked reprint and backup restore without stock movement.
 **Gap.** Printing uses the operating system’s printer dialog and staff record the observed outcome. Direct device status and the physical DYMO, Zebra and Star counter pass under R-5 remain unverified.
 
 #### CAL-001 — Google Calendar scheduling

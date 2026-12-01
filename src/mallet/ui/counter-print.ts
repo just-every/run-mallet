@@ -51,6 +51,8 @@ export function counterPrintPage(job:CounterPrint,source:Row,receipt=''){
   <p>Check the printer output, then record the result.</p>
   ${outcome('printed','Confirm printed')}${outcome('failed','Mark print failed')}`:
   startPrint(job.subject,job.subjectId,job.status==='failed'?'Retry print':'Prepare reprint',job)
- return `<div class="counter-print-controls">${box(printFormats[job.format],`<p>${statusBadge(job.status)} · Attempt ${e(job.attempt)}</p>${controls}<p><a href="${e(back)}">Back to ${isPart?'part':isReceipt?'handover':'repair'}</a> · ${scanLink}</p>`)}</div>
+ const previous=job.previousAttempts??[]
+ const history=previous.length?`<details><summary>Previous print attempts</summary><ol start="${job.attempt-previous.length}">${previous.map(attempt=>`<li>${e(printFormats[attempt.format])} · ${statusBadge(attempt.status)}</li>`).join('')}</ol></details>`:''
+ return `<div class="counter-print-controls">${box(printFormats[job.format],`<p>${statusBadge(job.status)} · Attempt ${e(job.attempt)}</p>${controls}${history}<p><a href="${e(back)}">Back to ${isPart?'part':isReceipt?'handover':'repair'}</a> · ${scanLink}</p>`)}</div>
   <article class="counter-paper counter-${job.format}${pending?'':' counter-closed'}" aria-label="Print preview">${printDocument}</article>`
 }

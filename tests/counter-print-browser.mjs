@@ -60,12 +60,12 @@ export async function counterPrintBrowser(){
    await page.setViewportSize({width,height:1000})
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   }
-  const labelPageSize=async width=>{
-   const pdf=(await page.pdf({preferCSSPageSize:true})).toString('latin1')
+ const paperSize=async (widthPoints,heightPoints,options={})=>{
+   const pdf=(await page.pdf({preferCSSPageSize:true,...options})).toString('latin1')
    const pages=[...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)]
-   assert.equal(pages.length,1,'A label prints on one sheet')
-   assert.ok(Math.abs(Number(pages[0][1])-width*72)<1)
-   assert.ok(Math.abs(Number(pages[0][2])-72)<1)
+   assert.equal(pages.length,1,'The fixture prints on one sheet')
+   assert.ok(Math.abs(Number(pages[0][1])-widthPoints)<1)
+   assert.ok(Math.abs(Number(pages[0][2])-heightPoints)<1)
   }
   const print=async(name,offline=false)=>{
    await page.evaluate(offline=>{
@@ -92,7 +92,7 @@ export async function counterPrintBrowser(){
   const repairPrintUrl=page.url()
   assert.match(await page.locator('main').innerText(),/DYMO · 2⅛ × 1 in/)
   assert.deepEqual(await preview.evaluate(el=>[el.offsetWidth,el.offsetHeight]),[204,96])
-  await labelPageSize(2.125)
+  await paperSize(2.125*72,72)
   const repairCode=await readLabel(page,raster)
   await print('Print label');await submit('Confirm printed')
   await scan(repairCode,repairPath)
@@ -102,7 +102,7 @@ export async function counterPrintBrowser(){
   await fit(390)
   assert.match(await page.locator('main').innerText(),/Zebra · 2 × 1 in/)
   assert.deepEqual(await preview.evaluate(el=>[el.offsetWidth,el.offsetHeight]),[192,96])
-  await labelPageSize(2)
+  await paperSize(2*72,72)
   assert.match(await preview.innerText(),/REPRINT/)
   assert.equal(await readLabel(page,raster),repairCode)
   await print('Print label');await submit('Confirm printed')
@@ -126,10 +126,12 @@ export async function counterPrintBrowser(){
   assert.equal(page.url(),partPrintUrl)
   assert.match(await preview.innerText(),/REPRINT/)
   assert.match(await page.locator('main').innerText(),/Pending · Attempt 2/)
+  await page.getByText('Previous print attempts',{exact:true}).click()
+  assert.match(await page.locator('details li').innerText(),/Zebra · 2 × 1 in · Print failed/)
   await page.emulateMedia({media:'print'})
   assert.ok(await preview.getByText('REPRINT',{exact:true}).isVisible())
   assert.equal(await page.locator('.counter-print-controls').isVisible(),false)
-  await page.emulateMedia({media:'screen'})
+  await page.emulateMedia({media:null})
   assert.equal(await readLabel(page,raster),partCode)
   await print('Print label');await submit('Confirm printed')
   await scan(partCode,`/app/inventory?part=${item.id}#part-labels`)
@@ -143,6 +145,7 @@ export async function counterPrintBrowser(){
   assert.equal(await preview.evaluate(el=>el.offsetWidth),Math.round(72*96/25.4))
   assert.equal(await preview.locator('#handover-receipt').innerText(),normalReceipt)
   assert.match(normalReceipt,/Vehicle key: 1 of 1 returned/)
+  await paperSize(80*72/25.4,300*72/25.4,{width:'80mm',height:'300mm'})
   await print('Print receipt');await submit('Confirm printed')
   assert.deepEqual((await h.state()).records.handover,originalHandovers)
 
@@ -154,6 +157,8 @@ export async function counterPrintBrowser(){
   await h.command('counterPrint.start',{subject:'handover',subjectId:originalHandovers[0].id,format:'zebra'},{status:400})
   const jobs=(await h.state()).records.counterPrint
   const partPrint=jobs.find(j=>j.subjectId===item.id)
+  assert.deepEqual(partPrint.previousAttempts,[{format:'zebra',status:'failed'}])
+  assert.deepEqual(jobs.find(j=>j.subjectId===job.id).previousAttempts,[{format:'dymo',status:'printed'}])
   const agent=await h.command('agent.create',{label:'Print boundary fixture'})
   const bearer={as:'',headers:{authorization:'Bearer '+agent.token}}
   assert.equal((await h.state(bearer)).records.counterPrint,undefined)

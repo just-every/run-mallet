@@ -8,10 +8,13 @@ export const printFormats={
  star:'Star · 80 mm roll (72 mm printable)',
 } as const
 type PrintFormat=keyof typeof printFormats
+const outcomes=['printed','failed'] as const
+type PrintOutcome=typeof outcomes[number]
 export const formatsFor=(subject:PrintSubject):readonly PrintFormat[]=>subject==='handover'?['star']:['dymo','zebra']
 export type CounterPrint=Row&{
  subject:PrintSubject;subjectId:string;format:PrintFormat;code:string|null
- attempt:number;status:'pending'|'failed'|'printed'
+ attempt:number;status:'pending'|PrintOutcome
+ previousAttempts?:{format:PrintFormat;status:PrintOutcome}[]
 }
 
 export const printPath=(job:CounterPrint)=>`/app/counter-print/${encodeURIComponent(job.id)}`
@@ -36,7 +39,7 @@ export const counterPrint:Handler=({s,actor},command,p)=>{
   find(s,job.subject,job.subjectId)
   expectVersion(job,p.version)
   if(job.status!=='pending')fail('PRINT_CLOSED','This print attempt already has an outcome.')
-  return bump(s,'counterPrint',job,{status:choice(p.status,['printed','failed'],'print outcome')})
+  return bump(s,'counterPrint',job,{status:choice(p.status,outcomes,'print outcome')})
  }
 
  const subject=choice(p.subject,subjects,'print document'),source=find(s,subject,p.subjectId)
@@ -47,7 +50,8 @@ export const counterPrint:Handler=({s,actor},command,p)=>{
   if(p.version===undefined&&existing.status==='pending'&&existing.format===format)return existing
   expectVersion(existing,p.version)
   if(existing.status==='pending')fail('PRINT_PENDING','Record the pending attempt’s outcome before starting another.')
-  return bump(s,'counterPrint',existing,{format,attempt:existing.attempt+1,status:'pending'})
+  const previousAttempts=[...existing.previousAttempts??[],{format:existing.format,status:existing.status}]
+  return bump(s,'counterPrint',existing,{format,attempt:existing.attempt+1,status:'pending',previousAttempts})
  }
  if(p.version!==undefined)fail('NOT_FOUND','That print job does not exist.',null,404)
  let code:string|null=null
