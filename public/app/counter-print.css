@@ -1,0 +1,30 @@
+.counter-paper{margin-block:16px;background:white;color:black;box-shadow:0 0 0 1px var(--line);overflow-wrap:anywhere}
+.counter-dymo,.counter-zebra{height:1in;padding:.08in .1in;overflow:hidden;font:10pt/1.15 var(--font-body)}
+.counter-dymo{width:2.125in}
+.counter-zebra{width:2in}
+.counter-label-name{display:flex;gap:.05in;align-items:baseline}
+.counter-label-name strong:last-child,.counter-label-detail{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.counter-label-detail{font-size:8pt}
+.counter-reprint{display:block;font-size:8pt}
+.counter-barcode{display:block;width:1.43in;height:.36in;margin:.04in auto 0}
+.counter-label-code{text-align:center;font:8pt/1.1 monospace}
+.counter-star{width:72mm;padding:2mm;font:9pt/1.3 var(--font-body)}
+.counter-star .card{padding:0;border:0;border-radius:0;box-shadow:none;background:white}
+.counter-star .card h2{font-size:13pt}
+.counter-star .card h3{font-size:10pt}
+.counter-star .card p,.counter-star .card h3{margin-top:2mm}
+.counter-star .card ul{padding-inline-start:4mm}
+.counter-print-controls form{display:block;margin-block:8px}
+
+@page counter-dymo{size:2.125in 1in;margin:0}
+@page counter-zebra{size:2in 1in;margin:0}
+/* The printer driver supplies the roll length. Keep the content inside the 72 mm print head. */
+@page counter-star{size:auto;margin:0}
+@media print{
+ .counter-print .heading,.counter-print-controls,.counter-closed{display:none}
+ .counter-print,.counter-print .shell,.counter-print .main{min-height:0;margin:0;padding:0}
+ .counter-paper{margin:0;box-shadow:none}
+ .counter-dymo{page:counter-dymo}
+ .counter-zebra{page:counter-zebra}
+ .counter-star{page:counter-star;margin-inline:auto}
+}

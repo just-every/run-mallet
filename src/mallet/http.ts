@@ -166,6 +166,8 @@ import {repairOrders,customers,approvals,assetPage} from './ui/workshop'
 import {shopBoard} from './ui/board'
 import {repair,waiting} from './ui/repair'
 import {qualityFormInput} from './ui/quality'
+import {printPath,scanCounterLabel,type CounterPrint} from './counter-print'
+import {counterPrintPage,scanLabelPage} from './ui/counter-print'
 import {jobPage} from './ui/job'
 import {taxPage,taxNotice,taxPolicyLink,invoiceTotals,lineTax} from './ui/tax'
 import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
@@ -218,7 +220,7 @@ export function visible(s:State,actor:Actor):State {
  if(!human(actor))s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>kind!=='declinedReview').map(([kind,values])=>[kind,kind==='event'?values.filter(r=>!r.kind.startsWith('declineReview.')):values]))}
  if(actor.role!=='owner')s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!kind.startsWith('coverage')).map(([kind,values])=>[kind,kind==='event'?values.filter(x=>!x.kind.startsWith('coverage.')):values]))}
  if(actor.role!=='owner')s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!kind.startsWith('webhook')&&!kind.startsWith('assistant')).map(([kind,values])=>[kind,kind==='event'?values.filter(x=>!x.kind.startsWith('assistant.')):values]))}
- if(!human(actor)){const {repairBlockerPacket:_packet,repairBlockerTask:_task,...records}=s.records;s={...s,records:{...records,event:rows(s,'event').filter(e=>!e.kind.startsWith('blocker.'))}}}
+ if(!human(actor)){const {repairBlockerPacket:_packet,repairBlockerTask:_task,counterPrint:_prints,...records}=s.records;s={...s,records:{...records,event:rows(s,'event').filter(e=>!e.kind.startsWith('blocker.'))}}}
  s={...s,records:{...s.records,reportDelivery:rows(s,'reportDelivery').filter(r=>r.ownerId===actor.id),reportFilter:rows(s,'reportFilter').filter(r=>r.ownerId===actor.id)}}
  if(actor.role!=='owner'){s={...s,records:{...Object.fromEntries(Object.entries(s.records).filter(([kind])=>!kind.startsWith('stripe'))),event:rows(s,'event').filter(r=>!r.kind.startsWith('stripe.'))}};s=withoutFleetApproval(s)}
  if(actor.role==='owner')s={...s,records:{...s.records,deposit:rows(s,'deposit').map(d=>({...d,balance:depositBalance(s,d)}))}}
@@ -656,6 +658,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command.startsWith('stock.core'))return redirect('/app/inventory/cores')
    if(['stock.replenishment','stock.replenish'].includes(command))return redirect('/app/inventory/replenishment')
    if(command.startsWith('stock.'))return redirect('/app/inventory')
+   if(command==='counterPrint.start'||command==='counterPrint.outcome')return redirect(printPath(result))
    if(command==='asset.create'||command==='asset.update')return redirect(`/app/assets/${result.id}`)
    const jobId=command==='job.book'?result.id:input.jobId??result.jobId??(command==='invoice.export'?rows(await load(env.DB),'invoice').find(i=>i.id===input.invoiceId)?.jobId:undefined)
    return redirect(jobId?`/app/jobs/${jobId}`:'/app')
@@ -813,7 +816,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    }
    throw new HttpError(404,'not_found')
   }
-  if(['/app/inventory','/app/inventory/count','/api/mallet/inventory'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');if(path.startsWith('/api/'))return json(stockReport(state));return page(path.endsWith('/count')?'Blind stock count':'Stock & receiving',path.endsWith('/count')?countPage():inventoryPage(state),actor,200,frame('inventory'))}
+  if(['/app/inventory','/app/inventory/count','/api/mallet/inventory'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');if(path.startsWith('/api/'))return json(stockReport(state));return page(path.endsWith('/count')?'Blind stock count':'Stock & receiving',path.endsWith('/count')?countPage():inventoryPage(state,url.searchParams.get('part')),actor,200,frame('inventory'))}
   if(path==='/app/time'){if(actor.role==='agent')throw new HttpError(403,'staff_required');return page('Time & attendance',`<div class="narrow">${timePanel(state,actor,(await operators(env.DB)).names)}</div>`,actor,200,frame('jobs'))}
   if(path==='/app/check-ins'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Counter & after-hours check-ins',checkInQueuePage(state,(await operators(env.DB)).list,actor),actor,200,frame('jobs'))}
   if(path==='/app/check-ins/vehicle'){
@@ -822,7 +825,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(requestId&&!checkIn)throw new HttpError(404,'not_found')
    return page('Register a vehicle',vehicleRegistrationPage(checkIn?checkInVehicle(checkIn):{},requestId),actor,200,frame('jobs'))
   }
-  if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a> · <a href="/app/reports/daily-close">Daily shop close</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
+  if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/scan-label">Scan a Mallet label</a> · <a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a> · <a href="/app/reports/daily-close">Daily shop close</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
   if(path==='/app/customers')return page('Customers',customers(state,actor,url.searchParams.get('type')??'vehicle'),actor,200,frame('customers',{subtitle:'Every customer’s asset and its visits.'}))
   if(path==='/app/approvals')return page('Approvals',(human(actor)?chasePage(state):'')+approvals(state),actor,200,frame('approvals',{subtitle:'Every price, dispatch plan and invoice a person approved, at its exact revision.'}))
   if(path==='/app/tax/custody'||path==='/api/mallet/tax/report'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return path.startsWith('/api/')?json(jurisdictionReport(state)):page('Tax certificates & invoice report',taxCustodyPage(state),actor,200,frame('tax'))}
@@ -833,6 +836,28 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(path==='/app/intake-templates'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Intake templates',intakeTemplatesPage(state),actor,200,frame('jobs'))}
   const signedFormMatch=path.match(/^\/app\/intake-forms\/([^/]+)\/print$/)
   if(signedFormMatch){if(!human(actor))throw new HttpError(403,'manager_required');const doc=rows(state,'intakeForm').find(f=>f.id===signedFormMatch[1]);if(!doc?.receipt)throw new HttpError(404,'not_found');return page('Original signed intake',`<div class="narrow">${signedIntakeReceipt(doc.receipt,doc.copy)}</div>`,actor,200,frame('jobs'))}
+  if(path==='/app/scan-label'){
+   if(!human(actor))throw new HttpError(403,'manager_required')
+   const code=url.searchParams.get('code')
+   if(code!==null){
+    try{return redirect(scanCounterLabel(state,code))}
+    catch(error){
+     if(!(error instanceof MalletError))throw error
+     return page('Scan a Mallet label',scanLabelPage(error.message),actor,error.status,frame('jobs'))
+    }
+   }
+   return page('Scan a Mallet label',scanLabelPage(),actor,200,frame('jobs'))
+  }
+  const counterPrintMatch=path.match(/^\/app\/counter-print\/([^/]+)$/)
+  if(counterPrintMatch){
+   if(!human(actor))throw new HttpError(403,'manager_required')
+   const job=rows(state,'counterPrint').find(r=>r.id===counterPrintMatch[1]) as CounterPrint|undefined
+   const source=job&&rows(state,job.subject).find(r=>r.id===job.subjectId)
+   if(!job||!source)throw new HttpError(404,'not_found')
+   const receipt=job.subject==='handover'
+   return page(receipt?'Print handover receipt':'Print '+(job.subject==='job'?'repair':'part')+' label',
+    counterPrintPage(job,source,receipt?handoverReceipt(source):''),actor,200,frame(job.subject==='stockItem'?'inventory':'jobs',{counterPrint:true}))
+  }
   const handoverMatch=path.match(/^\/app\/handovers\/([^/]+)\/print$/)
   if(handoverMatch){if(!human(actor))throw new HttpError(403,'manager_required');const receipt=rows(state,'handover').find(r=>r.id===handoverMatch[1]);if(!receipt)throw new HttpError(404,'not_found');return page('Handover receipt',`<div class="narrow">${handoverReceipt(receipt)}</div>`,actor,200,frame('jobs'))}
   const noticesMatch=path.match(/^\/app\/jobs\/([^/]+)\/notifications(?:\/(history\.json))?$/)

@@ -12,6 +12,8 @@ The backup also holds every saved repair-status template version, exact approved
 
 Workshop backups include issued daily close snapshots and their separately recorded corrections. The restored owner can download the original snapshot from **Repair orders → Daily shop close**. Customer data packages include the relevant close entries and corrections for that account. The complete daily close and workshop totals are available in the owner’s workshop backup.
 
+It also keeps Mallet label codes, counter print jobs and their recorded outcomes. Existing labels resolve to the same repair or part after restore. A pending attempt opens for staff review and printing still requires the browser print dialog.
+
 Keep backups private. They contain your customers' names and contact details.
 
 ## Download a backup
