@@ -7,8 +7,8 @@ import {purgeIntakeSecrets} from '../intake-secrets'
 import {portabilityCheckpoint} from '../imports/portability'
 import {commit,customerScope,ownerGrant,snapshot,write} from './store'
 import {plan} from './plans'
-import {erasedAsset,mediaCleanup,personalCleanup} from './cleanup'
-import {retireProfile} from './import-custody'
+import {erasedAccount,erasedAsset,erasedContact,mediaCleanup,personalCleanup} from './cleanup'
+import {retireCustomerImport,retireProfile} from './import-custody'
 import {customerExport} from './export'
 import {refuseSecretEcho} from './consent'
 
@@ -73,6 +73,20 @@ export async function retentionCommand(env:Bindings,actor:Actor,authority:Author
    const asset=find(current.state,'asset',assetId),next=erasedAsset(asset,now)
    receipt={...receipt,version:receipt.version+1,phase:'profiles',counts:{...receipt.counts,importProfiles:receipt.counts.importProfiles+1}}
    const retired=await retireProfile(env,actor,authority,grant,current,asset,next,[write('retentionReceipt',receipt)])
+   receipt={...receipt,importReceipts:[...(receipt.importReceipts??[]),retired.receiptId],importStores:[...(receipt.importStores??[]),...retired.stores]}
+   expectedVersion+=2
+   current=await checkedSnapshot()
+  }
+  for(const target of reviewed.value.importCustomerTargets){
+   const eligible=await plan(env,grant,current,p,mode,now)
+   if(!eligible.value.importCustomerTargets.some(item=>item.kind===target.kind&&item.id===target.id))
+    fail('RETENTION_CHANGED','A hold or relationship now protects one of the reviewed import records. Preview the remaining work.')
+   const row=find(current.state,target.kind,target.id)
+   // The final cleanup sets the account's completion marker. If this run is
+   // interrupted, the scrubbed account can still resume its remaining work.
+   const next=target.kind==='contact'?erasedContact(row,now):erasedAccount(row,now,false)
+   receipt={...receipt,version:receipt.version+1,phase:'profiles',counts:{...receipt.counts,importProfiles:receipt.counts.importProfiles+1}}
+   const retired=await retireCustomerImport(env,actor,authority,grant,current,target,next,receipt)
    receipt={...receipt,importReceipts:[...(receipt.importReceipts??[]),retired.receiptId],importStores:[...(receipt.importStores??[]),...retired.stores]}
    expectedVersion+=2
    current=await checkedSnapshot()

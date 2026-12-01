@@ -1,13 +1,29 @@
 import {e,field,form,box,when} from './common'
 import {human,type Actor} from '../auth'
 import {shopmonkey} from '../imports/shopmonkey'
+import type {ImportInput,ImportPreview} from '../imports/types'
+
 export function moveIn(actor:Actor) {
  if(!human(actor))return '<p>Only the owner and managers move workshop data in.</p>'
- return `<p class="lede">Import customers and their vehicles from saved RepairShopr API responses. Read <a href="https://github.com/just-every/run-mallet/blob/main/docs/move-in.md">the supported shapes and limits</a>. This kit moves the register; previous jobs, invoices and authorizations stay in the original system.</p><div class="stack">${box('Preview the move',`<form method="post" action="/app/move-in/preview"><label>Customers response JSON<textarea name="customers" required placeholder='{"customers":[...]}'></textarea></label><label>Vehicles response JSON<textarea name="assets" required placeholder='{"assets":[...]}'></textarea></label><button>Dry run — preview changes</button></form>`,{step:1})}${box('Read the journal or undo',`<form method="get" action="/app/move-in/journal">${field('Import job ID','id','text','','required')}<button>Open import journal</button></form>`,{step:2})}<p class="muted">Dry run makes no changes. The next screen binds approval to its fingerprint. Undo refuses to remove vehicles changed or booked into a repair since import.</p></div>`
+ return `<p class="lede">Bring your customer register into Mallet. <a href="https://github.com/just-every/run-mallet/blob/main/docs/move-in.md">Read the export instructions and limits</a>.</p><div class="stack">${box('Tekmetric customer list',`<form method="post" action="/app/move-in/preview" enctype="multipart/form-data"><label>Customers CSV<input name="csvFile" type="file" accept=".csv,text/csv" required></label><button>Preview Tekmetric import</button></form>`)}${box('RepairShopr customers and vehicles',`<form method="post" action="/app/move-in/preview"><label>Customers response JSON<textarea name="customers" required placeholder='{"customers":[...]}'></textarea></label><label>Vehicles response JSON<textarea name="assets" required placeholder='{"assets":[...]}'></textarea></label><button>Dry run — preview changes</button></form>`)}${box('Read the journal or undo',`<form method="get" action="/app/move-in/journal">${field('Import job ID','id','text','','required')}<button>Open import journal</button></form>`)}<p class="muted">Preview makes no changes. Confirm its fingerprint to apply. Undo preserves records you have edited or put into use.</p></div>`
 }
-export function importPreview(input:any,result:any) {
- const fingerprint=result.fingerprint,assets=result.plan.entries.flatMap((entry:any)=>entry.effects.map((effect:any)=>effect.value))
- return box('Review this exact plan',`<p>${result.counts.input} source records → ${assets.length} vehicles. ${result.counts.rejected} rejected records.</p><ul class="list">${assets.map((a:any)=>`<li class="plain"><span class="row-name">${e(a.label)} · ${e(a.identifier)}</span><span class="row-meta">${e(a.customerName)} · ${e(a.customerEmail)}</span></li>`).join('')}</ul><details><summary>Mapping notes and retained fields (${result.diagnostics.length})</summary><ul>${result.diagnostics.map((d:any)=>`<li>${e(d.severity)}: ${e(d.message)}</li>`).join('')}</ul></details><p>Review fingerprint: <code>${e(fingerprint)}</code></p><details><summary>Full source and plan</summary><pre>${e(JSON.stringify(result,null,2))}</pre></details><form method="post" action="/app/move-in/apply"><input type="hidden" name="customers" value="${e(JSON.stringify(input.customers))}"><input type="hidden" name="assets" value="${e(JSON.stringify(input.assets))}"><input type="hidden" name="fingerprint" value="${e(fingerprint)}"><label class="check"><input type="checkbox" name="confirm" value="yes" required> I approve this fingerprint and its listed changes.</label><button>Apply reviewed import</button></form>`)
+export function importPreview(input:ImportInput,result:ImportPreview) {
+ const isTekmetric=input.source==='tekmetric',fingerprint=result.fingerprint
+ const effects=result.plan.entries.flatMap(entry=>entry.effects)
+ const values=effects.filter(effect=>effect.targetKind===(isTekmetric?'customerAccount':'asset')).map(effect=>effect.value as Record<string,unknown>)
+ const contacts=new Map(effects.filter(effect=>effect.targetKind==='contact').map(effect=>[effect.targetId,effect.value as Record<string,unknown>]))
+ const items=values.map(value=>{
+  const contact=isTekmetric?contacts.get(String(value.billingContactId)):undefined
+  const label=isTekmetric?value.name:[value.label,value.identifier].join(' · ')
+  const details=isTekmetric?[value.kind,contact?.name,contact?.email,contact?.phone]:[value.customerName,value.customerEmail]
+  return `<li class="plain"><span class="row-name">${e(label)}</span><span class="row-meta">${e(details.filter(Boolean).join(' · '))}</span></li>`
+ }).join('')
+ const summary=isTekmetric?`${values.length} customer accounts · ${contacts.size} contacts`:`${result.counts.input} source records → ${values.length} vehicles`
+ const payload=isTekmetric?`<input type="hidden" name="source" value="tekmetric"><input type="hidden" name="csvBase64" value="${e(input.csvBase64)}">`:`<input type="hidden" name="customers" value="${e(JSON.stringify(input.customers))}"><input type="hidden" name="assets" value="${e(JSON.stringify(input.assets))}">`
+ const errors=result.diagnostics.some(item=>item.severity==='error')
+ const diagnostics=result.diagnostics.map(item=>`<li>${e(item.severity)}: ${e(item.message)}</li>`).join('')
+ const review=`<form method="post" action="/app/move-in/apply">${payload}<input type="hidden" name="fingerprint" value="${e(fingerprint)}"><label class="check"><input type="checkbox" name="confirm" value="yes" required> I approve this fingerprint and its listed changes.</label><button>Apply reviewed import</button></form>`
+ return box('Review this exact plan',`<p>${e(result.name)}</p><p>${e(summary)}. ${result.counts.rejected} rejected records.</p><ul class="list">${items}</ul><details${errors?' open':''}><summary>Mapping notes and retained fields (${result.diagnostics.length})</summary><ul>${diagnostics}</ul></details><p>Review fingerprint: <code>${e(fingerprint)}</code></p><details><summary>Full source and plan</summary><pre>${e(JSON.stringify(result,null,2))}</pre></details>${errors?'<p role="alert">Correct the rejected rows and preview the file again.</p>':review}`)
 }
 export function importJournal(result:any) {
  const job=result.job

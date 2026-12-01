@@ -13,7 +13,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 5 | "takes payment" | `PAY-003` missing | missing |
 | 6 | "brings customers back" | `AUTO-003` missing; `AUTO-004` partial; `ADV-005` partial | partial |
 | 7 | "100% free, open source" | `OPEN-001` done | done |
-| 8 | "alternative to Tekmetric, Shopmonkey and Mitchell 1 Manager SE" | `MOVE-001` missing; `MOVE-002` partial; `MOVE-003` missing | partial |
+| 8 | "alternative to Tekmetric, Shopmonkey and Mitchell 1 Manager SE" | `MOVE-001` partial; `MOVE-002` partial; `MOVE-003` missing | partial |
 | 9 | RO 4127 · VIN decoded · 62,100 mi | `VEH-001` missing; `VEH-002` done | partial |
 | 10 | Inspection · 2 red, 3 yellow · texted to Dana Brooks | `DVI-001` done; `DVI-003` partial; `MSG-001` missing | partial |
 | 11 | Front brakes approved · cabin filter declined → due at 67,000 mi | `ESTIMATE-001` partial; `EST-005` done | partial |
@@ -24,7 +24,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 16 | "Dana checks in from her phone at the drop box" | `INTAKE-003` done | done |
 | 17 | "Mallet decodes the VIN" | `VEH-001` missing | missing |
 | 18 | "has the repair order ready when Kayla opens it" | `INTAKE-003` done | done |
-| 19 | RO card: mileage in, last visit, "6 visits · 5 imported from Tekmetric" | `WORKSHOP-001` partial; `VEH-002` done; `MOVE-001` missing | partial |
+| 19 | RO card: mileage in, last visit, "6 visits · 5 imported from Tekmetric" | `WORKSHOP-001` partial; `VEH-002` done; `MOVE-001` partial | partial |
 | 20 | "Luis inspects 39 points on a tablet" | `DVI-001` done | done |
 | 21 | "Every red and yellow item carries a measurement and a photo" | `DVI-001` done; `DVI-002` done | done |
 | 22 | Inspection texted, "Delivered 9:12 · opened 9:19" | `DVI-003` partial; `MSG-001` missing | partial |
@@ -58,12 +58,12 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 50 | Emailed weekly report: car count, ARO, sales, on promise | `REPORT-001` partial; `REPORT-004` partial; `REPORT-006` partial | partial |
 | 51 | Technician sold, clocked and efficiency | `REPORT-003` done | done |
 | 52 | "Every number opens the repair orders behind it" | `REPORT-001` partial; `REPORT-007` partial | partial |
-| 53 | "31,906 Tekmetric repair orders, all searchable" | `MOVE-001` missing | missing |
-| 54 | "Customers, vehicles, history, canned jobs and open work come across before cutover" | `MOVE-001` missing; `MOVE-012` missing; `MOVE-013` missing | missing |
+| 53 | "31,906 Tekmetric repair orders, all searchable" | `MOVE-001` partial | partial |
+| 54 | "Customers, vehicles, history, canned jobs and open work come across before cutover" | `MOVE-001` partial; `MOVE-012` missing; `MOVE-013` missing | partial |
 | 55 | Reviewed import (preview, apply what was reviewed) | `MOVE-010` partial; `IMPORT-001` partial | partial |
 | 56 | Shadow compare RO 3987 and cutover | `MOVE-012` missing | missing |
 | 57 | "Run it yourself with one line" (`npx -y @runeditrun/rer dev just-every/run-mallet`) | `OPS-001` done | done |
 | 58 | "100% free and open source. MIT licensed." | `OPEN-001` done | done |
 | 59 | "Free, open source shop management" | `OPEN-001` done | done |
 
-Claims: 59; 13 done, 35 partial, 11 missing.
+Claims: 59; 13 done, 37 partial, 9 missing.

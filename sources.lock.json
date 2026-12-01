@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "868809a9797aaf985873b938162a7958c2d4b072bf4e54dae931a4c4022a9549",
+      "sha256": "c8729c0f821f5d04779bd2013eaa8aa742cb828585b70ebf865ec0d2b905e338",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c17592243e11f84dff4b61ad7b7cc44e6c504f94750cd89de649fa90fedc08cb",
+      "sha256": "e9c5a6ff3af06c0711c75623c4a14dfaf0ab78569d28224d3478a65ad285fb56",
       "executable": false
     },
     "deploy-demo.json": {
@@ -628,7 +628,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f0178df1fca253d53bb558b1ead0adac668d14b89a2859a481744788292f81a7",
+      "sha256": "01abba0dbd99c5fd92e80fe883ae4dd2232ba5bf066c4bc04df796c9cd91bf46",
       "executable": false
     },
     "docs/complete-a-repair.md": {
@@ -688,11 +688,11 @@
       "executable": false
     },
     "docs/move-in-internals.md": {
-      "sha256": "a81f2b0c8e161a5d433e65c5b109d48ae7c8113e16c282258c7a83609d0a740d",
+      "sha256": "bcfb226f1a56593ff6ff1e8aedd542bc74687aaced849926b476bb28d333f1b3",
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "07234303d46ff15f39c6906a2fb576e8c16372da50f3ff6da16df5a73bdb5a90",
+      "sha256": "10af17509fe4db42b0eed6f9da51e0b7b774e01bf8cdfe532515a1d436c5f56b",
       "executable": false
     },
     "docs/operations.md": {
@@ -744,7 +744,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "2094c7e48b20bd39ca1015624ccb08bc879d68ceb65e9e8ac67605a016aea7c0",
+      "sha256": "e944de8bf50319f10e94900e9f60fadf79dade6f33c4c958667f9d1e6bf51dd8",
       "executable": false
     },
     "docs/SOURCES.md": {
@@ -1027,6 +1027,10 @@
       "sha256": "6282904674d90bd91e2c5967bf0046ad0c4c0f80c98d2fad2e283f03e0eced6e",
       "executable": false
     },
+    "migrations/core/0125_mallet_customer_import_revisions.sql": {
+      "sha256": "0428a26f112d58b252809ec86d3cc99c57ccb849a7db326884b16c71e4ea502c",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "88521152eb3432814d1eb04f20dc7780e77a163590b7b91813d389e9f8b73a6a",
       "executable": false
@@ -1280,7 +1284,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "2da2b5bcbd5065647361975d9d4ebb655e94c29b23612d588ae8d4e93cd56613",
+      "sha256": "841897061a6d1a10ce2bad97fcf33a3743cb791cea54074fa67eb736d4905824",
       "executable": false
     },
     "RELEASE.json": {
@@ -1952,11 +1956,11 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "e172cc0ac5e2062d2478080884b01a7074778b5585ad117a0933c39b9edeba3a",
+      "sha256": "dc02fd93b85cf708f106c6eaf541eda6ab611bc0f526159335cb31635af7db8b",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
-      "sha256": "2f2330d1eb4d00ebaed13daecb76588e4307c8602baa04c864767fb46631dcf5",
+      "sha256": "48d2abfe28af2810bb4596e8127bf012f2e8cfb0fbcbfdb0321020a5f1449b2c",
       "executable": false
     },
     "src/mallet/imports/erasure.ts": {
@@ -1964,7 +1968,7 @@
       "executable": false
     },
     "src/mallet/imports/index.ts": {
-      "sha256": "a54686f5f38254dc76b4feda25ec20de23d875532f8e132608079d1d0e14142c",
+      "sha256": "06d83b8e9fb96fd4c68100c22a5294e983ebee7adf2ca87066909aa1130df71b",
       "executable": false
     },
     "src/mallet/imports/portability-journal.d.ts": {
@@ -1976,7 +1980,7 @@
       "executable": false
     },
     "src/mallet/imports/service.ts": {
-      "sha256": "057ef1c048c044e8c5d8d99663686cf19e7f82d467bc9d06e1b1d8585b47224a",
+      "sha256": "ad18e337013a92b5728175f66d66b2ccd578f2ee9b0396df84cd4c821b61d479",
       "executable": false
     },
     "src/mallet/imports/shopmonkey-xlsx.ts": {
@@ -1988,15 +1992,27 @@
       "executable": false
     },
     "src/mallet/imports/snapshots.ts": {
-      "sha256": "ea6893ea2e33aec88f74168353c427074ecc420dca69ae93236e2c6a6f9fa786",
+      "sha256": "0bc4fe5ea707da35d279a974f446db607867f38ad51736c9354cba7dc0c74850",
+      "executable": false
+    },
+    "src/mallet/imports/sources.ts": {
+      "sha256": "026375aa9672e477fa4761a35515d352203347bf17397ab203dbe698f07025ab",
       "executable": false
     },
     "src/mallet/imports/targets.ts": {
-      "sha256": "4ba37ba90bfce563013187ac3d823def353e8ea76bd40cd80a6b07a46018ca96",
+      "sha256": "fcf9df566377cff51e809fdcbaa7e6e34bc784493f24e5a09dcc3e1d1c484a62",
+      "executable": false
+    },
+    "src/mallet/imports/tekmetric-csv.ts": {
+      "sha256": "c2d7f5973c40268cee93a89ef4e5c689adda882f5d9ad6a26cf2a8fef8c2e77a",
+      "executable": false
+    },
+    "src/mallet/imports/tekmetric.ts": {
+      "sha256": "3a051b139ae284043dc76f344b2e1bfc497ad14c0432f935cee2921079687a95",
       "executable": false
     },
     "src/mallet/imports/types.ts": {
-      "sha256": "18f8aaf22ebfc594d5ff440e630fa1a95a63ad0e27681bc43bee254a7c138153",
+      "sha256": "3b453a03cb22f818056a18f58ae8bcfb19d81d7a73e088da830b66fceff90b47",
       "executable": false
     },
     "src/mallet/inspection-photo.ts": {
@@ -2416,7 +2432,7 @@
       "executable": false
     },
     "src/mallet/retention/cleanup.ts": {
-      "sha256": "f264163267363eca7edbf3e6991daa469c8b4965465ff8f0771c3a8206459422",
+      "sha256": "2a332c346a59c4d54f2f53e777e1455aa5b67bff44def4b0bbd426dee915fcaf",
       "executable": false
     },
     "src/mallet/retention/consent.ts": {
@@ -2428,15 +2444,15 @@
       "executable": false
     },
     "src/mallet/retention/export.ts": {
-      "sha256": "79d85aba3237f8ba87287ba779b89474e4fc50912f173fabe0bdd125c04bc09c",
+      "sha256": "1218d6a35fd2ad50458c7dafb32db0f571337d49b7d193d6bc431310df192506",
       "executable": false
     },
     "src/mallet/retention/import-custody.ts": {
-      "sha256": "7b3b524c5c9b0ae956c8d42617295a3cd593adc69678fda54a3d5134d859fddc",
+      "sha256": "4052b9b16705dbc7269b31cb7a80fa71a6cb1fd6b92ce15ee4b525a237b79903",
       "executable": false
     },
     "src/mallet/retention/index.ts": {
-      "sha256": "89973eee06a53d219227ec7b642207b5874957a24bd9c5e3976f9bc660e3360b",
+      "sha256": "88df3f32a8fdccbc22d6d6b459f4e46c160c4a71e0ed703a225524d17cea7d95",
       "executable": false
     },
     "src/mallet/retention/job-history.ts": {
@@ -2444,7 +2460,7 @@
       "executable": false
     },
     "src/mallet/retention/plans.ts": {
-      "sha256": "7679058914dfba581f2a91783776bacb4586a110182e12a59e6927b068765ce3",
+      "sha256": "6b562177f2ace3e2d066144945f2f78f9054eecafba437c0e4911558d48e85aa",
       "executable": false
     },
     "src/mallet/retention/reviews.ts": {
@@ -2720,7 +2736,7 @@
       "executable": false
     },
     "src/mallet/ui/data.ts": {
-      "sha256": "9f3e3c9bb8d4ee5c5dd68423d04e141f4baa38c56291b972d9fba06cdc8c2b7a",
+      "sha256": "d23c3379b28c3c34c73c3cc1df5724d88a8182ce8901189aedfdc4d1fae8d2cb",
       "executable": false
     },
     "src/mallet/ui/declined-outreach.ts": {
@@ -5447,6 +5463,10 @@
       "sha256": "f8eba9f2388191577e20f5c8f9de40b74bd082e43e362a20c26c0a6e2787180e",
       "executable": false
     },
+    "tests/fixtures/tekmetric/customers.csv": {
+      "sha256": "800bb9cba21aebcdf0c7b78b8cdabd03331436560ff1d0e48e6642817660170a",
+      "executable": false
+    },
     "tests/flow-browser.mjs": {
       "sha256": "d94795455d637ee1b674de7f37b79ff9a087cd59f18a93128512ddd523569c6f",
       "executable": false
@@ -5492,7 +5512,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "711677e1e44749c35081aad4efe5517f6195bffbf40f1cdd3f9ee54bd2d6e836",
+      "sha256": "e728795bdab951e7305be5ec1eb2d26b444376174c751dd17cadb809e59dad1b",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -6013,6 +6033,10 @@
     },
     "tests/support/tax-custody-journey.mjs": {
       "sha256": "04f3fd21d412efd20f9b4ba3147d4ff894ab12408d5ebb3a086b873ff3bc504f",
+      "executable": false
+    },
+    "tests/support/tekmetric-import-journey.mjs": {
+      "sha256": "8e01c1f8ff178d75e1a86f003dea3a45ed356d6f340a86ccedbadda86d72e208",
       "executable": false
     },
     "tests/support/terminal-browser-steps.mjs": {

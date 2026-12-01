@@ -4,9 +4,11 @@ import { readAtomic } from '../../modules/import-kit/src/d1/database.ts'
 import { canonicalJson, d1RequestContext, sha256, type ImportPlan, type Json } from '../../modules/import-kit/src/d1/index.ts'
 import { assetTargets } from './targets.ts'
 import { authorize, importContext } from './context.ts'
+import { tekmetric } from './sources.ts'
+import { tekmetricSource } from './tekmetric.ts'
 import { kitName, snapshotSource, sourceLinks } from './snapshots.ts'
 import { shopmonkey, shopmonkeySource } from './shopmonkey.ts'
-import { reject, type ApplyInput, type ImportActor, type ImportAuthority, type ImportJournal, type ImportPreview, type SnapshotInput } from './types.ts'
+import { reject, type ApplyInput, type ImportActor, type ImportAuthority, type ImportJournal, type ImportPreview, type ImportInput } from './types.ts'
 
 type WorkbookInput = { shopmonkeyWorkbook: unknown }
 const operationKey = (fingerprint: string) => `mallet-move-in:${fingerprint}`
@@ -40,26 +42,85 @@ async function reviewShopmonkey(db: D1Database, plan: ImportPlan): Promise<Impor
   return claimed.size ? [{ severity: 'warning', code: 'SHOPMONKEY_REUSED', message: `Reuses ${claimed.size} vehicle registrations from earlier imports.` }] : []
 }
 
-async function prepare(db: D1Database, actor: ImportActor, input: SnapshotInput | WorkbookInput, authority: ImportAuthority) {
+async function reviewTekmetric(db: D1Database, plan: ImportPlan): Promise<ImportPreview['diagnostics']> {
+  // A replay retains its original job even after native edits.
+  const existing = await db.prepare('SELECT state FROM ik_jobs WHERE destination=? AND principal_id=? AND operation_key=?')
+    .bind(plan.destination, plan.principalId, operationKey(plan.fingerprint)).first<{ state: string }>()
+  if (existing) return [{
+    severity: 'warning', code: 'EXISTING_JOB',
+    message: `This exact file already has an import job (${existing.state}). Applying it will create no second job.`,
+  }]
+
+  const entries = plan.entries.flatMap(entry => entry.effects.map(effect => ({
+    identity: entry.identity, kind: effect.targetKind, id: effect.targetId,
+  })))
+  const { results } = await db.prepare(`SELECT json_extract(x.value,'$.identity') AS identity, s.source_hash,
+    r.value, m.import_revision, json_extract(p.record_json,'$.appliedRevision') AS applied_revision
+    FROM json_each(?) x
+    LEFT JOIN ik_sources s ON s.identity=json_extract(x.value,'$.identity')
+    LEFT JOIN mallet_records r ON r.kind=json_extract(x.value,'$.kind') AND r.id=json_extract(x.value,'$.id')
+    LEFT JOIN mallet_import_revisions m ON m.kind=r.kind AND m.id=r.id AND m.native_revision=r.revision
+    LEFT JOIN ik_provenance p ON p.source_identity=s.identity AND p.destination=?
+      AND p.target_kind=r.kind AND p.target_id=r.id AND p.reversed=0`)
+    .bind(JSON.stringify(entries),plan.destination)
+    .all<{ identity: string; source_hash: string | null; value: string | null; import_revision: string | null; applied_revision: string | null }>()
+  const native = new Map(results.map(row => [row.identity,row]))
+  let reused = 0
+  for (const entry of plan.entries) {
+    const row = native.get(entry.identity)
+    if (!row) continue
+    const line = entry.source.location.row
+    if (row.source_hash !== null && row.source_hash !== entry.source.payloadHash)
+      reject('IMPORT_CSV_EXISTING', `CSV line ${line} differs from a previously imported customer ID. Review the customer in Mallet before importing again.`)
+    if (row.source_hash !== null) {
+      if (row.value === null || row.import_revision === null || row.import_revision !== row.applied_revision
+        || canonicalJson(JSON.parse(row.value)) !== canonicalJson(entry.effects[0].value))
+        reject('IMPORT_CSV_NATIVE_CONFLICT', `The customer or contact from CSV line ${line} has changed in Mallet. Leave that row out of this new import and review the record in Mallet.`)
+      if (entry.source.kind === 'customer') reused++
+    } else if (row.value !== null) {
+      reject('IMPORT_CSV_NATIVE_CONFLICT', `CSV line ${line} conflicts with a customer or contact already in Mallet.`)
+    }
+  }
+  const notes: ImportPreview['diagnostics'] = []
+  if (reused) notes.push({
+    severity: 'warning', code: 'REUSED_CUSTOMERS',
+    message: `${reused} customer row(s) match an earlier import and will reuse the existing accounts and contacts.`,
+  })
+  if (plan.entries.some(entry => entry.source.sourceId.startsWith('row:'))) notes.push({
+    severity: 'warning', code: 'MISSING_CUSTOMER_IDS',
+    message: 'Some CSV rows lack a source customer ID. Identical rows are reused. Changed rows can create additional accounts, so review them against the customer register.',
+  })
+  return notes
+}
+
+async function prepare(db: D1Database, actor: ImportActor, input: ImportInput | WorkbookInput, authority: ImportAuthority) {
   await authorize(db, actor, authority)
-  const context = importContext(db, actor, authority)
   const isWorkbook = input && typeof input === 'object' && 'shopmonkeyWorkbook' in input
+  const importer = isWorkbook ? undefined : input?.source
+  if (importer !== undefined && importer !== 'repairshopr' && importer !== 'tekmetric')
+    reject('IMPORT_SOURCE', 'Choose RepairShopr or Tekmetric.', 400)
+  const {source, mapping, reviewNotes} = isWorkbook
+    ? {...shopmonkeySource(input.shopmonkeyWorkbook), reviewNotes: []}
+    : input?.source === 'tekmetric' ? tekmetricSource(input) : {...snapshotSource(input), reviewNotes: []}
+  const binding = importContext(db, actor, authority, importer === 'tekmetric' ? importer : undefined)
   if (isWorkbook) {
-    context.namespace = shopmonkey.namespace
-    context.mappingVersion = shopmonkey.mappingVersion
+    binding.namespace = shopmonkey.namespace
+    binding.mappingVersion = shopmonkey.mappingVersion
   }
-  const { source, mapping } = isWorkbook ? shopmonkeySource(input.shopmonkeyWorkbook) : snapshotSource(input)
-  const requestContext = d1RequestContext(context)
-  const plan = await planD1Import(source, mapping, requestContext)
-  const notes = isWorkbook ? await reviewShopmonkey(requestContext.storage.database, plan) : []
-  const native = await assetTargets.list(requestContext.storage.database, requestContext.destination)
-  for (const effect of plan.entries.flatMap(entry => entry.effects)) {
-    const identifier = String((effect.value as Record<string, Json>).identifier).toLowerCase()
-    if (native.some(row => row.targetId !== effect.targetId && String((row.value as Record<string, Json>).identifier).toLowerCase() === identifier))
-      reject('IMPORT_DUPLICATE_IDENTIFIER', 'A vehicle on file already uses an imported plate or VIN.')
+  const context = d1RequestContext(binding)
+  const plan = await planD1Import(source, mapping, context)
+  const notes = isWorkbook ? await reviewShopmonkey(context.storage.database, plan)
+    : importer === 'tekmetric' ? [...reviewNotes, ...await reviewTekmetric(context.storage.database, plan)] : []
+  if (importer !== 'tekmetric') {
+    const native = await assetTargets.list(context.storage.database, context.destination)
+    for (const effect of plan.entries.flatMap(entry => entry.effects)) {
+      const identifier = String((effect.value as Record<string, Json>).identifier).toLowerCase()
+      if (native.some(row => row.targetId !== effect.targetId && String((row.value as Record<string, Json>).identifier).toLowerCase() === identifier))
+        reject('IMPORT_DUPLICATE_IDENTIFIER', 'A vehicle on file already uses an imported plate or VIN.')
+    }
   }
-  await authorize(requestContext.storage.database, actor, authority)
-  return { plan, context: requestContext, name: isWorkbook ? shopmonkey.name : kitName, notes }
+  await authorize(context.storage.database, actor, authority)
+  return { plan, context, name: isWorkbook ? shopmonkey.name : importer === 'tekmetric' ? tekmetric.name : kitName, notes }
 }
 
 function links(plan: ImportPreview['plan']) {
@@ -68,7 +129,7 @@ function links(plan: ImportPreview['plan']) {
 }
 
 /** SELECT-only, including Base's current-authority fences. */
-export async function preview(db: D1Database, actor: ImportActor, input: SnapshotInput | WorkbookInput, authority: ImportAuthority): Promise<ImportPreview> {
+export async function preview(db: D1Database, actor: ImportActor, input: ImportInput | WorkbookInput, authority: ImportAuthority): Promise<ImportPreview> {
   const { plan, name, notes } = await prepare(db, actor, input, authority)
   return { name, fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: [...plan.diagnostics, ...notes], links: links(plan), plan }
 }
@@ -94,10 +155,14 @@ function jobId(id: unknown): asserts id is string {
 }
 
 async function jobContext(db: D1Database, actor: ImportActor, id: string, authority: ImportAuthority) {
-  const context = importContext(db, actor, authority)
-  const binding = await db.prepare('SELECT namespace,mapping_version FROM ik_jobs WHERE id=? AND destination=?')
-    .bind(id, context.destination).first<{ namespace: string; mapping_version: string }>()
-  if (binding?.namespace === shopmonkey.namespace && binding.mapping_version === shopmonkey.mappingVersion) {
+  const row = await db.prepare('SELECT destination,namespace,mapping_version FROM ik_jobs WHERE id=?')
+    .bind(id).first<{ destination: string; namespace: string; mapping_version: string }>()
+  // Bind a known importer from the local job. Kit independently checks the
+  // exact destination, mapping and role principal before returning custody.
+  const isTekmetric = row?.destination === tekmetric.destination
+    && row.namespace === tekmetric.namespace && row.mapping_version === tekmetric.mappingVersion
+  const context = importContext(db, actor, authority, isTekmetric ? tekmetric.source : undefined)
+  if (row?.destination === context.destination && row.namespace === shopmonkey.namespace && row.mapping_version === shopmonkey.mappingVersion) {
     context.namespace = shopmonkey.namespace
     context.mappingVersion = shopmonkey.mappingVersion
   }
@@ -125,11 +190,46 @@ export async function journal(db: D1Database, actor: ImportActor, id: string, au
 export async function undo(db: D1Database, actor: ImportActor, id: string, authority: ImportAuthority) {
   await authorize(db, actor, authority)
   jobId(id)
-  return undoD1Import(id, await jobContext(db, actor, id, authority))
+  const context = await jobContext(db, actor, id, authority)
+  if (context.destination !== tekmetric.destination) return undoD1Import(id, context)
+
+  // Refuse live references across the entire job before taking any reversal
+  // step. The target adapter repeats the guard inside each deletion batch.
+  const used = await db.prepare(`WITH imported AS (
+    SELECT target_kind AS kind,target_id AS id FROM ik_provenance
+    WHERE job_id=? AND destination=? AND reversed=0
+  )
+  SELECT 1 FROM mallet_records r,json_tree(r.value) ref JOIN imported t ON ref.atom=t.id
+  WHERE r.kind NOT IN ('audit','event') AND NOT EXISTS(SELECT 1 FROM imported i WHERE i.kind=r.kind AND i.id=r.id)
+  UNION ALL SELECT 1 FROM mallet_portal_tokens p JOIN imported t ON t.id=p.account_id OR t.id=p.contact_id
+  LIMIT 1`).bind(id,tekmetric.destination).first()
+  if (used) reject('IMPORT_CUSTOMER_IN_USE', 'A customer or contact in this import is already in use. The import could not be undone.')
+  // Check the whole remaining job before starting reversal. Kit still matches
+  // the exact native rows again when deleting each batch.
+  const { results } = await db.prepare(`SELECT r.value,m.import_revision,p.record_json
+    FROM ik_provenance p
+    LEFT JOIN mallet_records r ON r.kind=p.target_kind AND r.id=p.target_id
+    LEFT JOIN mallet_import_revisions m ON m.kind=r.kind AND m.id=r.id AND m.native_revision=r.revision
+    WHERE p.job_id=? AND p.destination=? AND p.reversed=0`).bind(id,tekmetric.destination)
+    .all<{ value: string | null; import_revision: string | null; record_json: string }>()
+  for (const row of results) {
+    const { appliedRevision, valueHash } = JSON.parse(row.record_json)
+    if (row.value === null || row.import_revision !== appliedRevision || sha256(canonicalJson(JSON.parse(row.value))) !== valueHash)
+      reject('NATIVE_EDIT_CONFLICT', 'A customer or contact in this import has changed. The import could not be undone.')
+  }
+  try { return await undoD1Import(id, context) }
+  catch (error) {
+    if (error instanceof Error && error.message.includes('IMPORT_ATOMIC_GUARD'))
+      reject('IMPORT_UNDO_CHANGED', 'The records or their references changed during undo. Open the import journal again.')
+    throw error
+  }
 }
 
 /** Continue from retained custody without re-uploading snapshots. */
 export async function resume(db:D1Database, actor:ImportActor, id:string, authority:ImportAuthority) {
  await authorize(db,actor,authority);jobId(id)
- return resumeD1Import(id,await jobContext(db,actor,id,authority))
+ const context=await jobContext(db,actor,id,authority)
+ // The Tekmetric resume door only applies. Every reversal goes through undo's
+ // complete-job checks, including after a partial undo.
+ return context.destination===tekmetric.destination?applyD1ImportBatches(id,context):resumeD1Import(id,context)
 }

@@ -45,9 +45,9 @@
       "pages": [
         {
           "slug": "move-in",
-          "title": "Move in from RepairShopr",
+          "title": "Move in from Tekmetric or RepairShopr",
           "file": "move-in.md",
-          "summary": "Preview your RepairShopr customers and assets, apply exactly the plan you reviewed, and undo it if you need to."
+          "summary": "Preview Tekmetric customers or RepairShopr customers and assets, then approve the reviewed import."
         },
         {
           "slug": "backup-and-restore",
