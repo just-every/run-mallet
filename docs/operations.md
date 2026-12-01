@@ -12,7 +12,7 @@ These steps operate on the local installation in this checkout. Use [Run locally
 
 ## Save a backup
 
-Pause shop activity and stop this installation's dev or preview process before exporting so no writes race the backup. In a foreground terminal, use Ctrl-C. Record the source revision (`git rev-parse HEAD`), any local source changes, and the backup date together outside the served app, then run from the checkout root:
+Pause shop activity and stop this installation's dev or preview process before exporting so no writes race the backup. In a foreground terminal, use Ctrl-C. If a detached stop reports an error, repeat it with `--json` and confirm the saved loopback address no longer responds before continuing. In container rehearsals with a process reaper, keep it attached using `rer dev --foreground` so it stays available for the life of the server. Record the source revision (`git rev-parse HEAD`), any local source changes, and the backup date together outside the served app, then run from the checkout root:
 
 ```sh
 rer export --output exports/pre-update.rer
@@ -59,7 +59,7 @@ cd ../mallet-v0.1.1
 git merge --no-ff --no-edit v0.1.1
 ```
 
-Files added under an example or company-specific directory usually merge cleanly. For a conflict, run `git status --short` and inspect both versions of each shared file. Keep the target release's dependency pins and applied migration files together. Bring forward any company behavior that still applies, including setup defaults and validation. Run `git merge --abort` in the rehearsal checkout if you need to start the merge again. Rebuild generated contract views from `CONTRACT.md` if you resolve a contract conflict and refresh the source lock using [AGENTS.md](../AGENTS.md).
+Files added under an example or company-specific directory usually merge cleanly. In the `v0.1.0` to `v0.1.1` rehearsal, the Atlas example and its applied `src/branding.json` merged without edits. A separate test changed the first-run setup wording in `src/mallet/setup.ts`; it conflicted with the release's change to allow a pending tax policy. Keep customer wording in the versioned intake template to avoid that conflict. For a conflict, run `git status --short` and inspect both versions of each shared file. Keep the target release's dependency pins and applied migration files together. Bring forward any company behavior that still applies, including setup defaults and validation. Run `git merge --abort` in the rehearsal checkout if you need to start the merge again. Rebuild generated contract views from `CONTRACT.md` if you resolve a contract conflict and refresh the source lock using [AGENTS.md](../AGENTS.md).
 
 Rehearse the data upgrade too. In the same worktree, first check out the recorded pre-update commit, install and restore the matching backup into its empty store using the recovery steps below. Stop that app, switch back to the completed rehearsal branch in the same worktree, then run `rer install`, repeat `rer setup` using its saved owner and port, and run `rer dev`. This exercises the new migrations against restored data while leaving the original installation available. Use a separate loopback port if both installations need to run. Check representative records, saved exports and the company's narrower roles before applying the reviewed merge to the stopped company checkout. A merge rehearsal alone does not test migration or recovery.
 

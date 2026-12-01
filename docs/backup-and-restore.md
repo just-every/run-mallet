@@ -4,7 +4,7 @@ A Mallet workshop archive holds portable product data and restores it into a fre
 
 A backup holds your workshop records: assets, jobs, estimates and their frozen approvals, authorizations, recorded work, invoices and their saved CSVs, the original files from any move-in, and private inspection findings, original/shared photo and video bytes, provenance and resumable upload chunks. It leaves out sign-in identities, sessions, agent keys, customer access links, private settings and temporary unlock material. For an adapted installation, retain the exact source commit and business configuration alongside the private archive. Published intake templates are workshop records. Source settings like the brand and the register field label come from the checkout. [Recovery inventory and steps](/docs/operations#recover-the-pre-update-shop-in-a-fresh-checkout)
 
-Keep backups private. They contain your customers' names and contact details.
+The `.rer` file is newline-delimited JSON. The opening manifest lists the included tables, row counts, objects and payloads. The following parts carry rows and original bytes, and the closing record carries checksums. For a data handoff, give the receiving team the intact archive and the recorded source revision. Use `rer export --json` to capture the inventory and integrity result, and confirm it by restoring and re-exporting from an empty checkout. Keep all of this private because the archive contains customer details.
 
 ## Download a backup
 

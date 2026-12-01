@@ -74,17 +74,17 @@ mv ~/Downloads/workshop.rer exports/workshop.rer
 chmod 600 exports/workshop.rer
 ```
 
-To restore on another machine, start it with `npx -y @runeditrun/rer dev just-every/run-mallet` to finish setup for a fresh owner, stop it, then import into its empty product store:
+To restore on another machine, get a fresh checkout at the recorded source revision with your company configuration. Run `rer install`, then put the archive and your latest trusted archive as its erasure journal in `exports/` with mode 0600. From that checkout:
 
 ```sh
-rer dev --stop
-rer import --input exports/workshop.rer --yes
+rer import --input exports/workshop.rer --journal exports/latest-journal.rer --yes
+rer setup
 rer dev
 ```
 
-A populated destination is refused. Use relative paths like `exports/workshop.rer` for `--input` and `--journal`: an absolute `--journal`, or any path with `..`, stops with `Path must be a contained checkout path without traversal`, and that message does not say which argument it refers to; a file that is not 0600 stops with `Input must be an owned regular private file (0600)`. Backups cover workshop records, approvals, invoices and retained import originals, excluding identity, sessions, agent keys and private settings. The destination claims its own owner and needs its own configuration. The policy is [src/mallet/archive-policy.mjs](src/mallet/archive-policy.mjs); the full owner-only Base export/import HTTP handler is mounted at `/api/portability/*`. [docs/agent-commands.md](docs/agent-commands.md#backup-and-restore) lists that protocol.
+A populated destination is refused. Use relative paths like `exports/workshop.rer` for `--input` and `--journal`: an absolute `--journal`, or any path with `..`, stops with `Path must be a contained checkout path without traversal`, and that message does not say which argument it refers to; a file that is not 0600 stops with `Input must be an owned regular private file (0600)`. Backups cover workshop records, approvals, invoices and retained import originals, excluding identity, sessions, agent keys and private settings. Confirm the destination's new owner at `/setup`. Recreate team access and provider configuration separately. The policy is [src/mallet/archive-policy.mjs](src/mallet/archive-policy.mjs); the full owner-only Base export/import HTTP handler is mounted at `/api/portability/*`. [docs/agent-commands.md](docs/agent-commands.md#backup-and-restore) lists that protocol.
 
-The owner can open an **unused** asset and type `ERASE` to erase it and affected imported personal data. Assets with visits retain their service and financial records in this release. An older backup still holds what you erased, so Mallet refuses to restore it. After erasing, download a fresh backup and restore from that one. Restoring an older backup together with the later one as its journal, `rer import --input exports/older.rer --journal exports/after-erasure.rer --yes`, exits 4 with `restore_refused` and reason `erasure_epoch` and restores nothing; the same older backup without `--journal` would be accepted and bring the erased data back, so do not import it. Keep only backups made after the latest erasure.
+The owner can open an **unused** asset and type `ERASE` to erase it and affected imported personal data. Assets with visits retain their service and financial records in this release. An older backup still holds what you erased. Mallet refuses it when it has evidence of a later erasure. After erasing, download a fresh backup and restore from that one. Restoring an older backup together with the later one as its journal, `rer import --input exports/older.rer --journal exports/after-erasure.rer --yes`, exits 4 with `restore_refused` and reason `erasure_epoch` and restores nothing; the same older backup without `--journal` would be accepted and bring the erased data back, so do not import it. Keep only backups made after the latest erasure.
 
 ## Deploy in your own account
 

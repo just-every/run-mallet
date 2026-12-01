@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "0c9df8d14ed0dae44c3e31cab08812dda8012b66200c6e848a52c6d708d36e48",
+      "sha256": "abd79e65ee68b00364d7405fca0991f85eac09a0c5357e39ad9ef960bb5f9c1b",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -696,7 +696,7 @@
       "executable": false
     },
     "docs/operations.md": {
-      "sha256": "2a4244708c1cf612013934e1fe918a453040e4bc478c773e90266b0b0db94437",
+      "sha256": "064bb0166bf3b22b33360cfbe4396c609f05ea6b89e9ea3ee7c236bdf7ef522a",
       "executable": false
     },
     "docs/people-and-agents.md": {
@@ -785,6 +785,22 @@
     },
     "edition.json": {
       "sha256": "189277789491aa9386537279e4955ac6b413eec10bb7c7b6b73671f12a56643c",
+      "executable": false
+    },
+    "examples/atlas-robotics/branding.json": {
+      "sha256": "17e34aa439aa0e1c395e352bbe67b4af1209c1561c45f9e8d8022743d5f1f3af",
+      "executable": false
+    },
+    "examples/atlas-robotics/intake-template.json": {
+      "sha256": "10be92ea02bc936733d20553e53a3a615fdcae4410d901727701fed07608ff75",
+      "executable": false
+    },
+    "examples/atlas-robotics/README.md": {
+      "sha256": "1971af9df788935ebe5527fd09b421c57fe108d9d3f9bcfc6609e6d26baab9a8",
+      "executable": false
+    },
+    "examples/atlas-robotics/register-settings.json": {
+      "sha256": "367a5cb0411308074c3e389613312bd7a9d0b94d86ea53b8fa9a6a9ee9ad7fa5",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -1280,7 +1296,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "7a27ad87bca7150075bfca027b0d7fd8d3b9a36362fd9c8d0cf1038b953ba260",
+      "sha256": "721dbe35da8c3086e0cbcc97efcf5665c10522e8144e8e5875b8f0254ac964ac",
       "executable": false
     },
     "RELEASE.json": {
@@ -2251,6 +2267,10 @@
       "sha256": "633b4f45ba088191d667f285d06c6c5dc5fe873ab0c9016c618d4b2e8ff342dd",
       "executable": false
     },
+    "src/mallet/register-settings.json": {
+      "sha256": "603fcf9a7a9d77a0d932952730d9cb7b8bfda65effd758470bbf2724fbe91d25",
+      "executable": false
+    },
     "src/mallet/repair-blocker-actions.ts": {
       "sha256": "84764b27ae51f6d204a3c35c57ad32bfbb7499fb530ba22d71edd83d0ff405c0",
       "executable": false
@@ -2712,7 +2732,7 @@
       "executable": false
     },
     "src/mallet/ui/data.ts": {
-      "sha256": "3010836c66a3722236a420d03ca5c3bdeba9910ea52f032a391032048b8bb247",
+      "sha256": "da734efbb0323ca46dc8d346fa3c906897b15ff8ba44545091fb13ebcdad7aef",
       "executable": false
     },
     "src/mallet/ui/declined-outreach.ts": {
