@@ -3,7 +3,9 @@ import {execute,load,type State} from './model'
 import {invoiceBalance} from './payments'
 import {stockBalance} from './inventory'
 import {purchaseInShop} from './purchasing'
-import {e,field,select,form,box,rows,money} from './ui/common'
+import {assetType} from './asset-types'
+import {assetFormFields} from './ui/asset-types'
+import {e,field,select,form,box,rows,money,join} from './ui/common'
 import {purchasingPage} from './ui/purchasing'
 export type StaffGrant={revision:number;role:'advisor'|'manager'|'purchaser'|'cashier'|'accountant';location:string;discount_bps:number;spend_cents:number;refund_cents:number;cost_right:number}
 export async function staffGrant(db:D1Database,id:string) {
@@ -75,8 +77,34 @@ export function staffState(state:State,actor:Actor){
  if(g.role==='purchaser'&&g.cost_right)records.job=rows(state,'job').filter(j=>(j.location??j.locationId??'shop')==='shop'&&['booked','working'].includes(j.status)).map(j=>({id:j.id,title:j.title,status:j.status,version:j.version}))
  return {actor:{id:actor.id,name:actor.name,role:g.role},location:'shop',limits:{discountBps:g.discount_bps,spendCents:g.spend_cents,refundCents:g.refund_cents,costRight:!!g.cost_right},records,stockBalances:['purchaser','manager'].includes(g.role)?(records.stockItem??[]).flatMap(item=>(records.stockBin??[]).map(bin=>({...stockBalance({records} as State,item.id,bin.id),item:item.name,bin:bin.code}))):[],balances:['accountant','cashier','manager'].includes(g.role)?rows(state,'invoice').filter(i=>i.status!=='draft').map(i=>({invoiceId:i.id,number:i.number,...redact(invoiceBalance(state,i))})):[]}
 }
-export function staffPage(view:ReturnType<typeof staffState>) {
+export type StaffBookingRetry={assetId:string;fields:Record<string,string>;message:string}
+
+function counterCheckIn(assets:State['records'][string],bays:[string,string][],people:[string,string][],query:URLSearchParams,retry?:StaffBookingRetry) {
+ const vehicles=assets.filter(asset=>assetType(asset)==='vehicle'&&!asset.erased)
+ const search=(query.get('vehicle')??'').trim().slice(0,200),match=search.toLowerCase()
+ const matches=search?vehicles.filter(vehicle=>[vehicle.identifier,vehicle.label,vehicle.customerName].some(value=>value?.toLowerCase().includes(match))):[]
+ const results=search?(matches.length?`<ul class="list">${matches.map(vehicle=>{
+  const href='/app/staff?'+new URLSearchParams({vehicle:search,assetId:vehicle.id})+'#staff-booking'
+  return `<li><a class="row" href="${e(href)}">${join(vehicle.label,vehicle.identifier,vehicle.customerName)}</a></li>`
+ }).join('')}</ul>`:'<p>No matching vehicles.</p>'):''
+ const lookup=box('Find a vehicle',`<form method="get" action="/app/staff">${field('Plate, VIN, vehicle or customer name','vehicle','search',search,'required maxlength="200"')}<button>Find vehicle</button></form>${results}`)
+ const register=box('Register a vehicle',form('asset.create',assetFormFields({},'vehicle'),'Register vehicle'))
+ const assetId=retry?.assetId??query.get('assetId'),vehicle=vehicles.find(asset=>asset.id===assetId)
+ const alert=retry?`<p role="alert">${e(retry.message)}</p>`:''
+ if(!vehicle)return lookup+register+(assetId?box('Book a repair',`${alert}<p>Find an available vehicle to book a repair.</p>`):'')
+ const values=retry?.fields??{}
+ const retain=(options:[string,string][],current:string|undefined,unavailable:string):[string,string][]=>current&&!options.some(([id])=>id===current)?[[current,unavailable],...options]:options
+ const bay=bays.length?select('Bay','bayId',retain(bays,values.bayId,'Previously selected bay (unavailable)'),values.bayId):field('Bay','bayId','text',values.bayId??'Bay 1','required maxlength="100"')
+ const technician=select('Technician','technicianId',retain(people,values.technicianId,'Previously selected technician (unavailable)'),values.technicianId)
+ const fields=field('Repair request','title','text',values.title,'required maxlength="200"')+`<div class="fields">${bay}${technician}${field('Start (with timezone)','startAt','text',values.startAt,'required maxlength="40" placeholder="2026-12-07T09:00:00-05:00"')}${field('End (with timezone)','endAt','text',values.endAt,'required maxlength="40"')}</div><p class="muted">Use ISO times with a UTC offset, such as 2026-12-07T09:00:00-05:00.</p>`
+ const booking=box('Book a repair',`${alert}<p>${join(vehicle.label,vehicle.identifier,vehicle.customerName)}</p>${form('job.book',fields,'Book repair',{assetId:vehicle.id,version:vehicle.version})}`,{id:'staff-booking'})
+ return lookup+booking+register
+}
+
+export function staffPage(view:ReturnType<typeof staffState>,state:State,people:[string,string][],query:URLSearchParams,retry?:StaffBookingRetry) {
  const download='<p><a href="/api/mallet/staff/state?download=1">Download permitted records</a></p>',g=view.limits
+ const bays=rows(state,'calendarResource').filter(bay=>bay.kind==='bay'&&bay.active&&(bay.location??bay.locationId??'shop')===view.location).map(bay=>[bay.id,bay.name] as [string,string])
+ const counter=['advisor','manager'].includes(view.actor.role)?counterCheckIn(view.records.asset??[],bays,people,query,retry):''
  const names:Record<string,string>={asset:'Customer asset',job:'Repair order',estimate:'Estimate',stockItem:'Stock part',stockBin:'Stock bin',stockCount:'Stock count',stockMovement:'Stock movement',purchaseOrder:'Purchase order',purchaseReceipt:'Goods receipt',purchaseBill:'Supplier bill',stockReservation:'Stock reservation',invoice:'Invoice',payment:'Tender',creditNote:'Credit note',refund:'Refund'}
  const jobName=(id:string)=>(view.records.job??[]).find(j=>j.id===id)?.title??'Repair'
  const countName=(c:any)=>((view.records.stockItem??[]).find(i=>i.id===c.itemId)?.name??'Part')+' · '+((view.records.stockBin??[]).find(b=>b.id===c.binId)?.code??'Bin')+' · counted '+c.countedMilli/1000
@@ -87,5 +115,5 @@ export function staffPage(view:ReturnType<typeof staffState>) {
  const estimates=['advisor','manager'].includes(view.actor.role)?box('Prepare an estimate',form('estimate.prepare',select('Repair order','staffJob',(view.records.job??[]).filter(j=>j.status==='booked').map(j=>[JSON.stringify({jobId:j.id,version:j.version}),j.title]))+field('Part description','partDescription','text','','required')+field('Part quantity','partQuantity','number',1,'required min="0.001" step="0.001"')+field('Part price in USD','partPrice','number',0,'required min="0" step="0.01"')+field('Part discount in USD','partDiscount','number',0,'min="0" step="0.01"')+field('Labor description','laborDescription','text','','required')+field('Labor quantity','laborQuantity','number',1,'required min="0.001" step="0.001"')+field('Labor price in USD','laborPrice','number',0,'required min="0" step="0.01"'),'Prepare estimate')):''
  const tender=['cashier','manager'].includes(view.actor.role)?box('Record staff tender',form('payment.record',select('Invoice','staffInvoice',(view.records.invoice??[]).filter(i=>['approved','exported'].includes(i.status)).map(i=>[JSON.stringify({invoiceId:i.id,version:i.version}),i.number]))+field('Amount (USD)','amountUsd','number',0,'required min="0.01" step="0.01"')+select('Tender method','method',[['cash','Cash'],['check','Check'],['other','Other']])+field('Tender reference','reference','text','','required')+field('Staff evidence','evidence','text','','required'),'Record tender')):''
  const approvals=['advisor','manager'].includes(view.actor.role)?box('Estimate handoff',`<ul class="list">${(view.records.estimate??[]).filter(q=>q.status==='draft').map(q=>`<li class="plain">${e(jobName(q.jobId))} · ${money(q.revisions.at(-1).totals.totalCents)}${form('estimate.approve','','Approve exact estimate',{estimateId:q.id,version:q.version,revision:q.revisions.at(-1).n})}</li>`).join('')}</ul>`):''
- return box('Your delegated workspace',`<p>${e(view.actor.role)} · ${e(view.location)} · Discount ${g.discountBps/100}% · Spend ${money(g.spendCents)} · Refund ${money(g.refundCents)}</p>${download}`)+purchasing+stockBalances+stock+estimates+approvals+tender+box('Permitted records',`<ul class="list">${Object.entries(view.records).flatMap(([kind,items])=>items.map(r=>`<li class="plain"><strong>${e(names[kind]??kind)} · ${e(title(kind,r))}</strong><p>${e(r.status??'')}${r.totals?' · '+money(r.totals.totalCents):''}${r.countedMilli!==undefined?' · Count '+e(r.countedMilli/1000):''}</p></li>`)).join('')}</ul>`)
+ return box('Your delegated workspace',`<p>${e(view.actor.role)} · ${e(view.location)} · Discount ${g.discountBps/100}% · Spend ${money(g.spendCents)} · Refund ${money(g.refundCents)}</p>${download}`)+counter+purchasing+stockBalances+stock+estimates+approvals+tender+box('Permitted records',`<ul class="list">${Object.entries(view.records).flatMap(([kind,items])=>items.map(r=>`<li class="plain"><strong>${e(names[kind]??kind)} · ${e(title(kind,r))}</strong><p>${e(r.status??'')}${r.totals?' · '+money(r.totals.totalCents):''}${r.countedMilli!==undefined?' · Count '+e(r.countedMilli/1000):''}</p></li>`)).join('')}</ul>`)
 }

@@ -62,8 +62,10 @@ export const workshop: Handler = (c, command, p) => {
     }
     case 'job.book': {
       const asset = find(c.s, 'asset', p.assetId)
+      if (c.actor.staffRole && (asset.location ?? asset.locationId ?? 'shop') !== 'shop') fail('LOCATION_SCOPE', 'This vehicle belongs to another location.', null, 403)
       expectVersion(asset, p.version)
       const plan = slot(p)
+      if (c.actor.staffRole && rows(c.s, 'calendarResource').some(resource => [plan.bayId, plan.liftId, plan.loanerId].includes(resource.id) && (resource.location ?? resource.locationId ?? 'shop') !== 'shop')) fail('LOCATION_SCOPE', 'This resource belongs to another location.', null, 403)
       requireFree(c, plan)
       const row = put(c.s, 'job', { assetId: asset.id, asset: assetSnapshot(asset), title: text(p.title, 'title'), notes: text(p.notes, 'notes', 4000, true), ...plan, status: 'booked', estimateId: null, invoiceId: null, actuals: [], createdAt: c.now, bookedBy: who(c) })
       if(asset.customerAccountId)put(c.s,'customerBilling',{jobId:row.id,snapshot:customerBillingSnapshot(c.s,asset),by:who(c),at:c.now})

@@ -26,7 +26,7 @@ import {reviewPanel} from './ui/reviews'
 import {internalOutreachCommands} from './outreach'
 import {outreachCommand} from './outreach-door'
 import {stripeResponse} from './stripe/door'
-import {staffCommand,grantStaff,staffSettings,staffState,staffPage} from './staff'
+import {staffCommand,grantStaff,staffSettings,staffState,staffPage,type StaffBookingRetry} from './staff'
 import {auditReport,auditPage,auditCsv} from './audit'
 import {receivablesPage,receivablesInput,filingPage,balanceReviewSettings} from './ui/receivables'
 import {filingTax} from './filing-tax'
@@ -139,7 +139,7 @@ import {boundedJson} from '@runeditrun/rer/modules/portability/http'
 import {MAX_LINE_BYTES} from '@runeditrun/rer/modules/portability/format'
 import { createPortability } from '@runeditrun/rer/modules/portability'
 import policy from './archive-policy.mjs'
-import {identity,originGuard,human,agentKey,HttpError,type Actor} from './auth'
+import {identity,originGuard,human,agentKey,HttpError,type Actor,type Authority} from './auth'
 import {execute,load,MalletError,type State} from './model'
 import {assetHistoryCsv} from './workshop'
 import {catalogue} from './pier'
@@ -225,6 +225,15 @@ async function operators(db:D1Database) {
  return {list:people,names:Object.fromEntries(people.map(o=>[o.id,o.name])) as Names}
 }
 const bookingFields=['title','bayId','technicianId','startAt','endAt']
+async function staffWorkspace(db:D1Database,actor:Actor,authority:Authority,query:URLSearchParams,isApi:boolean,retry?:StaffBookingRetry,status=200) {
+ if(!actor.staff)throw new HttpError(403,'staff_grant_required')
+ const state=await load(db),view=staffState(state,actor)
+ const people:[string,string][]=isApi?[]:(await operators(db)).list.filter(person=>person.status==='active').map(person=>[person.id,person.name])
+ if(!await db.prepare(`SELECT 1 AS ok WHERE (${authority.sql})`).bind(...authority.params).first())throw new HttpError(403,'staff_grant_required')
+ if(!isApi)return page('Staff workspace',staffPage(view,state,people,query,retry),actor,status,{section:'data'})
+ if(query.has('download'))return new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}})
+ return json(view)
+}
 function formInput(data:FormData) {
  const input:any=Object.fromEntries(data)
  if(input.command?.startsWith('assistant.')){input.confirm=data.has('confirm');if(input.version!==undefined)input.version=Number(input.version);if(input.assistantSubject){const subject=JSON.parse(input.assistantSubject);input.kind=subject.kind;input.subjectId=subject.subjectId;input.channel=subject.kind==='send'?'email':'none';input.spendCents=0}}
@@ -334,7 +343,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    throw new HttpError(403,'api_transport_scope')
   }
   if(path==='/app'&&actor.staff)return redirect('/app/staff')
-  if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const view=staffState(await load(env.DB),actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view),actor,200,{section:'data'}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
+  if(['/app/staff','/api/mallet/staff/state'].includes(path))return await staffWorkspace(env.DB,actor,auth.authority,url.searchParams,isApi)
   if(path==='/app/settings/assistants'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Assistant settings',assistantsPage(await load(env.DB),new Set((await env.DB.prepare('SELECT grant_id FROM mallet_assistant_keys').all<{grant_id:string}>()).results.map(k=>k.grant_id))),actor,200,{section:'data'})}
   if(path==='/app/staff-access'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Staff roles & limits',await staffSettings(env.DB),actor,200,{section:'data'})}
   if(path==='/api/mallet/woocommerce'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');if(request.method!=='GET')throw new HttpError(405,'method_not_allowed');return json(await wooView(env))}
@@ -403,7 +412,20 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command.startsWith('reportDelivery.'))throw new HttpError(404,'unknown_command')
    if(['ar.reminderClaim','ar.reminderOutcome'].includes(command)||internalSupplierCommands.includes(command)||internalDocumentCommands.includes(command)||internalWaitlistCommands.includes(command)||internalReportCommands.includes(command)||internalBookingCommands.includes(command)||internalCheckInCommands.includes(command)||internalRefundCommands.includes(command)||internalIntakeFormCommands.includes(command)||command==='payment.verified'||['routing.sweep','blocker.sweep'].includes(command)||internalPromiseCommands.includes(command)||internalApprovalCommands.includes(command)||internalChaseCommands.includes(command))throw new HttpError(404,'unknown_command')
    if(command.startsWith('assistant.')){if(['assistant.grant','assistant.revoke','assistant.review'].includes(command)&&actor.role==='owner')auth.authority=requireStepUp(auth);result=await assistantCommand(env,auth,command,input)}
-   else if(actor.staff){if(command==='job.book')auth.authority=await calendarAuthority(env,command,input,auth.authority);if(['payment.record','credit.issue','refund.record'].includes(command))auth.authority=requireStepUp(auth);result=await staffCommand(env.DB,actor,auth.authority,command,input)}
+   else if(actor.staff){
+    if(['payment.record','credit.issue','refund.record'].includes(command))auth.authority=requireStepUp(auth)
+    try{
+     const authority=command==='job.book'?await calendarAuthority(env,command,input,auth.authority):auth.authority
+     result=await staffCommand(env.DB,actor,authority,command,input)
+    }catch(error){
+     if(command!=='job.book'||!(error instanceof MalletError))throw error
+     // Conflict details may contain another repair's title or private absence reason.
+     if(isApi&&error.code==='DISPATCH_CONFLICT')throw new HttpError(error.status,error.code,error.message)
+     if(isApi||!['advisor','manager'].includes(actor.staff.role)||!['DISPATCH_CONFLICT','BOOKING_CAPACITY','CONCURRENT_CHANGE','VERSION','INPUT'].includes(error.code))throw error
+     const fields=Object.fromEntries(bookingFields.filter(key=>typeof input[key]==='string').map(key=>[key,input[key].slice(0,200)]))
+     return await staffWorkspace(env.DB,actor,auth.authority,url.searchParams,false,{assetId:String(input.assetId??''),fields,message:error.message},error.status)
+    }
+   }
    else if(['staff.grant','staff.revoke'].includes(command)){auth.authority=requireStepUp(auth);result=await grantStaff(env.DB,actor,auth.authority,command,input)}
    else if(command==='reportFilter.schedule')result=await configureReportSchedule(env,actor,auth.authority,input)
    else if(command==='ar.remind')result=await sendBalanceReminder(env,actor,auth.authority,input)
@@ -451,7 +473,11 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    else if(command==='inspection.record'&&actor.role!=='agent'){const checked=await inspectionRecordInput(env.DB,actor,auth.authority,input);result=await execute(env.DB,actor as any,command,checked.input,checked.authority)}
    else result=await execute(env.DB,actor as any,command,input,auth.authority)
    if(actor.role!=='owner')result=withoutFleetApproval(result)
-   if(actor.staff){if(isApi)return json(result);return redirect('/app/staff')}
+   if(actor.staff){
+    if(isApi)return json(result)
+    if(command==='asset.create')return redirect('/app/staff?'+new URLSearchParams({assetId:result.id})+'#staff-booking')
+    return redirect('/app/staff')
+   }
    if(command.startsWith('woocommerce.')){if(isApi)return json(result);return redirect('/app/connectors')}
    if(command.startsWith('staff.')){if(isApi)return json(result);return redirect('/app/staff-access')}
    if(isApi){if(!human(actor)&&result&&typeof result==='object'&&'billing' in result){const {billing,...rest}=result;result=rest}return json(actor.role==='agent'?withoutSubletCosts(withoutInspectionSource(result)):result)}

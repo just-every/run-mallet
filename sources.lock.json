@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95b16e275283e02bb6156ea7a68f56aaecdaf39e9a2f8f9dee786119e54e9e51",
+      "sha256": "d7b10ecb31ecd7345a744d83ff8ad348f2f97ba4c6eeaa03ab1f5c5770128063",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "107fa2fe0a49f2cd3ecc46e4c8ac2a2ae8670e7e136a6f265fb4b23efcefd8ff",
+      "sha256": "d135c6582a4ba6f9585227ec76e5d3dd7be73fbd84aef595e2f5b85e716d911a",
       "executable": false
     },
     "deploy-demo.json": {
@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "e63afcdbe62d463b999d8505df30e11ef4dd8532559e174fc18749ca2c9578f0",
+      "sha256": "783f83688a0cdbc6347595e86fc6ba80a3a4a0cdbba66dc55c80528e488ce5fa",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2488,7 +2488,7 @@
       "executable": false
     },
     "src/mallet/staff.ts": {
-      "sha256": "f244293023ece508a5f16e8a139eef7ae729181655d5fb3fa69d4b22e90e1ec0",
+      "sha256": "d80d3b0b419df674721525b350fb0e473880fc1b76c4b7ef7456cbdb3454bfaf",
       "executable": false
     },
     "src/mallet/status-notice-door.ts": {
@@ -2980,7 +2980,7 @@
       "executable": false
     },
     "src/mallet/workshop.ts": {
-      "sha256": "9f45d10d65338170d260f287fcccf8094d14eb971183f7968cb773f411be1e2e",
+      "sha256": "46b95317ee2a224a51b8103fa978f2e74fe7e69da07851bdd92bdec9baa81040",
       "executable": false
     },
     "src/modules/agent-door/admission.ts": {
@@ -5436,7 +5436,7 @@
       "executable": false
     },
     "tests/governance-browser.mjs": {
-      "sha256": "7c3e937fda9d71866bb1a02b8543dce0bf0a2e4011973663499ef70324591254",
+      "sha256": "07418bc04f2ac25804fe5a6fd15195c8d86a146644ad7e3eda594ef7cb939449",
       "executable": false
     },
     "tests/harness.mjs": {
@@ -5476,7 +5476,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "ea055712b2a4512b55400427907571c70d330e73900ae22086b1a406cb46f14f",
       "executable": false
     },
     "tests/media-browser.mjs": {

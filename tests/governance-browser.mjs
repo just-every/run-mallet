@@ -6,6 +6,101 @@ import {installation,booking,archive,restore} from './harness.mjs'
 import {creditAccountFixture,creditInvoice} from './support/refunds-journey.mjs'
 import {grantInput,mediaAuditJourney,auditCsvEntries} from './support/governance-journey.mjs'
 const cookies=(h,cookie)=>cookie.split('; ').map(pair=>({name:pair.slice(0,pair.indexOf('=')),value:pair.slice(pair.indexOf('=')+1),url:h.origin}))
+
+export async function advisorCounterBrowser(){
+ const h=await installation({network:true,secureNetwork:true,assets:true});let browser
+ try{
+  const email='counter-advisor@example.test',advisor=await h.person(email),tech=await h.person('counter-technician@example.test')
+  await h.command('staff.grant',grantInput(advisor.id,'advisor'))
+  const bay=await h.command('calendar.resourceSave',{kind:'bay',name:'Counter bay',skills:[],active:true})
+  const otherBay=await h.command('calendar.resourceSave',{kind:'bay',name:'Second bay',skills:[],active:true})
+  const outsideBay=await h.command('calendar.resourceSave',{kind:'bay',name:'Outside bay',skills:[],active:true})
+  const existing=await h.command('asset.create',{customerName:'Drew Bennett',label:'Existing Civic',identifier:'CIVIC-784'})
+  const outside=await h.command('asset.create',{customerName:'Private Customer',label:'Outside Civic',identifier:'CIVIC-785'})
+  const db=await h.mf.getD1Database('DB')
+  await db.prepare("UPDATE mallet_records SET value=json_set(value,'$.location','other') WHERE kind='asset' AND id=?").bind(outside.id).run()
+  await db.prepare("UPDATE mallet_records SET value=json_set(value,'$.location','other') WHERE kind='calendarResource' AND id=?").bind(outsideBay.id).run()
+
+  browser=await chromium.launch({headless:true,...(process.env.MALLET_CHROMIUM?{executablePath:process.env.MALLET_CHROMIUM}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
+  const p=await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:390,height:1000}})
+  p.setDefaultTimeout(8000)
+  const mailCount=h.messages.length
+  await p.goto(h.origin+'/signin?returnTo=%2Fapp')
+  await p.getByLabel('Email',{exact:true}).fill(email)
+  await p.getByRole('button',{name:'Email a sign-in link'}).click()
+  const message=h.messages.slice(mailCount).find(mail=>mail.to.includes(email))
+  const link=message?.text.match(/https?:\/\/[^\s<>]+\/auth\/confirm\?token=[^\s<>]+/)?.[0]
+  assert.ok(link,'Advisor received a native sign-in link')
+  await p.goto(link)
+  await p.getByRole('button',{name:'Confirm',exact:true}).click()
+  await p.waitForURL('**/app/staff')
+
+  const register=p.locator('form').filter({has:p.locator('input[name="command"][value="asset.create"]')})
+  for(const [label,value] of Object.entries({'Customer name':'Dana Kim','Customer email':'dana@example.test',Vehicle:'Subaru Outback','Plate or VIN':'OUTBACK-4127'}))await register.getByLabel(label,{exact:true}).fill(value)
+  const registration=await register.evaluate(form=>Object.fromEntries(new FormData(form)))
+  await register.getByRole('button',{name:'Register vehicle'}).click()
+  await p.getByRole('heading',{name:'Book a repair',exact:true}).waitFor()
+  const asset=(await h.state()).records.asset.find(record=>record.identifier===registration.identifier)
+  assert.equal(asset.assetType,'vehicle')
+  const form=p.locator('#staff-booking form'),book=form.getByRole('button',{name:'Book repair',exact:true})
+  const submit=async(status)=>{
+   const [response]=await Promise.all([p.waitForResponse(r=>r.url()===h.origin+'/app/actions'&&r.request().method()==='POST'),book.click()])
+   assert.equal(response.status(),status)
+  }
+  const fillBooking=async values=>{
+   await form.getByLabel('Repair request',{exact:true}).fill(values.title)
+   await form.locator('select[name="bayId"]').selectOption(values.bayId)
+   await form.locator('select[name="technicianId"]').selectOption(values.technicianId)
+   await form.getByLabel('Start (with timezone)',{exact:true}).fill(values.startAt)
+   await form.getByLabel('End (with timezone)',{exact:true}).fill(values.endAt)
+  }
+  const bookingInput={title:'Investigate brake noise',bayId:bay.id,technicianId:tech.id,startAt:'2026-12-07T09:00:00-05:00',endAt:'2026-12-07T10:00:00-05:00'}
+  assert.equal(await form.locator('[name="assetId"]').inputValue(),asset.id)
+  assert.equal(await form.locator('select[name="bayId"] option').filter({hasText:'Outside bay'}).count(),0)
+  await fillBooking(bookingInput)
+  await submit(303)
+  await p.waitForURL('**/app/staff')
+  const job=(await h.state()).records.job.find(record=>record.title===bookingInput.title)
+  assert.equal(job.assetId,asset.id)
+  assert.equal(job.bayId,bay.id)
+  assert.equal(job.technicianId,tech.id)
+  assert.equal(job.bookedBy.id,advisor.id)
+  assert.equal(job.bookedBy.staffRole,'advisor')
+  assert.equal(job.startAt,'2026-12-07T14:00:00.000Z')
+
+  await p.getByLabel('Plate, VIN, vehicle or customer name').fill('civic')
+  await p.getByRole('button',{name:'Find vehicle',exact:true}).click()
+  assert.equal(await p.getByRole('link',{name:/Outside Civic/}).count(),0)
+  await p.getByRole('link',{name:'Existing Civic · CIVIC-784 · Drew Bennett'}).click()
+  const conflict={...bookingInput,title:'Second brake inspection',bayId:otherBay.id}
+  const before=(await h.state()).records
+  const as={as:advisor.cookie,status:403}
+  await h.command('job.book',{...conflict,assetId:outside.id,version:outside.version},as)
+  await h.command('job.book',{...conflict,bayId:outsideBay.id,assetId:existing.id,version:existing.version},as)
+  const refused=await h.command('job.book',{...conflict,assetId:existing.id,version:existing.version},{...as,status:409})
+  assert.equal(refused.error,'DISPATCH_CONFLICT')
+  assert.equal(refused.details,undefined)
+  for(const values of [{...conflict,bayId:bay.id,technicianId:advisor.id},conflict]){
+   await fillBooking(values)
+   await submit(409)
+   assert.match(await p.getByRole('alert').innerText(),/already has overlapping work/)
+   const retained=await form.evaluate(form=>Object.fromEntries(new FormData(form)))
+   assert.deepEqual(retained,{command:'job.book',assetId:existing.id,version:String(existing.version),...values})
+   assert.deepEqual((await h.state()).records,before,'A capacity conflict leaves all records and audit history unchanged')
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  }
+  const freeSlot={...conflict,startAt:'2026-12-07T10:00:00-05:00',endAt:'2026-12-07T11:00:00-05:00'}
+  await fillBooking(freeSlot)
+  await h.command('staff.revoke',grantInput(advisor.id,'advisor',1))
+  const revoked=(await h.state()).records
+  await submit(403)
+  const blockedRegistration=await p.request.post(h.origin+'/app/actions',{form:{...registration,identifier:'REVOKED-4127'},headers:{origin:h.origin}})
+  assert.equal(blockedRegistration.status(),403)
+  await h.command('job.book',{...freeSlot,assetId:existing.id,version:existing.version},as)
+  assert.deepEqual((await h.state()).records,revoked,'Revoked advisor forms and commands write nothing')
+ }finally{await browser?.close();await h.close()}
+}
+
 export async function governanceBrowser(){
  const h=await installation({network:true,secureNetwork:true,assets:true});let browser
  try{
