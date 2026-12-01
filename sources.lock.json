@@ -5460,7 +5460,7 @@
       "executable": false
     },
     "tests/agent-door/fixtures.mjs": {
-      "sha256": "3f665ef8a3f77e43a61647f77b6001eb220d83909f1c0107199d279259827266",
+      "sha256": "1d8308b04ad9583717b6d08054ba42843f9110334fbceba11d898bc321a72e7d",
       "executable": false
     },
     "tests/agent-door/native-attribution.mjs": {

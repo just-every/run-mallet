@@ -72,12 +72,13 @@ export default async function prepare(context) {
   await seedFindingEstimate(h,job,technician)
   values.findingRepair = {id:job.id}
  }
- if (['autonomous','held'].includes(phase)) {
+ const backorderOffset = {autonomous:48,held:72,'blocked:sensitive':96}[phase]
+ if (backorderOffset !== undefined) {
   const json = personDoor(context)
   const { refs, reference, shipTo } = await seedBackorder({
    command: (command,input) => json('/api/mallet/commands',{command,input}),
    state: () => json('/api/mallet/state'),
-  },phase==='held'?72:48)
+  },backorderOffset)
   values.backorder = { ...refs, reference, shipTo }
  }
  if (phase !== 'replay') return { values }
