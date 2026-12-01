@@ -8,8 +8,8 @@ export type TireFitment = {size:string; loadIndex:number; speedRating:typeof spe
 
 export function tireFitment(value:unknown, label:string):TireFitment {
  const p=object(value,label)
- const size=text(p.size,`${label} size`,32).toUpperCase().replace(/[ -]/g,'')
- if(!/^(?:P|LT)?[1-9]\d{2}\/[1-9]\d(?:ZR|R|D|B)[1-9]\d(?:\.5)?$/.test(size))
+ const size=text(p.size,`${label} size`,32).toUpperCase().replace(/ /g,'')
+ if(!/^(?:P|LT)?[1-9]\d{2}\/[1-9]\d{1,2}(?:ZR|R|D|B)[1-9]\d?(?:\.5)?$/.test(size))
   fail('INPUT',`${label} size must be a metric tire size, such as 225/45R17.`,null,400)
  const loadIndex=integer(p.loadIndex,`${label} load index`,0,279)
  const speedRating=choice(text(p.speedRating,`${label} speed rating`,3).toUpperCase(),speedRatings,`${label} speed rating`)
@@ -39,8 +39,10 @@ export function selectTireStock(s:State,job:Row,p:Record<string,any>) {
  const tire=tireFitment(item.tireFitment,'Stock tire')
  // ZR is a radial construction marking. Compare the service speed rating separately.
  const size=(fitment:TireFitment)=>fitment.size.replace('ZR','R')
- if(size(tire)!==size(placard)||tire.loadIndex<placard.loadIndex||speedRatings.indexOf(tire.speedRating)<speedRatings.indexOf(placard.speedRating))
-  fail('TIRE_FITMENT','Choose a tire that matches the placard size and meets both minimum load and speed ratings.')
+ if(size(tire)!==size(placard))fail('TIRE_FITMENT','The stock tire does not match the vehicle placard size.')
+ if(tire.loadIndex<placard.loadIndex)fail('TIRE_FITMENT','The stock tire’s load index is below the vehicle placard minimum.')
+ if(speedRatings.indexOf(tire.speedRating)<speedRatings.indexOf(placard.speedRating))
+  fail('TIRE_FITMENT','The stock tire’s speed rating is below the vehicle placard minimum.')
  const quantity=integer(p.quantity,'Tire count',1,1_000_000)
  if(availableTires(s,item.id,shopLocation(job))<quantity)
   fail('STOCK_SHORTAGE','There are not enough unreserved tires of this SKU in the repair’s shop.')

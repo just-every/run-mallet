@@ -18,7 +18,7 @@ function tireQuote(c:Context, job:Row, p:unknown) {
   const {item, quantity, snapshot}=selectTireStock(c.s,job,input)
   const {tire}=snapshot
   return {snapshot, lines:[
-    {kind:'part',description:`${item.sku} · ${item.name} · ${tire.size} ${tire.loadIndex}${tire.speedRating}`,quantity,unitCents:item.sellCents,costCents:item.costCents},
+    {kind:'part',description:`${item.sku} · ${item.name} · ${tire.size} ${tire.loadIndex}${tire.speedRating}`,quantity,unitCents:item.sellCents},
     {kind:'labor',description:'Mount and balance tires',quantity,unitCents:integer(input.installCents,'Installation price per tire')},
     {kind:'fee',description:'Tire disposal',quantity,unitCents:integer(input.disposalCents,'Disposal fee per tire'),feeTaxable:input.disposalTaxable},
   ]}

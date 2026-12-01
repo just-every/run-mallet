@@ -336,7 +336,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    throw new HttpError(403,'api_transport_scope')
   }
   if(path==='/app'&&actor.staff)return redirect('/app/staff')
-  if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const view=staffState(await load(env.DB),actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view),actor,200,{section:'data'}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
+  if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const state=await load(env.DB),view=staffState(state,actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view,state),actor,200,{section:'data'}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
   if(path==='/app/settings/assistants'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Assistant settings',assistantsPage(await load(env.DB),new Set((await env.DB.prepare('SELECT grant_id FROM mallet_assistant_keys').all<{grant_id:string}>()).results.map(k=>k.grant_id))),actor,200,{section:'data'})}
   if(path==='/app/staff-access'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Staff roles & limits',await staffSettings(env.DB),actor,200,{section:'data'})}
   if(path==='/api/mallet/woocommerce'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');if(request.method!=='GET')throw new HttpError(405,'method_not_allowed');return json(await wooView(env))}
@@ -679,6 +679,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(error instanceof MalletError&&['SUBLET_CUSTODY','SUBLET_BILL','SUBLET_WORK'].includes(error.code)&&submitted?.input?.jobId) {
    const jobId=String(submitted.input.jobId)
    return page('Sublet work needs review',`<section class="card"><p>${e(error.message)}</p><p><a href="/app/jobs/${encodeURIComponent(jobId)}#sublets">Return to this repair’s sublet work</a></p></section>`,actor,status,{section:'jobs'})
+  }
+  if(error instanceof MalletError&&['TIRE_FITMENT','STOCK_SHORTAGE','VERSION','INPUT'].includes(code)&&submitted?.input?.tireQuote&&submitted.input.jobId) {
+   const back=actor?.staff?'/app/staff':'/app/jobs/'+encodeURIComponent(String(submitted.input.jobId))
+   return page('Could not save the tire quote',`<section class="card"><p role="alert">${e(error.message)}</p><p><a href="${e(back)}">Return to the tire quote form</a></p></section>`,actor,status,{section:actor?.staff?'data':'jobs'})
   }
   const details=error instanceof MalletError&&error.details?`<pre>${e(JSON.stringify(error.details,null,2))}</pre>`:''
   return page('Could not complete that action',refused(known?errorMessage(code,error.message):'The action could not be completed. Check what you entered and try again.',details,path.startsWith('/app/move-in')),actor,status,{section:path.startsWith('/app/move-in')?'move-in':path==='/app/data'?'data':path==='/app/tax'?'tax':path.startsWith('/app/actions')?'board':null})

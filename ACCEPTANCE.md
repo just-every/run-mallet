@@ -1653,7 +1653,7 @@ Core · target · **partial** · Rules D-1, D-2, D-3 · Register R-6
 **Acceptance.**
 1. Quote a correctly rated set using each supported authorized supplier connection, reject incompatible fitment, order/receive tires and reconcile fees and installed stock.
 
-**Evidence.** `tests/tire-quote-browser.mjs`, registered in `tests/mallet.test.mjs`. Native catalog and repair forms reject an underrated tire and save the selected stock SKU, fitment, installation, disposal and exact tax on a four-tire estimate.
+**Evidence.** `tests/tire-quote-browser.mjs`, registered in `tests/mallet.test.mjs`. Native catalog and delegated advisor forms reject incompatible size, load and speed ratings and stock shortages. A four-tire estimate retains SKU, fitment, installation, disposal and exact tax through a subsequent revision.
 **Gap.** Local shop stock quotes are available. Supplier quote, order, receipt and substitution workflows, alignment packages and installed-stock reconciliation remain open.
 
 #### TIRE-002 — DOT tire registration and traceability

@@ -36,7 +36,8 @@ export function tireQuoteFormInput(input:any) {
 
 function tireQuoteForm(state:any,job:any,estimate:any,rev:any) {
  const stock=tireStock(state,shopLocation(job))
- const content=stock.length?form(estimate?'estimate.revise':'estimate.prepare',tireQuoteFields(stock,rev),'Save tire quote',estimate?{estimateId:estimate.id,version:estimate.version,revision:rev.n}:{jobId:job.id,version:job.version}):'<p>No tire SKUs with available stock. <a href="/app/inventory/trace">Maintain tire fitment and pricing in the stock catalog</a>.</p>'
+ const values=estimate?{jobId:job.id,estimateId:estimate.id,version:estimate.version,revision:rev.n}:{jobId:job.id,version:job.version}
+ const content=stock.length?form(estimate?'estimate.revise':'estimate.prepare',tireQuoteFields(stock,rev),'Save tire quote',values):'<p>No tire SKUs with available stock. <a href="/app/inventory/trace">Maintain tire fitment and pricing in the stock catalog</a>.</p>'
  return `<details><summary>${rev?.tireQuote?'Revise tire quote':'Quote tires from shop stock'}</summary>${content}</details>`
 }
 
