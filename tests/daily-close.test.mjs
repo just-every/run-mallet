@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {archive,installation,restore,run} from './harness.mjs'
 import {coreFixture} from './support/cores-journey.mjs'
 import {shopSetup} from './support/diagnosis-journey.mjs'
+import {ArchiveVerifier,ContentVerifier,makePart} from '@runeditrun/rer/modules/portability/format'
 
 const api='/api/mallet/reports/daily-close'
 const page='/app/reports/daily-close'
@@ -10,6 +11,21 @@ const dayOf=(at,timeZone)=>new Intl.DateTimeFormat('sv-SE',{timeZone,year:'numer
 const form=(h,fields)=>h.mf.dispatchFetch(h.origin+'/app/actions',{method:'POST',redirect:'manual',
  headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields)})
 const query=day=>'?'+new URLSearchParams({day})
+
+async function changeArchiveCloseTotals([manifest,...lines]){
+ const content=new ContentVerifier(manifest),integrity=new ArchiveVerifier(manifest),parts=[]
+ for(const original of lines.filter(line=>line.kind==='part')){
+  const items=structuredClone(original.items)
+  for(const item of items)if(item.kind==='row'&&item.table==='mallet_records'&&item.row.kind==='dailyClose'){
+   const row=JSON.parse(item.row.value)
+   row.totals.netTenderCents++
+   item.row.value=JSON.stringify(row)
+  }
+  const part=await makePart(original.index,items)
+  parts.push(part);integrity.add(part);for(const item of items)content.add(item)
+ }
+ return [manifest,...parts,{...lines.at(-1),contentHash:content.digest(),archiveHash:integrity.digest()}]
+}
 
 test('REPORT-005: the owner closes a split tender day, reconciles native sources and downloads the original after a later correction',()=>run(async h=>{
  await shopSetup(h)
@@ -130,8 +146,24 @@ test('REPORT-005: the owner closes a split tender day, reconciles native sources
  assert.ok((await (await h.request('/app/deposits?accountId='+account.id)).text()).includes(`id="${source.key}"`))
  assert.equal(await (await h.request(api+'/snapshot'+selected)).text(),original)
 
+ const customer=await h.command('customer.export',{customerId:account.id})
+ assert.deepEqual(customer.records.dailyClose[0].sources,sources.filter(entry=>entry.kind!=='stock-variance'))
+ assert.equal(customer.records.dailyClose[0].totals,undefined)
+ assert.deepEqual(customer.records.dailyCloseCorrection,after.corrections)
+ const unrelatedContact=await h.command('contact.save',{name:'Unrelated payer',communication:'none'})
+ const unrelated=await h.command('customer.save',{name:'Unrelated account',kind:'person',contactIds:[unrelatedContact.id],payerId:unrelatedContact.id,billingContactId:unrelatedContact.id,taxStatus:'standard'})
+ const unrelatedExport=await h.command('customer.export',{customerId:unrelated.id})
+ assert.equal(unrelatedExport.records.dailyClose,undefined)
+ assert.equal(unrelatedExport.records.dailyCloseCorrection,undefined)
+
  const nextClock=new Date(Date.parse(issued.issuedAt)+864e5).toISOString(),nextDay=dayOf(nextClock,timeZone)
- const backup=await archive(h),fresh=await installation({clock:nextClock})
+ const backup=await archive(h),invalid=await installation({clock:nextClock})
+ try {
+  const refused=await restore(invalid,await changeArchiveCloseTotals(backup),{status:409})
+  assert.equal(refused.error,'mallet_graph:daily_close_totals')
+  assert.equal((await invalid.state()).records.dailyClose,undefined)
+ } finally {await invalid.close()}
+ const fresh=await installation({clock:nextClock})
  try {
   await restore(fresh,backup)
   assert.equal(await (await fresh.request(api+'/snapshot'+selected)).text(),original)
@@ -176,10 +208,21 @@ test('REPORT-005: the close uses shop-local days and requires native owner autho
  await h.api(api+query(day),{}, {status:405})
  const refreshed=await h.api(api)
  await h.command('dailyClose.issue',{...issue,day:'2026-12-03',version:refreshed.version},{status:400})
- await h.command('dailyClose.issue',{...issue,version:refreshed.version})
+ const contact=await h.command('contact.save',{name:'Paper check payer',communication:'none'})
+ const account=await h.command('customer.save',{name:'Paper check account',kind:'person',contactIds:[contact.id],payerId:contact.id,billingContactId:contact.id,taxStatus:'standard'})
+ const deposit=await h.command('deposit.record',{accountId:account.id,method:'check',amountCents:1000,reference:'zone-deposit',evidence:'Observed received check'})
+ const preview=await h.api(api)
+ assert.equal(preview.preview.totals.depositCents,1000)
+ const issued=await h.command('dailyClose.issue',{...issue,version:preview.version})
  await h.command('promise.timeZone',{settingsVersion:1,timeZone:'UTC',reason:'Shop hours changed'})
- assert.equal((await h.api(api)).day,'2026-12-01')
- assert.equal((await h.api(api+query(day))).timeZone,'Pacific/Kiritimati')
+ const utc=await h.api(api)
+ assert.equal(utc.day,'2026-12-01')
+ assert.deepEqual(utc.preview.sources,[],'Changing zones must never count a source in two issued closes')
+ assert.equal((await h.command('dailyClose.issue',{...issue,day:utc.day,version:utc.version})).totals.depositCents,0)
+ const prior=await h.api(api+query(day))
+ assert.equal(prior.timeZone,'Pacific/Kiritimati')
+ assert.deepEqual(prior.issued,issued)
+ assert.equal(prior.issued.sources[0].recordId,deposit.id)
  const records=(await h.state({as:admin.cookie})).records
  assert.equal(records.dailyClose,undefined)
  assert.equal(records.dailyCloseCorrection,undefined)

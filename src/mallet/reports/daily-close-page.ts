@@ -56,7 +56,7 @@ function summary(totals:Totals) {
 function correctionPanel(report:Report) {
  const lookup=`<form method="get" action="${dailyClosePagePath}">${hidden('day',report.day)}${field('Source recorded on','sourceDay','date',report.sourceDay,'required')}<button>Find source records</button></form>`
  const record=report.correctionOptions.length?form('dailyClose.correct',
-  select('Source record','sourceKey',report.correctionOptions.map(source=>[source.key,sourceLabel(source)+' · '+source.key]))
+  select('Source record','sourceKey',[['','Choose a source record'],...report.correctionOptions.map(source=>[source.key,sourceLabel(source)+' · '+source.key] as [string,string])])
    +area('Why this belongs with the issued close','reason','','required maxlength="500"'),
   'Record correction',{day:report.day}):'<p>No available sources recorded on this date.</p>'
  const history=report.corrections.map(correction=>`<li class="plain"><p>${e(correction.reason)} · ${e(correction.by.name)} · ${e(shopTime(correction.at,report.timeZone))}</p>
@@ -72,7 +72,7 @@ export function dailyClosePage(report:Report) {
   ?`<p>Issued ${e(shopTime(issued.issuedAt,timeZone))} by ${e(issued.issuedBy.name)}</p>
     <p><a href="${dailyCloseApiPath}/snapshot?${e(new URLSearchParams({day}).toString())}">Download issued snapshot (JSON)</a></p>`
   :day<=report.today
-   ?form('dailyClose.issue','<p>Review the totals and source records before issuing this day.</p>','Issue daily close',{day,version:report.version,confirm:'issue-close'})
+   ?form('dailyClose.issue','<p>Review the totals and source records before issuing this day. Sources included in a previous snapshot stay with that close.</p>','Issue daily close',{day,version:report.version,confirm:'issue-close'})
    :'<p>This day can be issued once it begins in the shop timezone.</p>'
  const sources=data.sources.map(source=>`<li class="plain">${sourceRow(source,timeZone)}</li>`).join('')
  return '<div class="narrow">'+box('Shop day',picker+`<p>Shop timezone · ${e(timeZone)}</p>`)

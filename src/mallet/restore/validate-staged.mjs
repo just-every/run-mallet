@@ -4,6 +4,7 @@ import { validateRecords } from './validate-records.mjs'
 import { validateStock } from './validate-stock.mjs'
 import { validateMedia } from './validate-media.mjs'
 import { validateFinance } from './validate-finance.mjs'
+import { validateDailyClose } from './validate-daily-close.mjs'
 import { prepareSearchProjection } from './prepare-search.mjs'
 
 export const quote = name => '"' + name.replaceAll('"', '""') + '"'
@@ -27,6 +28,7 @@ export async function validateStaged({ db, tables, manifest }) {
  await validateRecords(context)
  await validateCostRates(context)
  await validateFinance(context)
+ await validateDailyClose(context)
  await validateStock(context)
  await validateMedia(context)
  // Native CTAS staging drops source indexes. These indexes only accelerate

@@ -1311,7 +1311,7 @@ Core · target · **partial** · Rules D-1, D-2, D-3
 1. Close a day containing split payments, deposit, refund, stock variance and core return; reports tie to item ledgers and the subsequent correction remains separate.
 
 **Evidence.** `src/mallet/reports/daily-close.ts`; `tests/daily-close.test.mjs`
-**Gap.** The owner can issue a shop-local daily snapshot of recorded invoice tenders, deposits, refunds, approved stock variances and parts credits, with source references and later corrections retained separately. Bank deposit batches, returned checks, drawer and processor reconciliation, and close-day sales, AR, tax and stock valuation/ageing are still open.
+**Gap.** The owner can issue a shop-local daily snapshot of recorded invoice tenders, deposits, refunds, approved stock variances and parts credits with source references. The issued snapshot and separate corrections survive restore. Shop-defined tenders, bank deposit batches, returned checks, drawer and processor reconciliation, and close-day sales, AR, tax and stock valuation/ageing are outside this slice.
 
 #### REPORT-006 — Scheduled reports and portable data
 

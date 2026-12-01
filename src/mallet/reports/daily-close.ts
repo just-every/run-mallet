@@ -1,6 +1,7 @@
 import {fail,integer,put,rows,text,who,type Handler,type Row,type State} from '../model'
 import {shopTimeZone} from '../promise-zone'
-import {closeSources,summarizeClose,type CloseSource} from './daily-close-sources'
+import {closeSources,type CloseSource} from './daily-close-sources'
+import {summarizeClose} from './daily-close-totals.mjs'
 
 export const dailyClosePagePath='/app/reports/daily-close'
 export const dailyCloseApiPath='/api/mallet/reports/daily-close'
@@ -33,12 +34,14 @@ function dayOf(timeZone:string){
 }
 
 export const dailyCloseHref=(day:string)=>dailyClosePagePath+'?'+new URLSearchParams({day})
-const issuedClose=(s:State,day:string)=>(s.records.dailyClose as IssuedClose[]|undefined)?.find(close=>close.day===day)??null
+const issuedCloses=(s:State)=>(s.records.dailyClose??[]) as IssuedClose[]
+const issuedClose=(s:State,day:string)=>issuedCloses(s).find(close=>close.day===day)??null
 const corrections=(s:State)=>(s.records.dailyCloseCorrection??[]) as CloseCorrection[]
 
 function preview(s:State,date:CloseDay):CloseReport {
  const localDate=dayOf(date.timeZone)
- const sources=closeSources(s,at=>localDate(at)===date.day)
+ const alreadyIssued=new Set(issuedCloses(s).flatMap(close=>close.sources.map(source=>source.key)))
+ const sources=closeSources(s,at=>localDate(at)===date.day).filter(source=>!alreadyIssued.has(source.key))
  return {...date,sources,totals:summarizeClose(sources)}
 }
 
