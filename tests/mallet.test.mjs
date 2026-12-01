@@ -1,4 +1,4 @@
-import {tekmetricImportJourney,tekmetricImportCorrections,tekmetricImportErasure} from './support/tekmetric-import-journey.mjs'
+import {tekmetricImportJourney,tekmetricImportCorrections,tekmetricEditedUndo,tekmetricImportErasure} from './support/tekmetric-import-journey.mjs'
 import {agentRetryConflictsJourney} from './support/agent-retry-conflicts-journey.mjs'
 import {agentPauseBrowser} from './agent-pause-browser.mjs'
 import {resourceAuthorityJourney} from './agent-door/resource-authority.mjs'
@@ -500,6 +500,7 @@ test('dispatch proposal is inert until a person approves current free resources'
 
 test('Tekmetric Customers CSV upload, reviewed import, isolation and undo',tekmetricImportJourney)
 test('Tekmetric Customers CSV malformed and conflicting rows are reported',tekmetricImportCorrections)
+test('Tekmetric undo refuses an edit before removing any batch',tekmetricEditedUndo)
 test('Tekmetric customer erasure withdraws the CSV and fences replay',tekmetricImportErasure)
 
 test('RepairShopr dry run, reviewed fingerprint, original custody, replay and undo',()=>run(async h=>{

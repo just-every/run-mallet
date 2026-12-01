@@ -7,6 +7,7 @@ import {importContext,destination} from '../imports/context'
 import {journal} from '../imports/service'
 import {portabilityCheckpoint} from '../imports/portability'
 import {retireD1ImportCustody,type D1TargetAdapter} from '../../modules/import-kit/src/d1/index.ts'
+import {targetIdentity} from '../../modules/import-kit/src/d1/erasure-index'
 import {sqlGuard,write,type CustomerScope,type Snapshot} from './store'
 import {assertion} from '../media/storage'
 import type {Sql} from '../media/types'
@@ -31,15 +32,18 @@ export async function importJournals(env:Bindings,actor:Actor,authority:Authorit
 
 export async function customerCsvRows(env:Bindings,actor:Actor,authority:Authority,accountIds:Set<string>){
  // The installation's exact CSV can contain unrelated customer rows.
- const owners=await env.DB.prepare(`SELECT DISTINCT p.job_id FROM ik_provenance p
-  WHERE p.destination=? AND p.target_kind='customerAccount' AND p.target_id IN (SELECT value FROM json_each(?)) ORDER BY p.job_id`)
-  .bind(tekmetric.destination,JSON.stringify([...accountIds])).all<{job_id:string}>()
+ const targets=[...accountIds].map(id=>targetIdentity(tekmetric.destination,'customerAccount',id))
+ const owners=await env.DB.prepare(`SELECT DISTINCT p.job_id FROM ik_d1_plan_index p
+  JOIN ik_jobs j ON j.id=p.job_id
+  WHERE j.destination=? AND p.target_identity IN (SELECT value FROM json_each(?))
+  ORDER BY p.job_id`).bind(tekmetric.destination,JSON.stringify(targets)).all<{job_id:string}>()
  const result=[]
  for(const row of owners.results){
   const {job,plan}=await journal(env.DB,actor,row.job_id,authority)
-  result.push({jobId:job.id,source:tekmetric.source,records:plan.entries
+  const records=plan.entries
    .filter(entry=>entry.effects.some(effect=>effect.targetKind==='customerAccount'&&accountIds.has(effect.targetId)))
-   .map(entry=>entry.source)})
+   .map(entry=>entry.source)
+  if(records.length)result.push({jobId:job.id,source:tekmetric.source,records})
  }
  return result
 }
@@ -66,11 +70,16 @@ export type CustomerImportTarget={kind:'contact'|'customerAccount';id:string}
 
 export async function customerImportTargets(env:Bindings,snap:Snapshot,scope:CustomerScope){
  const otherAccounts=rows(snap.state,'customerAccount').filter(account=>!scope.accountIds.has(account.id))
- const contacts=[...scope.contactIds].filter(id=>!otherAccounts.some(account=>account.contactIds?.includes(id)))
+ const contacts=new Set(scope.contactIds)
+ // A later edit can detach the original contact. Its linked source row and
+ // native profile still belong to this import, even after the account marker
+ // was removed by a partially completed erasure.
+ for(const id of scope.accountIds)if(/^tm-account-[0-9a-f]{32}$/.test(id))contacts.add(id.replace('tm-account-','tm-contact-'))
+ const eligibleContacts=[...contacts].filter(id=>!otherAccounts.some(account=>account.contactIds?.includes(id)))
  const {results}=await env.DB.prepare(`SELECT kind,id FROM mallet_import_revisions
   WHERE (kind='contact' AND id IN (SELECT value FROM json_each(?)))
      OR (kind='customerAccount' AND id IN (SELECT value FROM json_each(?)))
-  ORDER BY kind,id`).bind(JSON.stringify(contacts),JSON.stringify([...scope.accountIds])).all<CustomerImportTarget>()
+  ORDER BY kind,id`).bind(JSON.stringify(eligibleContacts),JSON.stringify([...scope.accountIds])).all<CustomerImportTarget>()
  return results
 }
 

@@ -83,7 +83,12 @@ export function tekmetricImportJourney(){
    await other.api(door+'apply',{...ownInput,fingerprint:own.fingerprint})
    assert.deepEqual((await other.state()).records.customerAccount.map(account=>account.name),['Marta Silva'])
   })
-  await finish(h,'undo',await h.api(door+'undo',{id}),'undone')
+  const undo=await h.api(door+'undo',{id})
+  assert.equal(undo.state,'undoing')
+  const remaining=(await h.state()).records
+  assert.equal((await h.api(door+'resume',{id},{status:409})).error,'IMPORT_ALREADY_REVERSING')
+  assert.deepEqual((await h.state()).records,remaining)
+  await finish(h,'undo',undo,'undone')
   assert.equal((await h.state()).records.customerAccount,undefined)
   assert.equal((await h.state()).records.contact,undefined)
  })
@@ -114,6 +119,19 @@ export function tekmetricImportCorrections(){
  })
 }
 
+export function tekmetricEditedUndo(){
+ return run(async h=>{
+  const csv=['Customer ID,Name,Email',...Array.from({length:12},(_,i)=>`${i},Account ${i},person${i}@example.test`)].join('\n')
+  const input=inputFor(csv),reviewed=await h.api(door+'preview',input)
+  const job=await finish(h,'resume',await h.api(door+'apply',{...input,fingerprint:reviewed.fingerprint}),'completed')
+  const first=(await h.state()).records.contact.find(contact=>contact.name==='Account 0')
+  await h.command('contact.save',{...first,contactId:first.id,phone:'555-0101'})
+  const before=(await h.state()).records
+  assert.equal((await h.api(door+'undo',{id:job.id},{status:409})).error,'NATIVE_EDIT_CONFLICT')
+  assert.deepEqual((await h.state()).records,before)
+  assert.equal((await h.api(door+'journal?id='+job.id)).job.state,'completed')
+ })
+}
 
 export function tekmetricImportErasure(){
  return run(async h=>{
@@ -122,9 +140,15 @@ export function tekmetricImportErasure(){
   const job=await finish(h,'resume',await h.api(door+'apply',{...input,fingerprint:preview.fingerprint}),'completed')
   const accounts=(await h.state()).records.customerAccount
   const jo=accounts.find(account=>account.name==='Jo Marin'),other=accounts.find(account=>account.name==='Other Customer')
+  const revisedInput=inputFor('Company,First Name,Last Name,Phone,Email,Notes\n,Jo,Marin,555-0134,jo@example.test,Private entry\n,Another,Customer,,another@example.test,Unrelated entry\n')
+  const revised=await h.api(door+'preview',revisedInput)
+  const revisedJob=await finish(h,'resume',await h.api(door+'apply',{...revisedInput,fingerprint:revised.fingerprint}),'completed')
   const exported=await h.command('customer.export',{customerId:jo.id})
+  assert.deepEqual(exported.imports.map(entry=>entry.jobId).sort(),[job.id,revisedJob.id].sort())
   assert.match(JSON.stringify(exported.imports),/Private entry/)
-  assert.doesNotMatch(JSON.stringify(exported.imports),/other@example\.test/)
+  assert.doesNotMatch(JSON.stringify(exported.imports),/(?:other|another)@example\.test/)
+  const replacement=await h.command('contact.save',{name:'Replacement contact',communication:'none'})
+  await h.command('customer.save',{...jo,customerId:jo.id,contactIds:[replacement.id],payerId:replacement.id,billingContactId:replacement.id})
   const plan=await h.command('retention.preview',{customerId:jo.id})
   assert.equal(plan.counts.importProfiles,2)
   await h.command('customer.erase',{customerId:jo.id,fingerprint:plan.fingerprint,consent:true,confirm:'ERASE',
@@ -133,6 +157,10 @@ export function tekmetricImportErasure(){
   assert.equal(journal.originals[0].original.reason,'unavailable-after-erasure')
   assert.doesNotMatch(JSON.stringify(journal),/Private entry|jo@example\.test|Jo Marin/)
   assert.match(JSON.stringify(journal),/other@example\.test/)
+  const revisedJournal=await h.api(door+'journal?id='+revisedJob.id)
+  assert.equal(revisedJournal.originals[0].original.reason,'unavailable-after-erasure')
+  assert.doesNotMatch(JSON.stringify(revisedJournal),/Private entry|jo@example\.test|Jo Marin/)
+  assert.match(JSON.stringify(revisedJournal),/another@example\.test/)
   const state=(await h.state()).records
   assert.deepEqual(state.customerAccount.find(account=>account.id===other.id),other)
   assert.equal(state.customerAccount.find(account=>account.id===jo.id).name,'Erased customer')

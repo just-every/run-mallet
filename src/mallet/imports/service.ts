@@ -1,7 +1,7 @@
 import { resumeD1Import, applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, undoD1Import, type D1Database } from '../../modules/import-kit/src/d1/index.ts'
 import { stored, boundary } from '../../modules/import-kit/src/d1/jobs.ts'
 import { readAtomic } from '../../modules/import-kit/src/d1/database.ts'
-import { d1RequestContext, type Json } from '../../modules/import-kit/src/d1/index.ts'
+import { canonicalJson, d1RequestContext, sha256, type Json } from '../../modules/import-kit/src/d1/index.ts'
 import { assetTargets } from './targets.ts'
 import { authorize, importContext } from './context.ts'
 import { tekmetric } from './sources.ts'
@@ -105,6 +105,19 @@ export async function undo(db: D1Database, actor: ImportActor, id: string, autho
   UNION ALL SELECT 1 FROM mallet_portal_tokens p JOIN imported t ON t.id=p.account_id OR t.id=p.contact_id
   LIMIT 1`).bind(id,tekmetric.destination).first()
   if (used) reject('IMPORT_CUSTOMER_IN_USE', 'A customer or contact in this import is already in use. The import could not be undone.')
+  // Check the whole remaining job before starting reversal. Kit still matches
+  // the exact native rows again when deleting each batch.
+  const { results } = await db.prepare(`SELECT r.value,m.import_revision,p.record_json
+    FROM ik_provenance p
+    LEFT JOIN mallet_records r ON r.kind=p.target_kind AND r.id=p.target_id
+    LEFT JOIN mallet_import_revisions m ON m.kind=r.kind AND m.id=r.id AND m.native_revision=r.revision
+    WHERE p.job_id=? AND p.destination=? AND p.reversed=0`).bind(id,tekmetric.destination)
+    .all<{ value: string | null; import_revision: string | null; record_json: string }>()
+  for (const row of results) {
+    const { appliedRevision, valueHash } = JSON.parse(row.record_json)
+    if (row.value === null || row.import_revision !== appliedRevision || sha256(canonicalJson(JSON.parse(row.value))) !== valueHash)
+      reject('NATIVE_EDIT_CONFLICT', 'A customer or contact in this import has changed. The import could not be undone.')
+  }
   try { return await undoD1Import(id, context) }
   catch (error) {
     if (error instanceof Error && error.message.includes('IMPORT_ATOMIC_GUARD'))
@@ -116,5 +129,8 @@ export async function undo(db: D1Database, actor: ImportActor, id: string, autho
 /** Continue from retained custody without re-uploading snapshots. */
 export async function resume(db:D1Database, actor:ImportActor, id:string, authority:ImportAuthority) {
  await authorize(db,actor,authority);jobId(id)
- return resumeD1Import(id,await jobContext(db,actor,id,authority))
+ const context=await jobContext(db,actor,id,authority)
+ // The Tekmetric resume door only applies. Every reversal goes through undo's
+ // complete-job checks, including after a partial undo.
+ return context.destination===tekmetric.destination?applyD1ImportBatches(id,context):resumeD1Import(id,context)
 }
