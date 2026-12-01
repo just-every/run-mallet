@@ -164,6 +164,8 @@ import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
 import {shopmonkeyImportForm,shopmonkeyImportReview} from './ui/shopmonkey-import'
 import {shopmonkey} from './imports/shopmonkey'
 import * as imports from './imports/index'
+import { mitchellFormat } from './imports/mitchell1'
+import { mitchellUpload } from './imports/mitchell1-upload'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
 const redirect=(path:string)=>new Response(null,{status:303,headers:{...headers,location:path}})
@@ -409,9 +411,11 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    const result=await imports.apply(env.DB,actor,{shopmonkeyWorkbook:data.shopmonkeyWorkbook,fingerprint:data.fingerprint},auth.authority)
    return isApi?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)
   }
-  if(path.startsWith('/api/mallet/imports/') || path.startsWith('/app/move-in/')) {
+  const importPath=path.match(/^\/(?:api\/mallet\/imports|app\/move-in)\/(preview|apply|journal|resume|undo|rollback)$/)
+  const mitchellPreview=path==='/app/move-in/mitchell1/preview'
+  if(importPath||mitchellPreview||path==='/app/move-in/shopmonkey/original') {
    if(!human(actor))throw new HttpError(403,'manager_required')
-   const api=path.startsWith('/api/'),action=path.split('/').at(-1)
+   const api=isApi,action=importPath?.[1]
    if(path==='/app/move-in/shopmonkey/original' && request.method==='GET') {
     const result=await imports.journal(env.DB,actor,url.searchParams.get('id')??'',auth.authority)
     const original=result.originals.find(item=>item.kind==='artifact')
@@ -429,6 +433,11 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
     return api?json(result):page('Import journal',importJournal(result),actor,200,{section:'move-in'})
    }
    if(request.method!=='POST')throw new HttpError(405,'post_required')
+   if(mitchellPreview){
+    const input=await mitchellUpload(request,requestBytes)
+    const result=await imports.preview(env.DB,actor,input,auth.authority)
+    return page('Review move-in',importPreview(input,result),actor,200,{section:'move-in'})
+   }
    const contentType=request.headers.get('content-type')??''
    if(!api && action==='preview' && contentType.startsWith('multipart/form-data;')) {
     const input=await tekmetricUpload(request,contentType),result=await imports.preview(env.DB,actor,input,auth.authority)
@@ -437,13 +446,15 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    const data=api?await body(request):Object.fromEntries(await nativeForm(request))
    if(action==='resume'){const result=await imports.resume(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
    if(action==='undo') {const result=await imports.undo(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
-   const input=api?data:data.source==='tekmetric'
+   if(action==='rollback') {const result=await imports.rollback(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
+   const input=api||data.format===mitchellFormat?data:data.source==='tekmetric'
     ?{source:'tekmetric' as const,csvBase64:String(data.csvBase64??''),fingerprint:data.fingerprint}
     :{customers:JSON.parse(String(data.customers)),assets:JSON.parse(String(data.assets)),fingerprint:data.fingerprint}
    if(action==='preview'){const result=await imports.preview(env.DB,actor,input,auth.authority);return api?json(result):page('Review move-in',importPreview(input,result),actor,200,{section:'move-in'})}
    if(action==='apply') {if(!api && data.confirm!=='yes')throw new HttpError(400,'confirmation_required');const result=await imports.apply(env.DB,actor,input,auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
    throw new HttpError(404,'not_found')
   }
+  if(path.startsWith('/api/mallet/imports/')||path.startsWith('/app/move-in/'))throw new HttpError(404,'not_found')
   if((path==='/api/mallet/commands'||path==='/app/actions') && request.method==='POST') {
    const data=path==='/app/actions'?formInput(await nativeForm(request)):await body(request),command=String(data.command),input=data.input??data
    if(command.startsWith('webhook.'))throw new HttpError(403,'webhook_door_required')

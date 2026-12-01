@@ -84,3 +84,29 @@ only synthetic data and are never loaded as application seed data.
 3. Each import accepts a single-sheet XLS or XLSX workbook up to 128 KiB and 100 invoice rows. Export smaller, nonoverlapping date ranges when needed. Repeat rows for the same VIN or plate are consolidated. Conflicting rows in one workbook are listed for review. A conflict with an earlier import or an existing vehicle must be resolved before the new file can be approved.
 
 The register receives the vehicle description, the company or customer name, and one identifier. VIN takes precedence over plate. If a later report uses a different identifier for the same vehicle, match it to the existing registration before applying. Other source names and identifiers, order numbers, dates, invoice amounts, payment details, and any other workbook columns remain in the original file. This report covers vehicles on fully paid invoices in the selected period. For full customer accounts, repair history and financial records, keep the source system or separate exports available.
+## Mitchell 1 Manager SE
+
+In Manager SE, open **Reports → Follow Up → `*MM – Create Data Export File`**.
+Set **Report to** to **Screen**, choose **Select by Vehicle**, and check the
+service dates and filters that determine which vehicles are included. Select
+**Search**, then **Print** and **Save** to get `Followup.csv`. [Mitchell 1 export instructions](https://kb.mitchell1.com/articles/id-321/)
+
+In Mallet, open **Move in → Mitchell 1 Manager SE**, choose the original CSV,
+then select **Preview Mitchell 1 import**. Read the row notes and approve the
+review fingerprint. If the journal shows work remaining, select **Continue
+approved import**. To abandon a partial import, choose **Stop and roll back
+this import** in its journal. The journal also lets you undo a completed import
+whose vehicles have seen no later workshop changes.
+
+Each vehicle gets its year, make, model, plate (or fleet unit number when the
+plate is blank), and the customer's company or name and optional email.
+Rows without enough information are listed as skipped. Identical rows collapse;
+conflicting vehicle IDs or plate/unit numbers require a corrected export.
+If a later file overlaps with an earlier import, leave out any overlapping
+vehicle whose source fields or workshop record have changed. Reapplying the
+same file resumes or returns the existing job. The journal retains the exact
+CSV, including phone numbers, dates, balances, and skipped rows. Standalone
+customer accounts, repair history, and financial records require separate migration.
+Eligible personal erasure withdraws the original files for that source customer.
+Each review accepts up to 100 data rows and 128 KiB. Export larger registers in
+batches using the Manager SE filters.

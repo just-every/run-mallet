@@ -14,7 +14,8 @@
       "browser": false,
       "hosted": false,
       "commands": [
-        "pnpm run typecheck"
+        "pnpm run typecheck",
+        "node --test tests/mitchell1-import.test.mjs"
       ]
     },
     {

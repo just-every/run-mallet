@@ -1,16 +1,22 @@
-import { resumeD1Import, applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, undoD1Import, type D1Database } from '../../modules/import-kit/src/d1/index.ts'
+import { resumeD1Import, applyD1ImportBatches, createD1ImportJob, planD1Import, readD1ImportJob, readD1ImportOriginals, rollbackD1Import, undoD1Import, type D1Database } from '../../modules/import-kit/src/d1/index.ts'
 import { stored, boundary } from '../../modules/import-kit/src/d1/jobs.ts'
 import { readAtomic } from '../../modules/import-kit/src/d1/database.ts'
-import { canonicalJson, d1RequestContext, sha256, type ImportPlan, type Json } from '../../modules/import-kit/src/d1/index.ts'
+import { guardErasedSources } from '../../modules/import-kit/src/d1/erasure-claims.ts'
+import { canonicalJson, d1RequestContext, sha256, type ImportPlan, type Json, type TargetRow } from '../../modules/import-kit/src/d1/index.ts'
 import { assetTargets } from './targets.ts'
-import { authorize, importContext } from './context.ts'
+import { authorize, importContext, principalId } from './context.ts'
 import { tekmetric } from './sources.ts'
 import { tekmetricSource } from './tekmetric.ts'
 import { kitName, snapshotSource, sourceLinks } from './snapshots.ts'
 import { shopmonkey, shopmonkeySource } from './shopmonkey.ts'
-import { reject, type ApplyInput, type ImportActor, type ImportAuthority, type ImportJournal, type ImportPreview, type ImportInput } from './types.ts'
+import { mitchellBinding, mitchellFormat, mitchellLinks, mitchellName, mitchellSource } from './mitchell1.ts'
+import { reject, type ApplyInput, type ImportActor, type ImportAuthority, type ImportJournal, type ImportPreview, type MoveInInput } from './types.ts'
 
 type WorkbookInput = { shopmonkeyWorkbook: unknown }
+function isWorkbookInput(input: MoveInInput | WorkbookInput): input is WorkbookInput {
+  return input && typeof input === 'object' && 'shopmonkeyWorkbook' in input
+}
+
 const operationKey = (fingerprint: string) => `mallet-move-in:${fingerprint}`
 
 async function reviewShopmonkey(db: D1Database, plan: ImportPlan): Promise<ImportPreview['diagnostics']> {
@@ -93,43 +99,86 @@ async function reviewTekmetric(db: D1Database, plan: ImportPlan): Promise<Import
   return notes
 }
 
-async function prepare(db: D1Database, actor: ImportActor, input: ImportInput | WorkbookInput, authority: ImportAuthority) {
+function checkIdentifiers(entries: ImportPlan['entries'], native: TargetRow[]) {
+  const byIdentifier = new Map(native.map(row => [String((row.value as Record<string, Json>).identifier).toLowerCase(), row.targetId]))
+  for (const effect of entries.flatMap(entry => entry.effects)) {
+    const identifier = String((effect.value as Record<string, Json>).identifier).toLowerCase()
+    const existing = byIdentifier.get(identifier)
+    if (existing !== undefined && existing !== effect.targetId)
+      reject('IMPORT_DUPLICATE_IDENTIFIER', 'A vehicle on file already uses an imported identifier.')
+  }
+}
+
+/** Reject known conflicts anywhere in a new CSV before any batch can write. */
+async function checkMitchellReview(db: D1Database, plan: ImportPlan, native: TargetRow[]) {
+  const existingJob = await db.prepare('SELECT id FROM ik_jobs WHERE destination=? AND principal_id=? AND operation_key=?')
+    .bind(plan.destination, plan.principalId, operationKey(plan.fingerprint)).first()
+  if (existingJob) return
+  await guardErasedSources(plan, db)
+
+  const sources = await db.prepare(`SELECT s.identity, s.source_hash, p.record_json
+    FROM ik_sources s
+    LEFT JOIN ik_provenance p ON p.source_identity=s.identity AND p.destination=? AND p.reversed=0
+    WHERE s.identity IN (SELECT value FROM json_each(?))`)
+    .bind(plan.destination, JSON.stringify(plan.entries.map(entry => entry.identity)))
+    .all<{ identity: string; source_hash: string; record_json: string | null }>()
+  const bySource = new Map(sources.results.map(source => [source.identity, source]))
+  const byTarget = new Map(native.map(row => [row.targetId, row]))
+  for (const entry of plan.entries) {
+    const effect = entry.effects[0]
+    if (!effect) continue
+    const row = entry.source.location.row
+    const source = bySource.get(entry.identity)
+    const target = byTarget.get(effect.targetId)
+    if (source && source.source_hash !== entry.source.payloadHash)
+      reject('SOURCE_ID_CONTENT_CONFLICT', `CSV record ${row} differs from a previously imported vehicle. Review the earlier import and exclude the overlapping vehicle from this file.`)
+    if (!source && target)
+      reject('TARGET_REVISION_CONFLICT', `CSV record ${row} matches an existing workshop vehicle. This import cannot replace it.`)
+    if (source) {
+      const prior = source.record_json ? JSON.parse(source.record_json) : null
+      if (!target || !prior || target.revision !== prior.appliedRevision || sha256(canonicalJson(target.value)) !== prior.valueHash)
+        reject('NATIVE_EDIT_CONFLICT', `CSV record ${row} matches a vehicle that changed after import. Exclude it to preserve the workshop changes.`)
+    }
+  }
+}
+
+async function prepare(db: D1Database, actor: ImportActor, input: MoveInInput | WorkbookInput, authority: ImportAuthority) {
   await authorize(db, actor, authority)
-  const isWorkbook = input && typeof input === 'object' && 'shopmonkeyWorkbook' in input
+  const isWorkbook = isWorkbookInput(input)
+  const mitchell = !isWorkbook && input?.format === mitchellFormat
   const importer = isWorkbook ? undefined : input?.source
   if (importer !== undefined && importer !== 'repairshopr' && importer !== 'tekmetric')
     reject('IMPORT_SOURCE', 'Choose RepairShopr or Tekmetric.', 400)
   const {source, mapping, reviewNotes} = isWorkbook
     ? {...shopmonkeySource(input.shopmonkeyWorkbook), reviewNotes: []}
+    : input?.format === mitchellFormat ? {...mitchellSource(input.csvBase64), reviewNotes: []}
     : input?.source === 'tekmetric' ? tekmetricSource(input) : {...snapshotSource(input), reviewNotes: []}
   const binding = importContext(db, actor, authority, importer === 'tekmetric' ? importer : undefined)
   if (isWorkbook) {
     binding.namespace = shopmonkey.namespace
     binding.mappingVersion = shopmonkey.mappingVersion
   }
+  if (mitchell) Object.assign(binding, mitchellBinding)
   const context = d1RequestContext(binding)
   const plan = await planD1Import(source, mapping, context)
   const notes = isWorkbook ? await reviewShopmonkey(context.storage.database, plan)
     : importer === 'tekmetric' ? [...reviewNotes, ...await reviewTekmetric(context.storage.database, plan)] : []
   if (importer !== 'tekmetric') {
     const native = await assetTargets.list(context.storage.database, context.destination)
-    for (const effect of plan.entries.flatMap(entry => entry.effects)) {
-      const identifier = String((effect.value as Record<string, Json>).identifier).toLowerCase()
-      if (native.some(row => row.targetId !== effect.targetId && String((row.value as Record<string, Json>).identifier).toLowerCase() === identifier))
-        reject('IMPORT_DUPLICATE_IDENTIFIER', 'A vehicle on file already uses an imported plate or VIN.')
-    }
+    checkIdentifiers(plan.entries, native)
+    if (mitchell) await checkMitchellReview(context.storage.database, plan, native)
   }
   await authorize(context.storage.database, actor, authority)
-  return { plan, context, name: isWorkbook ? shopmonkey.name : importer === 'tekmetric' ? tekmetric.name : kitName, notes }
+  return { plan, context, name: isWorkbook ? shopmonkey.name : mitchell ? mitchellName : importer === 'tekmetric' ? tekmetric.name : kitName, notes }
 }
 
 function links(plan: ImportPreview['plan']) {
   // The workbook identifies the customer by name on the vehicle row.
-  return plan.namespace === shopmonkey.namespace ? [] : sourceLinks(plan)
+  return plan.namespace === shopmonkey.namespace ? [] : plan.namespace === mitchellBinding.namespace ? mitchellLinks(plan) : sourceLinks(plan)
 }
 
 /** SELECT-only, including Base's current-authority fences. */
-export async function preview(db: D1Database, actor: ImportActor, input: ImportInput | WorkbookInput, authority: ImportAuthority): Promise<ImportPreview> {
+export async function preview(db: D1Database, actor: ImportActor, input: MoveInInput | WorkbookInput, authority: ImportAuthority): Promise<ImportPreview> {
   const { plan, name, notes } = await prepare(db, actor, input, authority)
   return { name, fingerprint: plan.fingerprint, counts: plan.counts, diagnostics: [...plan.diagnostics, ...notes], links: links(plan), plan }
 }
@@ -155,8 +204,8 @@ function jobId(id: unknown): asserts id is string {
 }
 
 async function jobContext(db: D1Database, actor: ImportActor, id: string, authority: ImportAuthority) {
-  const row = await db.prepare('SELECT destination,namespace,mapping_version FROM ik_jobs WHERE id=?')
-    .bind(id).first<{ destination: string; namespace: string; mapping_version: string }>()
+  const row = await db.prepare('SELECT destination,namespace,mapping_version FROM ik_jobs WHERE id=? AND principal_id=?')
+    .bind(id, principalId).first<{ destination: string; namespace: string; mapping_version: string }>()
   // Bind a known importer from the local job. Kit independently checks the
   // exact destination, mapping and role principal before returning custody.
   const isTekmetric = row?.destination === tekmetric.destination
@@ -166,6 +215,7 @@ async function jobContext(db: D1Database, actor: ImportActor, id: string, author
     context.namespace = shopmonkey.namespace
     context.mappingVersion = shopmonkey.mappingVersion
   }
+  if (row?.destination === context.destination && row.namespace === mitchellBinding.namespace && row.mapping_version === mitchellBinding.mappingVersion) Object.assign(context, mitchellBinding)
   return context
 }
 
@@ -225,11 +275,27 @@ export async function undo(db: D1Database, actor: ImportActor, id: string, autho
   }
 }
 
-/** Continue from retained custody without re-uploading snapshots. */
+export async function rollback(db: D1Database, actor: ImportActor, id: string, authority: ImportAuthority) {
+  await authorize(db, actor, authority)
+  jobId(id)
+  const context = await jobContext(db, actor, id, authority)
+  if (context.destination === tekmetric.destination) reject('IMPORT_ROLLBACK', 'Use the customer import journal to continue or undo the import.')
+  return rollbackD1Import(id, context)
+}
+
+/** Continue from retained custody without re-uploading the source. */
 export async function resume(db:D1Database, actor:ImportActor, id:string, authority:ImportAuthority) {
- await authorize(db,actor,authority);jobId(id)
- const context=await jobContext(db,actor,id,authority)
- // The Tekmetric resume door only applies. Every reversal goes through undo's
- // complete-job checks, including after a partial undo.
- return context.destination===tekmetric.destination?applyD1ImportBatches(id,context):resumeD1Import(id,context)
+  await authorize(db, actor, authority)
+  jobId(id)
+  const context = await jobContext(db, actor, id, authority)
+  if (context.destination === tekmetric.destination) return applyD1ImportBatches(id, context)
+  if (context.namespace === mitchellBinding.namespace) {
+    const { job, plan } = await stored(id, context, 'apply')
+    if (['queued', 'applying', 'failed'].includes(job.state)) {
+      const native = await assetTargets.list(db, context.destination)
+      await authorize(db, actor, authority)
+      checkIdentifiers(plan.entries.slice(job.checkpoint), native)
+    }
+  }
+  return resumeD1Import(id, context)
 }

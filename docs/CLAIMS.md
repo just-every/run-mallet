@@ -13,7 +13,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 5 | "takes payment" | `PAY-003` missing | missing |
 | 6 | "brings customers back" | `AUTO-003` missing; `AUTO-004` partial; `ADV-005` partial | partial |
 | 7 | "100% free, open source" | `OPEN-001` done | done |
-| 8 | "alternative to Tekmetric, Shopmonkey and Mitchell 1 Manager SE" | `MOVE-001` partial; `MOVE-002` partial; `MOVE-003` missing | partial |
+| 8 | "alternative to Tekmetric, Shopmonkey and Mitchell 1 Manager SE" | `MOVE-001` partial; `MOVE-002` partial; `MOVE-003` partial | partial |
 | 9 | RO 4127 · VIN decoded · 62,100 mi | `VEH-001` missing; `VEH-002` done | partial |
 | 10 | Inspection · 2 red, 3 yellow · texted to Dana Brooks | `DVI-001` done; `DVI-003` partial; `MSG-001` missing | partial |
 | 11 | Front brakes approved · cabin filter declined → due at 67,000 mi | `ESTIMATE-001` partial; `EST-005` done | partial |

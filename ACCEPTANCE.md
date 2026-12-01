@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 77 | 52 | 152 |
+| Core | 23 | 78 | 51 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 90 | 57 | 170 |
+| Full target | 23 | 91 | 56 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1512,15 +1512,15 @@ Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001, BASE-DATA-
 
 #### MOVE-003 — Mitchell 1 Manager SE move-in
 
-Core · target · **missing** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-1, D-2, D-3 · Register R-9
+Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-1, D-2, D-3 · Register R-9
 
 **Requirement.** Process an owner-supplied native Manager SE database backup with an explicit database/schema adapter and associated media files; use MM Create Data Export File Followup.csv for contact/follow-up data and PDF invoices as labeled source evidence. The database adapter also extracts canned jobs, labor rates, parts pricing/markup tables, shop supply and hazardous-waste fees, inspection checklists where present, vendors with account numbers and inventory with locations, quantities and cost into MOVE-013 setup. The filtered CSV/PDF route is not a substitute for structured repair, recommendation, setup, inventory and balance migration.
 
 **Acceptance.**
 1. Restore an authorized database copy into an isolated extraction tool, preview source counts and map customer/vehicle/RO IDs, invoices, recommendations, balances, canned jobs and inventory; open matching PDF/media evidence and reconcile an open RO at cutover.
 
-**Evidence.** None.
-**Gap.** No Manager SE database extractor, Followup.csv/PDF importer or schema/media mapping.
+**Evidence.** `src/mallet/imports/mitchell1.ts`; `tests/mitchell1-import.test.mjs`
+**Gap.** Reviewed Followup.csv import adds vehicles with their customer name and email. Tests cover bounded apply, rollback, exact original restore and withdrawal on eligible personal erasure. Owner-authorized source proof, native database, PDF/media and full migration acceptance remain pending.
 
 #### MOVE-004 — Shop-Ware move-in
 
