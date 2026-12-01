@@ -91,6 +91,8 @@ test('Fernleaf books service and shares an estimate using its installed profile'
       const overlap = await h.command('job.book', secondVisit, { status: 409 })
       assert.equal(overlap.error, 'DISPATCH_CONFLICT')
       assert.equal((await h.command('job.book', { ...secondVisit, bayId: 'North Crew', technicianId: lead.id }, { status: 409 })).error, 'DISPATCH_CONFLICT')
+      const bay = await h.command('calendar.resourceSave', { name: 'Equipment bench', kind: 'bay', active: true, skills: [] })
+      assert.equal((await h.command('job.book', { ...secondVisit, bayId: bay.id, technicianId: lead.id }, { status: 409 })).error, 'DISPATCH_CONFLICT')
 
       const current = (await h.state()).records.asset.find(asset => asset.id === job.assetId)
       await page.goto(assetUrl)
@@ -136,7 +138,7 @@ test('Fernleaf books service and shares an estimate using its installed profile'
         const recovered = await fresh.state()
         const equipment = recovered.records.asset.find(asset => asset.id === job.assetId)
         assert.equal(equipment.category, 'West Hills')
-        assert.equal(recovered.records.job[0].asset.category, 'East Portland')
+        assert.deepEqual(recovered.records.job[0].asset, job.asset)
         const edited = await fresh.command('asset.update', {
           assetId: equipment.id, version: equipment.version, customerName: current.customerName,
           customerEmail: current.customerEmail, label: 'Irrigation controller with updated label',
