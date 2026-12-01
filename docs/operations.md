@@ -39,6 +39,30 @@ After an erasure, take a new backup and use that instead of an older one. DATA-0
 
 The update keeps the existing owner and accounts. Do not reset the installation, clear database state, rewrite migration history or replace private settings to make an update pass. Setup refusals identify the required repair; follow that repair without discarding shop data. Keep the pre-update backup and source revision until the update is accepted. Review any work recorded after the backup separately before choosing recovery.
 
+## Update a copy with business changes
+
+Keep your business changes on a company branch that shares Git history with the seed. If `origin` is your company's repository, fetch Mallet releases with a separate remote. Run the following once from your company checkout:
+
+```sh
+git remote add upstream https://github.com/just-every/run-mallet.git
+git fetch upstream --tags
+```
+
+Before each upgrade, read [CHANGELOG.md](../CHANGELOG.md), stop the app, save a pre-update archive and commit the intended business changes. Keep the company commit ID, the seed version it was based on and the archive together. Store private settings separately. If local setup changed `src/branding.json`, preserve the intended branding in your adaptation before cleaning up the working tree.
+
+Try the merge on a rehearsal branch in a separate directory. The commands use `v0.1.1` as an example target and assume the current branch contains your company changes:
+
+```sh
+git fetch upstream --tags
+git worktree add -b rehearse-v0.1.1 ../mallet-v0.1.1 HEAD
+cd ../mallet-v0.1.1
+git merge --no-ff --no-edit v0.1.1
+```
+
+Files added under an example or company-specific directory usually merge cleanly. For a conflict, run `git status --short` and inspect both versions of each shared file. Keep the target release's dependency pins and applied migration files together. Bring forward any company behavior that still applies, including setup defaults and validation. Run `git merge --abort` in the rehearsal checkout if you need to start the merge again. Rebuild generated contract views from `CONTRACT.md` if you resolve a contract conflict and refresh the source lock using [AGENTS.md](../AGENTS.md).
+
+Rehearse the data upgrade too. In the same worktree, first check out the recorded pre-update commit, install and restore the matching backup into its empty store using the recovery steps below. Stop that app, switch back to the completed rehearsal branch in the same worktree, then run `rer install`, repeat `rer setup` using its saved owner and port, and run `rer dev`. This exercises the new migrations against restored data while leaving the original installation available. Use a separate loopback port if both installations need to run. Check representative records, saved exports and the company's narrower roles before applying the reviewed merge to the stopped company checkout. A merge rehearsal alone does not test migration or recovery.
+
 ## Recover the pre-update shop in a fresh checkout
 
 Recover the matching pre-update source revision and pre-update backup together. Running old source against the updated database is not a rollback. Stop further writes in the affected installation and keep it intact for investigation and reconciliation.
