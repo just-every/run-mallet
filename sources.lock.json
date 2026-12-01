@@ -2376,7 +2376,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "239c7ab08952d074fb0f5e007017e9c5a596ae7716d7b3dc58af200810a91ede",
+      "sha256": "74bfbf98feb3d9b5de3f41bcf5578d92f34a96a30cdab0932a8b92d1c62f42b0",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2836,7 +2836,7 @@
       "executable": false
     },
     "src/mallet/ui/receivables.ts": {
-      "sha256": "fd4aa334df795605660231e05c721082b4f405577e4cf104b612b83e918bf69a",
+      "sha256": "789ecc0fc0ffb07fe866d63284d047abd51f5c01b8c2ae0ead0f8c4e7ffc217e",
       "executable": false
     },
     "src/mallet/ui/repair-blockers.ts": {

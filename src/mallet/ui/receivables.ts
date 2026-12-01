@@ -29,7 +29,8 @@ export function receivablesPage(s:any,accountId:string,asOf:string,reviewBalance
  const agreementAccounts=new Set(rows(s,'serviceAgreement').map(plan=>creditAccount(s,plan.accountId)))
  const accounts=allAccounts.filter(a=>!a.mergedInto&&(['fleet','business'].includes(a.kind)||agreementAccounts.has(a.id)))
  const selected=allAccounts.find(a=>a.id===accountId)
- const account=accounts.find(a=>a.id===(selected?.mergedInto??selected?.id))
+ const selectedId=creditAccount(s,selected?.id)
+ const account=accounts.find(a=>a.id===selectedId)
  let body='<p><a href="/app/accounts?manage=all">Customer accounts</a> · <a href="/app/deposits">Deposits & customer credit</a></p><p>Owner-reviewed commercial terms and current account balances. Terms changes never record payment or send a reminder. The current owner separately selects account terms at handover or explicitly consents to a balance email. Checks remain staff-recorded tender until clearance evidence is separately recorded.</p>'
  body+='<form method="get" action="/app/receivables">'+select('Commercial account','accountId',[['','Choose an account'],...accounts.map(a=>[a.id,a.name] as [string,string])],account?.id??accountId)+field('Age balances at UTC date','asOf','date',asOf,'required')+'<button>Review statement</button></form>'
  const openTasks=balanceReminderReviews(s,accountId).filter(r=>!r.resolution).length

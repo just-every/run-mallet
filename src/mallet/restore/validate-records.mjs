@@ -46,7 +46,7 @@ export async function validateRecords({ table, rejectIf, index }) {
    lag(${j('period')}) OVER (PARTITION BY plan.id ORDER BY ${j('period')}) AS previous
   FROM ${records} r JOIN ${records} plan ON plan.kind='serviceAgreement' AND plan.id=${j('agreementId')}
   WHERE r.kind='serviceAgreementDraft'
- ) WHERE period IS NOT coalesce(strftime('%Y-%m',previous||'-01','+1 month'),firstPeriod)`)
+ ) WHERE period IS NOT CASE WHEN previous IS NULL THEN firstPeriod ELSE strftime('%Y-%m',previous||'-01','+1 month') END`)
  await reference('serviceAgreementRedemption','agreementId','serviceAgreement',true,agreementScope+` AND EXISTS(SELECT 1 FROM json_each(target.value,'$.assetIds') a WHERE a.value=${j('assetId')})`)
  await reference('serviceAgreementRedemption','jobId','job',true,`AND ${j('assetId','target')}=${j('assetId')}`)
  await check('serviceAgreementRedemption','service_agreement_redemption_shape',ownerRecord+` OR ${type('assetId')} IS NOT 'text' OR ${month('period')} OR ${j('period')}<>substr(${j('at')},1,7)`)
