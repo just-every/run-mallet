@@ -7,7 +7,7 @@ import {customerIntakePage} from './ui/intake-forms'
 import {page} from './ui/shell'
 import {signedIntakeDocument,signedIntakeMail} from './intake-form-copy'
 const privateResponse=(response:Response)=>{response.headers.set('cache-control','no-store');response.headers.set('referrer-policy','same-origin');response.headers.set('x-robots-tag','noindex, nofollow');return response}
-const unavailable=async(status=404)=>privateResponse(await page('Intake link unavailable','<section class="card"><p>This private intake link is unavailable. Ask your shop for a new link or paper form.</p></section>',undefined,status,{heading:false,customerBrand:true}))
+const unavailable=async(status=404)=>privateResponse(await page('Intake link unavailable','<section class="card"><p>This private intake link is unavailable. Ask your shop for a new link or paper form.</p></section>',undefined,status,{heading:false,brandActions:true}))
 export async function createIntakeFormLink(env:Bindings,actor:Actor,authority:Authority,input:any){
  const row=await execute(env.DB,actor as any,'intakeForm.create',input,authority),token=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').replaceAll('=',''),guard=assertion(authority.sql,authority.params)
  await env.DB.batch([env.DB.prepare(guard.sql).bind(...guard.params!),env.DB.prepare('INSERT INTO mallet_intake_form_links(form_id,token_hash) VALUES(?,?)').bind(row.id,await digest(token)),env.DB.prepare('DELETE FROM mallet_assert')]);return {...row,url:env.AUTH_ORIGIN+'/intake/'+token}
@@ -31,7 +31,7 @@ export async function intakeFormResponse(request:Request,original:Bindings):Prom
   const opened=doc.receipt&&request.method==='GET'?await execute(env.DB,actor,'intakeForm.copyAccess',{formId:doc.id},authority):doc
   if(url.searchParams.get('download')==='json'&&doc.receipt)return privateResponse(new Response(JSON.stringify(doc.receipt,null,2),{headers:{'content-type':'application/json','content-disposition':'attachment; filename="signed-intake.json"'}}))
   if(url.searchParams.get('download')==='1'&&doc.receipt)return privateResponse(new Response(signedIntakeDocument(doc.receipt),{headers:{'content-type':'text/html; charset=utf-8','content-disposition':'attachment; filename="signed-intake.html"'}}))
-  return privateResponse(await page(doc.receipt?'Signed intake copy':'Complete your intake',customerIntakePage(opened,url.pathname),undefined,200,{customerBrand:true}))
+  return privateResponse(await page(doc.receipt?'Signed intake copy':'Complete your intake',customerIntakePage(opened,url.pathname),undefined,200,{brandActions:true}))
  }
  if(request.headers.get('origin')!==env.AUTH_ORIGIN||request.headers.get('sec-fetch-site')==='cross-site')return unavailable(403)
  try{
@@ -45,6 +45,6 @@ export async function intakeFormResponse(request:Request,original:Bindings):Prom
     result=await execute(env.DB,actor,'intakeForm.copyOutcome',{formId:doc.id,status:outcome.status,provider:outcome.provider??String(env.MAIL_PROVIDER??'mail')},authority)
    }
   }
-  return privateResponse(await page(result.receipt?'Signed intake copy':'Complete your intake',customerIntakePage(result,url.pathname),undefined,result.lastErrors.length?422:200,{customerBrand:true}))
- }catch(error){if(error instanceof MalletError)return error.status===404?unavailable():privateResponse(await page('Could not save intake','<section class="card"><p>The intake changed or could not be saved. Reload your link and review the saved draft.</p></section>',undefined,error.status,{customerBrand:true}));throw error}
+  return privateResponse(await page(result.receipt?'Signed intake copy':'Complete your intake',customerIntakePage(result,url.pathname),undefined,result.lastErrors.length?422:200,{brandActions:true}))
+ }catch(error){if(error instanceof MalletError)return error.status===404?unavailable():privateResponse(await page('Could not save intake','<section class="card"><p>The intake changed or could not be saved. Reload your link and review the saved draft.</p></section>',undefined,error.status,{brandActions:true}));throw error}
 }

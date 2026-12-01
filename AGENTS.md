@@ -121,11 +121,12 @@ flags, private state, deployment inputs and remote limitations.
 
 Use the [Atlas Robotics example](examples/atlas-robotics/) to locate the register setting, setup branding and intake template extension points. Follow [Backups, updates and recovery](docs/operations.md#update-a-copy-with-business-changes) before merging a seed release into a company branch. Verify recovery using the company source revision and an empty checkout. [People and roles](docs/people-and-agents.md#invite-your-team) includes separate local member sign-in and the checks to run before reopening a shop.
 
-## Work on this foundation
+## Work on Mallet
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and silent development
-mail suppression. It has no product domain or background jobs.
+Mallet's workshop handlers, pages and portability policy live in `src/mallet/`.
+Use `CONTRACT.md` and the existing native journeys in `tests/` when changing
+workshop behavior. The app uses Base owner/operator auth, D1 and silent
+development mail suppression.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

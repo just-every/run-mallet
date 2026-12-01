@@ -1,6 +1,5 @@
-import {assetTypes,assetType,assetTypeName,specificationFields,specificationLabels} from '../asset-types'
+import {assetTypes,assetType,assetTypeName,serviceLocationLabel,specificationFields,specificationLabels} from '../asset-types'
 import {box,e,field,form,hidden,select} from './common'
-import {serviceLocationLabel} from '../workshop'
 export function assetFormFields(a:any={},type=assetType(a)){
  const specification=a.specifications??{}
  return `<div class="fields">${field('Customer name','customerName','text',a.customerName,'required maxlength="200"')}${field('Customer email','customerEmail','email',a.customerEmail)}${field(type==='vehicle'?'Vehicle':'Asset label','label','text',a.label,'required maxlength="200"')}${field(type==='vehicle'?'Plate or VIN':'Serial or identifier','identifier','text',a.identifier,'required maxlength="100"')}${serviceLocationLabel?field(serviceLocationLabel,'serviceLocation','text',a.serviceLocation,'maxlength="200"'):''}${specificationFields[type as keyof typeof specificationFields].map(key=>field(specificationLabels[key],'spec:'+key,'text',specification[key],'maxlength="'+(key==='components'||key==='accessories'?2000:200)+'"')).join('')}</div>${a.id&&!a.assetType?select('Asset type','assetType',assetTypes,type):hidden('assetType',type)}`

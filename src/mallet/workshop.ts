@@ -9,9 +9,6 @@ import { approval, bump, event, expectVersion, fail, find, put, rows, selfApprov
 import { assertQualityReady } from './quality'
 import { quantity } from './money'
 import { authorizedCap, estimateForWork } from './supplement-scope'
-import registerSettings from './register-settings.json'
-
-export const serviceLocationLabel = registerSettings.serviceLocationLabel.trim()
 
 export function instant(value: unknown, label: string) {
   const raw = text(value, label, 40)
@@ -141,7 +138,7 @@ export function assetHistory(s: State, assetId: string) {
   const ids = new Set(jobs.map(j => j.id))
   return { asset, jobs, estimates: rows(s, 'estimate').filter(e => ids.has(e.jobId)), invoices: rows(s, 'invoice').filter(i => ids.has(i.jobId)), events: rows(s, 'event').filter(e => e.assetId === asset.id || ids.has(e.jobId)).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id)) }
 }
-const csvCell = (value: unknown) => { const raw = String(value ?? ''), safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return `"${safe.replace(/"/g, '""')}"` }
+const csvCell = (value: unknown) => { const raw = String(value ?? ''), safe = /^\s*[=+\-@＝＋－＠]|^[\t\r\n]/u.test(raw) ? `'${raw}` : raw; return `"${safe.replace(/"/g, '""')}"` }
 const csvRows = (data: unknown[][]) => data.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
 
 export function assetRegister(s: State, query = '') {

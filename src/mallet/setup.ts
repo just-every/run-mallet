@@ -1,3 +1,4 @@
+import branding from '../branding.json'
 import {firstRunResponse as baseFirstRunResponse,needsFirstRun} from '../base/setup'
 import {identity,originGuard,HttpError} from './auth'
 import {execute,MalletError} from './model'
@@ -27,7 +28,7 @@ export async function firstRunResponse(request:Request,bindings:any,auth:any,opt
    return redirect()
   }
   const taxSetup=`<h2>Sales tax (optional)</h2><p>You can set this later in Shop tax. New estimates and invoices wait for a saved policy.</p>${taxFields(undefined,'',false)}`
-  const response=await page('Finish setup',`<section class="card"><p>Confirm your owner account to open Mallet.</p><p>${e(session.operator.email)}</p><p>Protect your owner account: <a href="/app/security?returnTo=%2Fsetup">enrol your own authenticator app or passkey</a>. You can require one for everyone later in Security; it starts optional.</p><form method="post" action="/setup"><label>Your name<input name="displayName" required maxlength="120" autocomplete="name" value="${e(actor.name)}"></label><p><label class="check"><input type="checkbox" name="confirm" value="yes" required> I confirm this owner account is ready to use.</label></p><button>Finish setup</button>${taxSetup}</form><p><a href="/restore">Restore a workshop backup before finishing setup</a></p></section>`)
+  const response=await page('Finish setup',`<section class="card"><p>Confirm your owner account to open ${e(branding.name)}.</p><p>${e(session.operator.email)}</p><p>Protect your owner account: <a href="/app/security?returnTo=%2Fsetup">enrol your own authenticator app or passkey</a>. You can require one for everyone later in Security; it starts optional.</p><form method="post" action="/setup"><label>Your name<input name="displayName" required maxlength="120" autocomplete="name" value="${e(actor.name)}"></label><p><label class="check"><input type="checkbox" name="confirm" value="yes" required> I confirm this owner account is ready to use.</label></p><button>Finish setup</button>${taxSetup}</form><p><a href="/restore">Restore a workshop backup before finishing setup</a></p></section>`,undefined,200,{brandActions:true})
   return request.method==='HEAD'?new Response(null,response):response
  } catch(error) {
   if(error instanceof HttpError&&error.status===401)return new Response(null,{status:303,headers:{location:'/signin?returnTo=%2Fsetup','cache-control':'no-store'}})

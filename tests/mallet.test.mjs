@@ -836,8 +836,12 @@ test('ASSET-001: service location survives edits and restore and the register re
  await shopSetup(h)
  const member=await h.person('nina@example.test')
  const robot=await h.command('asset.create',{customerName:'North Warehouse',label:'Atlas lift robot',identifier:'AR-92',assetType:'equipment',specifications:{model:'Lift 200'},serviceLocation:'BER-Marienfelde Hall 2'})
- const other=await h.command('asset.create',{customerName:'South Warehouse',label:'Other stock robot',identifier:'AR-93',serviceLocation:'=BER-Marienfelde Hall 2'})
- await booking(h,{asset:robot,technicianId:member.id})
+ const other=await h.command('asset.create',{customerName:'South Warehouse',label:'Other stock robot',identifier:'AR-93',serviceLocation:'＝BER-Marienfelde Hall 2'})
+ const {job}=await booking(h,{asset:robot,technicianId:member.id})
+ const {job:otherJob}=await booking(h,{asset:other,bayId:'Bay 2'})
+ assert.equal(job.asset.serviceLocation,robot.serviceLocation)
+ assert.match(await (await h.request('/app/jobs/'+job.id,{as:member.cookie})).text(),/BER-Marienfelde Hall 2/)
+ assert.equal((await h.request('/app/jobs/'+otherJob.id,{as:member.cookie})).status,404)
  const register=await h.request('/app/customers?q=ber-marienfelde+lift');assert.equal(register.status,200)
  const html=await register.text();assert.match(html,/AR-92/);assert.doesNotMatch(html,/AR-93/)
  const scoped=await (await h.request('/app/customers?q=ber-marienfelde',{as:member.cookie})).text()
@@ -845,16 +849,57 @@ test('ASSET-001: service location survives edits and restore and the register re
  const exportResponse=await h.request('/api/mallet/assets.csv');assert.equal(exportResponse.status,200)
  assert.match(exportResponse.headers.get('content-disposition'),/mallet-asset-register\.csv/)
  const exported=await exportResponse.text()
- assert.match(exported,/"Service location"/);assert.match(exported,/"'=BER-Marienfelde Hall 2"/)
+ assert.match(exported,/"Service location"/);assert.match(exported,/"'＝BER-Marienfelde Hall 2"/)
  assert.equal((await h.request('/api/mallet/assets.csv',{as:member.cookie})).status,403)
- const changed=await h.command('asset.update',{assetId:other.id,version:other.version,customerName:other.customerName,label:'Renamed stock robot',identifier:other.identifier})
+ assert.equal((await h.request('/api/mallet/assets.csv',{as:''})).status,401)
+ assert.equal((await h.request('/api/mallet/assets.csv',{headers:{'sec-fetch-site':'cross-site'}})).status,403)
+ const current=await h.state(),otherNow=current.records.asset.find(a=>a.id===other.id),robotNow=current.records.asset.find(a=>a.id===robot.id)
+ const changed=await h.command('asset.update',{assetId:other.id,version:otherNow.version,customerName:other.customerName,label:'Renamed stock robot',identifier:other.identifier})
  assert.equal(changed.serviceLocation,other.serviceLocation)
+ const cleared=await h.command('asset.update',{assetId:robot.id,version:robotNow.version,customerName:robot.customerName,customerEmail:robot.customerEmail,label:robot.label,identifier:robot.identifier,serviceLocation:''})
+ assert.equal(cleared.serviceLocation,'')
+ assert.equal((await h.state()).records.job.find(j=>j.id===job.id).asset.serviceLocation,robot.serviceLocation)
  const backup=await archive(h),fresh=await installation({bindings:{OWNER_EMAIL:'recovery@example.test'}})
  try{
   await restore(fresh,backup)
-  assert.equal((await fresh.state()).records.asset.find(a=>a.id===robot.id).serviceLocation,robot.serviceLocation)
+  const recovered=(await fresh.state()).records,source=(await h.state()).records
+  assert.deepEqual(recovered.asset,source.asset)
+  assert.deepEqual(recovered.job,source.job)
+  assert.equal((await fresh.request('/api/mallet/assets.csv',{as:h.owner})).status,401)
   assert.equal(await (await fresh.request('/api/mallet/assets.csv')).text(),await (await h.request('/api/mallet/assets.csv')).text())
  }finally{await fresh.close()}
+}))
+
+test('DATA-001: malformed archived service locations are refused without restoring any assets',()=>run(async h=>{
+ const asset=await h.command('asset.create',assetInput('invalid-location'))
+ const db=await h.mf.getD1Database('DB')
+ await db.prepare("UPDATE mallet_records SET value=json_set(value,'$.serviceLocation',json('{}')) WHERE kind='asset' AND id=?").bind(asset.id).run()
+ const backup=await archive(h),fresh=await installation()
+ try{
+  const result=await restore(fresh,backup,{status:409})
+  assert.match(JSON.stringify(result),/mallet_graph:asset_service_location/)
+  assert.equal((await fresh.state()).records.asset,undefined)
+ }finally{await fresh.close()}
+}))
+
+test('ASSET-001: asset search pages are bounded and the CSV includes every matching and nonmatching asset',()=>run(async h=>{
+ await shopSetup(h)
+ const db=await h.mf.getD1Database('DB')
+ const assets=Array.from({length:52},(_,i)=>{
+  const n=String(i+1).padStart(2,'0')
+  return {id:'asset-'+n,version:1,customerName:'Warehouse',label:'Robot '+n,identifier:'ATLAS-'+n,visits:[],serviceLocation:i<51?'Hall North':'Hall South'}
+ })
+ await db.batch(assets.map(a=>db.prepare("INSERT INTO mallet_records(kind,id,revision,value) VALUES('asset',?,1,?)").bind(a.id,JSON.stringify(a))))
+ const page=async suffix=>await (await h.request('/app/customers?type=equipment&q=hall+north'+suffix)).text()
+ const first=await page('')
+ assert.equal((first.match(/href="\/app\/assets\/asset-/g)??[]).length,50)
+ assert.match(first,/type=equipment&amp;q=hall\+north&amp;page=2/)
+ const second=await page('&page=2')
+ assert.match(second,/ATLAS-51/)
+ assert.doesNotMatch(second,/ATLAS-01|ATLAS-52/)
+ const csv=await (await h.request('/api/mallet/assets.csv')).text()
+ assert.equal(csv.trimEnd().split('\r\n').length,53)
+ assert.match(csv,/ATLAS-52/)
 }))
 
 test('GOV-001: people form invites a scoped member through native auth',()=>run(async h=>{

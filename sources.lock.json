@@ -580,7 +580,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "20b84c212db23a961533cc361d2d96dd6f62e536c4e7c3bd7133b673bdf5ae55",
+      "sha256": "91b41d1367e9c5b47ae83a6e25f604c632d52c1ceb1bcca68655810838d9b074",
       "executable": false
     },
     "base-copies.json": {
@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "4994c9630307619681d409c5b550853a3ece2ae47877c78a258bc7c8f20491c5",
+      "sha256": "c5b4a3605daa3117c30bbb2e60c61e2e25d6cb119cca8cd88e8f94d18e07b0f8",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -696,7 +696,7 @@
       "executable": false
     },
     "docs/operations.md": {
-      "sha256": "015aeb9edbe3aa82bbc40d97f5d065b6b7c232021dff1ed2204c9bbd47dbada3",
+      "sha256": "fee08127858030a3d7d76a1610692a1f34f374c16d8b8900a25903bfe65648f9",
       "executable": false
     },
     "docs/people-and-agents.md": {
@@ -796,7 +796,7 @@
       "executable": false
     },
     "examples/atlas-robotics/README.md": {
-      "sha256": "02c3f735016396d21842e30e49118475f8f4845ef1c7446e7daf2261473e20e2",
+      "sha256": "598095a7ac8537e615749155e78bcda10066a6fcc1b18cd590dd4f0581344374",
       "executable": false
     },
     "examples/atlas-robotics/register-settings.json": {
@@ -1736,7 +1736,7 @@
       "executable": false
     },
     "src/mallet/asset-types.ts": {
-      "sha256": "263c606df448df3ca26621d57653305a1302011cd82e2794471578b7f10e5f65",
+      "sha256": "3e2c280612b783d45b62ca8206970f658500a4e217142cccaab48b7dd921fbfd",
       "executable": false
     },
     "src/mallet/assistant-door.ts": {
@@ -1968,7 +1968,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "f6794669d7b19fc3d65c37cfb31e793ab118efb65391e1ac7550a04872f26cbe",
+      "sha256": "03f71dcb5f7ae7a23c918fd9cb304790f28299cdd28f1bedf13024900f032ddf",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2044,7 +2044,7 @@
       "executable": false
     },
     "src/mallet/intake-form-door.ts": {
-      "sha256": "44b52dc4ce55728e47f8ee20979db70e91ba2f1d92c6eef5da17952a83468c39",
+      "sha256": "3f21c16201e415c161b903308612f9a607d2d1ec07ad55993c8cd959a145d56e",
       "executable": false
     },
     "src/mallet/intake-forms.ts": {
@@ -2396,7 +2396,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "ece15b4b125521a66779074a4d9ff5f1356b269ae55dab65fb2e8d9227e9d20f",
+      "sha256": "e532effca9de7f5260883253c6b01ba14c82e43ac649c65ce0ce1b08ee3c48dc",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2500,7 +2500,7 @@
       "executable": false
     },
     "src/mallet/setup.ts": {
-      "sha256": "38d6df9ac5a8c72c59d97ffba1b69f9306f7e8bdadc105b0d6028cb2a0b2639d",
+      "sha256": "bf9f56fbb9a1f07a198744eeb27da746e7aa25189c2ab222c2f51cc465f73192",
       "executable": false
     },
     "src/mallet/special-parts.ts": {
@@ -2672,7 +2672,7 @@
       "executable": false
     },
     "src/mallet/ui/asset-types.ts": {
-      "sha256": "b63a89c72a390ac1026cfda413ce1c6e78029f9d1a6964a1248862c2ebc94932",
+      "sha256": "569d945621cde1dee84f85d1429532ff49e037a504f8de2b2ea4c11672a02f31",
       "executable": false
     },
     "src/mallet/ui/assistants.ts": {
@@ -2900,7 +2900,7 @@
       "executable": false
     },
     "src/mallet/ui/shell.ts": {
-      "sha256": "2c02604c5be6ba0e5ea8edf561cef58947677481fe2b4ceecff5f93c365d3bde",
+      "sha256": "49ccabc3107db63785f3f6d10e4b61ba896a5f9a3e16eba9a7158c3c009394d8",
       "executable": false
     },
     "src/mallet/ui/special-parts.ts": {
@@ -2964,7 +2964,7 @@
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
-      "sha256": "c58ac65ab731dfdfb82895cd66ecb0c5ba36abfdd4f69daf9a4900546c10b582",
+      "sha256": "dc765684578a6c6965f45323c6af95e66e80202f468a3b087cbdbb7d80ce66c0",
       "executable": false
     },
     "src/mallet/waitlist-door.ts": {
@@ -3000,7 +3000,7 @@
       "executable": false
     },
     "src/mallet/workshop.ts": {
-      "sha256": "0db6f0748c6f2df9e1a2a411507fcc2fa540c7d231f7a98b3d1240e654a0739b",
+      "sha256": "bed4e36ba498027943b2ba25d30dbd3aeffc578d175b9eb2e98622ed329fab60",
       "executable": false
     },
     "src/modules/agent-door/admission.ts": {
@@ -5496,7 +5496,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "fb41e1e38c46017b1e3e3590fea7305c24ae2a198364e6c37cdc3eaf7931359b",
+      "sha256": "c713afea75ee9c1126ec31d474f720c57279356470758af759d5b810e9fb2244",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5504,7 +5504,7 @@
       "executable": false
     },
     "tests/media.test.mjs": {
-      "sha256": "309e6516c39012998b1f0b63192f68e0453ba9e9626b8315bcc0e6e747d3d18c",
+      "sha256": "d55a0c708d18c90f5f31eb9055bfd1b0c551c88e18127841ff92a871071d4399",
       "executable": false
     },
     "tests/open-source-journey.mjs": {

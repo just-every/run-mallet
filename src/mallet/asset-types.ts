@@ -1,4 +1,7 @@
 import {choice,fail,object,text,type Row} from './model'
+import registerSettings from './register-settings.json'
+
+export const serviceLocationLabel = registerSettings.serviceLocationLabel.trim()
 export const assetTypes=[['vehicle','Vehicle'],['bicycle','Bicycle'],['equipment','Equipment'],['device','Device']] as [string,string][]
 export const assetType=(asset:any):string=>asset.assetType??'vehicle'
 export const assetTypeName=(asset:any)=>!asset.assetType?'Legacy asset':assetTypes.find(([id])=>id===assetType(asset))?.[1]??'Vehicle'
@@ -13,7 +16,7 @@ export function typedAssetFields(p:any,previous?:Row){
  return {assetType:type,specifications}
 }
 export function assetSnapshot(asset:any){
- return {customerName:asset.customerName,customerEmail:asset.customerEmail,label:asset.label,identifier:asset.identifier,...(asset.assetType?{assetType:asset.assetType,specifications:structuredClone(asset.specifications??{})}:{})}
+ return {customerName:asset.customerName,customerEmail:asset.customerEmail,label:asset.label,identifier:asset.identifier,...(asset.assetType?{assetType:asset.assetType,specifications:structuredClone(asset.specifications??{})}:{}),...(asset.serviceLocation!==undefined?{serviceLocation:asset.serviceLocation}:{})}
 }
 // Vehicles retain the existing mileage-out gate. Equipment uses observed hours;
 // bicycle and device returns have no invented odometer reading.

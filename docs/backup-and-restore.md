@@ -1,4 +1,4 @@
-A Mallet workshop archive holds portable product data and restores it into a fresh installation on another computer. For a spreadsheet copy of your current register, open **Customers → Download full asset register CSV** as owner. It includes every asset, regardless of the current search, with IDs, contact details, specifications, current service location and visit counts. For full history and original documents and media, keep the workshop archive.
+A Mallet workshop archive holds portable product data and restores it into a fresh installation on another computer. For a spreadsheet copy of your current register, open **Customers → Download full asset register CSV** as owner. It includes every asset, regardless of the current search or page, with IDs, contact details, specifications, current service location and visit counts. Mallet restores from `.rer` archives. The CSV is a reporting download. Spreadsheet-sensitive values receive a leading apostrophe in the CSV and are preserved exactly in the archive.
 
 ## What a backup holds
 

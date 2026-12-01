@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash,randomUUID} from 'node:crypto'
+import {readFile} from 'node:fs/promises'
 import {crc32} from 'node:zlib'
 import {run,booking,archive,restore,installation} from './harness.mjs'
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -205,6 +206,38 @@ test('INTAKE-001: vehicle and device signed custody and actual checklist compari
 test('INTAKE-002 / OPS-001: two templates, retained required-field draft, original signed terms and exact delivered copy with recovery',()=>run(async h=>{const {intakeFormsJourney}=await import('./support/intake-forms-journey.mjs');await intakeFormsJourney(h)}))
 
 test('INTAKE-002: publish two templates, retain phone draft and retrieve original signed copy after terms change at 1440/390',async()=>{const {intakeFormsBrowser}=await import('./intake-forms-browser.mjs');await intakeFormsBrowser()})
+
+test('INTAKE-002: the Atlas template requires a handoff contact and retains the exact signed answer',()=>run(async h=>{
+ const readJson=async path=>JSON.parse(await readFile(path,'utf8'))
+ const [templateInput,branding]=await Promise.all([readJson('examples/atlas-robotics/intake-template.json'),readJson('src/branding.json')])
+ const {shopSetup}=await import('./support/diagnosis-journey.mjs')
+ const {formPost}=await import('./support/intake-forms-journey.mjs')
+ const setup=await (await h.request('/setup')).text()
+ assert.ok(setup.includes(`Confirm your owner account to open ${branding.name}.`))
+ await shopSetup(h)
+ const asset=await h.command('asset.create',{customerName:'Warehouse team',customerEmail:'warehouse@example.test',label:'Atlas lift robot',identifier:'ATLAS-1',assetType:'equipment'})
+ const {job}=await booking(h,{asset})
+ const template=await h.command('intakeForm.publish',templateInput)
+ const form=await h.command('intakeForm.create',{jobId:job.id,version:job.version,templateId:template.id,templateVersion:template.version})
+ const opened=await h.request(new URL(form.url).pathname,{as:''}),page=await opened.text()
+ assert.equal(opened.status,200)
+ assert.ok(page.includes(`<title>Complete your intake · ${branding.name}</title>`))
+ assert.ok(page.includes(templateInput.fields[0].label))
+ const accent=page.match(/<style>([^<]+)<\/style>/)?.[1]
+ assert.ok(accent?.includes(`background:${branding.primaryColor}`))
+ assert.ok(opened.headers.get('content-security-policy').includes(`'sha256-${createHash('sha256').update(accent).digest('base64')}'`))
+ const fields={version:form.version,symptom:'Lift arm stalls',typedName:'Warehouse operator',consent:'yes',action:'sign'}
+ await formPost(h,form.url,fields,{status:422})
+ const draft=(await h.state()).records.intakeForm[0]
+ assert.deepEqual(draft.lastErrors,['isolation_contact'])
+ assert.equal(draft.receipt,null)
+ const contact='Shift lead at the inbound desk'
+ await formPost(h,form.url,{...fields,version:draft.version,isolation_contact:contact})
+ const signed=(await h.state()).records.intakeForm[0].receipt
+ assert.equal(signed.answers.isolation_contact,contact)
+ assert.equal(signed.template.storageTerms,templateInput.storageTerms)
+ assert.equal(signed.template.teardownTerms,templateInput.teardownTerms)
+}))
 
 
 test('INTAKE-003 / OPS-001: private after-hours request, exact diagnostic consent, advisor-confirmed match, duplicate refusal and recovery',()=>run(async h=>{const {checkInRecoveryJourney}=await import('./support/check-in-journey.mjs');await checkInRecoveryJourney(h)}))

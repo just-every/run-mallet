@@ -12,7 +12,7 @@ cp examples/atlas-robotics/register-settings.json src/mallet/register-settings.j
 rer dev
 ```
 
-The branding file supplies setup's application-name and color defaults. Commit the two applied files on your company branch so a recovery checkout gets them. The stock checked-in register configuration leaves the extra input hidden. With Atlas settings, go to **Customers → New repair order**, choose **Equipment** and enter a serial, model and **Warehouse deployment site**, for example `BER-Marienfelde Hall 2`. The field stores the current site on the asset. The Customers search matches it, and the owner's full register CSV exports it under the stable **Service location** header.
+The branding file supplies setup's application-name and color defaults. The name appears in the workshop and in customer intake. Setup and customer intake use the brand color for their actions. Refresh the source lock with `node scripts/edition-authoring/cli.mjs lock` and commit it with the two applied files on your company branch so a recovery checkout gets them. The stock checked-in register configuration leaves the extra input hidden. With Atlas settings, go to **Customers → New repair order**, choose **Equipment** and enter a serial, a model, a customer copy email and a **Warehouse deployment site**, for example `BER-Marienfelde Hall 2`. The field stores the current site on the asset. Booked visits keep the site they were booked with. The Customers search matches the current site, and the owner's full register CSV exports it under the stable **Service location** header.
 
 ## Publish the customer workflow
 
@@ -24,7 +24,7 @@ isolation_contact | Warehouse contact for battery isolation and handoff | requir
 
 The JSON object is also the input to the existing `intakeForm.publish` command. Publish once and choose that template when creating the repair's private customer intake link. The link shows Atlas's name, green actions and robot service terms. Customers can save a draft and must name a handoff contact before signing. The receipt freezes the terms. It records the contact for a technician to coordinate with. Confirm isolation on site using the team's existing procedure.
 
-This example uses Mallet's current USD invoice model. Leave tax pending for the synthetic intake and technician walkthrough. Use the company's own accounting workflow for Berlin billing.
+This example uses Mallet's current USD estimate and invoice model. You can leave Shop tax pending for the intake alone. To rehearse authorized technician work in a disposable installation, save a synthetic test tax rate in **Shop tax** first. Mallet requires a saved policy to prepare an estimate, which the owner must approve and record as customer-authorized before the technician can record work. Use the company's own accounting workflow for Berlin billing.
 
 ## Staff, exports and upgrades
 

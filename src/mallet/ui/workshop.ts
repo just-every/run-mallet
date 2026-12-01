@@ -1,9 +1,10 @@
 import {assetType,assetTypeName} from '../asset-types'
 import {assetFormFields,assetDetails,assetEdit,assetTypePicker} from './asset-types'
-import {e,field,select,form,box,rows,badge,status,join,when,person,initials,role,type Names} from './common'
+import {e,field,hidden,select,form,box,rows,badge,status,join,when,person,initials,role,type Names} from './common'
 import {repair} from './repair'
 import {human,type Actor} from '../auth'
-import {assetRegister,serviceLocationLabel} from '../workshop'
+import {assetRegister} from '../workshop'
+import {serviceLocationLabel} from '../asset-types'
 
 // A dense table that becomes stacked rows on phones; each cell carries its column name for that layout.
 const table=(head:string[],body:string[][],extra='')=>`<div class="table${extra?` ${extra}`:''}"><table><thead><tr>${head.map(h=>`<th>${e(h)}</th>`).join('')}</tr></thead><tbody>${body.map(cells=>`<tr>${cells.map((c,i)=>`<td data-label="${e(head[i])}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
@@ -18,14 +19,18 @@ export function repairOrders(state:any,names:Names) {
 }
 
 // The customer register: every vehicle with its owner and visits, and the form that starts a repair order.
-export function customers(state:any,actor:Actor,selected='vehicle',query='') {
+export function customers(state:any,actor:Actor,selected='vehicle',query='',requestedPage=1) {
  const type=['vehicle','bicycle','equipment','device'].includes(selected)?selected:'vehicle'
- const assets=assetRegister(state,query)
+ const matches=assetRegister(state,query),pageSize=50
+ const lastPage=Math.max(1,Math.ceil(matches.length/pageSize)),page=Math.min(requestedPage,lastPage)
+ const assets=matches.slice((page-1)*pageSize,page*pageSize)
  const showLocation=Boolean(serviceLocationLabel)||assets.some(a=>a.serviceLocation)
  const list=assets.length?`<section class="card flush">${table(['Customer','Asset','Identifier',...(showLocation?[serviceLocationLabel||'Service location']:[]),'Visits'],assets.map(a=>[`<span class="strong">${e(a.customerName)}</span><small>${e(a.customerEmail)}</small>`,`<a class="strong" href="/app/assets/${e(a.id)}">${e(a.label)}</a><small>${e(assetTypeName(a))}</small>`,`<span class="mono">${e(a.identifier)}</span>`,...(showLocation?[e(a.serviceLocation??'')]:[]),`${a.visits?.length??0}`]),'register')}</section>`:box('Customers',empty(query?'No assets match this search.':'Your register of customers’ assets starts here.'))
- const search=`<form method="get" action="/app/customers">${field('Search asset register','q','search',query,'maxlength="200"')}<button>Search</button></form>`
+ const search=`<form method="get" action="/app/customers">${hidden('type',type)}${field('Search asset register','q','search',query,'maxlength="200"')}<button>Search</button></form>`
+ const pageLink=(number:number,label:string)=>`<a href="/app/customers?${e(new URLSearchParams({type,q:query,page:String(number)}))}">${label}</a>`
+ const pages=lastPage>1?`<nav aria-label="Asset register pages"><p>${page>1?pageLink(page-1,'Previous page')+' · ':''}Page ${page} of ${lastPage}${page<lastPage?' · '+pageLink(page+1,'Next page'):''}</p></nav>`:''
  const add=human(actor)?box('New repair order',`<p class="muted">Step 1 of 2: add the customer’s asset. You book its visit on the next screen.</p>${assetTypePicker(type)}${form('asset.create',assetFormFields({},type),type==='vehicle'?'Add vehicle':'Add asset')}`,{id:'add'}):''
- return `${actor.role==='owner'?'<p><a href="/app/accounts">Customer and fleet accounts</a> · <a href="/api/mallet/assets.csv">Download full asset register CSV</a></p>':''}<div class="grid wide-left"><div class="col">${box('Find an asset',search)}${list}</div><div class="col">${add}</div></div>`
+ return `${actor.role==='owner'?'<p><a href="/app/accounts">Customer and fleet accounts</a> · <a href="/api/mallet/assets.csv">Download full asset register CSV</a></p>':''}<div class="grid wide-left"><div class="col">${box('Find an asset',search)}${list}${pages}</div><div class="col">${add}</div></div>`
 }
 
 // Exact-revision decisions a person made on prepared work.
