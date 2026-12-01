@@ -18,11 +18,19 @@ Then get Mallet and start it:
 rer dev just-every/run-mallet
 ```
 
-Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-mallet` does both steps in one line. To start it again later, run `cd run-mallet && rer dev`. This checkout pins `@runeditrun/rer` **0.2.50**, Node 22.20.0 and pnpm 10.12.4. The launcher uses the checkout's pinned package and selects its Node runtime. `rer dev` installs dependencies, sets up a local owner and starts the real app automatically. First launch can take several minutes; if interrupted, the same command resumes.
+Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-mallet` does both steps in one line. If you already cloned the branch you want to work on, run `rer dev` at that checkout's root. The launcher uses the RER, Node and pnpm versions pinned in [package.json](package.json). `rer dev` installs dependencies, sets up a local owner and starts the real app automatically. First launch can take several minutes. If a runtime download fails, use the [npm registry fallback](RUN-LOCALLY.md#runtime-downloads) and rerun the same command.
 
 Open the printed `RER_OPEN` link on this computer. It signs you in as the local owner. **The link is a credential: keep it private.** Finish the first-run form at `/setup`, then open `/app`. `RER_READY` is the listener address. Development and demo email is suppressed; no mailbox delivery is needed for this local journey. There are no shared owner credentials to copy.
 
 Stop with `rer dev --stop` or Ctrl-C. For a deliberate installation with your own owner mailbox, run `npx -y @runeditrun/rer install just-every/run-mallet`, then `rer setup` and its prompts from the checkout, then `rer dev`. [RUN-LOCALLY.md](RUN-LOCALLY.md) describes private answers, runtime selection and recovery; `rer describe` shows supported commands.
+
+## Adapt Mallet for a business
+
+Start with the [adaptation guide](ADAPTING.md). It shows where to change the
+installed branding and register wording, add a searchable category to the
+register and its history CSV, and set a default booking duration. The
+[Juniper Legal example](examples/juniper-legal/README.md) uses those settings
+for an employment-law firm's matter intake and consultations.
 
 ## Docs and the run site
 

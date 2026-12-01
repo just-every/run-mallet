@@ -9,6 +9,7 @@ import { approval, bump, event, expectVersion, fail, find, put, rows, selfApprov
 import { assertQualityReady } from './quality'
 import { quantity } from './money'
 import { authorizedCap, estimateForWork } from './supplement-scope'
+import { edition } from './profile'
 
 export function instant(value: unknown, label: string) {
   const raw = text(value, label, 40)
@@ -40,13 +41,22 @@ export function openJob(c: Context, p: any) {
 function assetFields(p: any, previous?: Row) {
   const customerEmail = text(p.customerEmail, 'customerEmail', 254, true)
   if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) fail('INPUT', 'Provide a valid customer email.', null, 400)
-  return { customerName: text(p.customerName, 'customerName'), customerEmail, label: text(p.label, 'label'), identifier: text(p.identifier, 'identifier', 100), ...typedAssetFields(p,previous) }
+  const category = edition.category && p.category !== undefined ? p.category : previous?.category
+  if (edition.category && p.category !== undefined && (typeof category !== 'string' ||
+    (category !== '' && category !== previous?.category && !edition.category.options.includes(category)))) {
+    fail('INPUT', `Select a configured ${edition.category.label}.`, null, 400)
+  }
+  return { customerName: text(p.customerName, 'customerName'), customerEmail, label: text(p.label, 'label'), identifier: text(p.identifier, 'identifier', 100), ...typedAssetFields(p,previous), ...(category === undefined ? {} : { category }) }
 }
+const duplicateIdentifier = edition.registerHome
+  ? `A record with that ${edition.copy.identifier.toLowerCase()} is already on file.`
+  : 'An asset with that identifier is already on file.'
+
 function requireUniqueAsset(c:Context,fields:ReturnType<typeof assetFields>,exceptId?:string){
   const match=assetByIdentifier(c.s,fields.identifier,exceptId)
   if(!match)return
-  if(fields.assetType==='vehicle'&&assetType(match)==='vehicle'&&normalizedVin(fields.identifier))fail('DUPLICATE_VIN','This VIN is already on file.',{assetId:match.id})
-  fail('DUPLICATE','An asset with that identifier is already on file.')
+  if(!edition.registerHome&&fields.assetType==='vehicle'&&assetType(match)==='vehicle'&&normalizedVin(fields.identifier))fail('DUPLICATE_VIN','This VIN is already on file.',{assetId:match.id})
+  fail('DUPLICATE',duplicateIdentifier)
 }
 export const workshop: Handler = (c, command, p) => {
   switch (command) {
@@ -64,18 +74,22 @@ export const workshop: Handler = (c, command, p) => {
       if(asset.vinDecode&&(fields.assetType!=='vehicle'||normalizedVin(fields.identifier)!==asset.vinDecode.vin))fail('VIN_IDENTITY','A decoded vehicle keeps its VIN. Register a separate vehicle for a different VIN.')
       requireUniqueAsset(c,fields,asset.id)
       const row = bump(c.s, 'asset', asset, fields)
-      event(c, command, null, row.id, { before: assetFields(asset), after: fields })
+      event(c, command, null, row.id, { before: assetFields(asset, asset), after: fields })
       return row
     }
     case 'job.book': {
       const asset = find(c.s, 'asset', p.assetId)
       expectVersion(asset, p.version)
-      const plan = slot(p)
+      const minutes = edition.defaultBookingMinutes
+      const endAt = minutes && (p.endAt === undefined || p.endAt === '')
+        ? new Date(Date.parse(instant(p.startAt, 'startAt')) + minutes * 60000).toISOString()
+        : p.endAt
+      const plan = slot({ ...p, endAt })
       requireFree(c, plan)
       const row = put(c.s, 'job', { assetId: asset.id, asset: assetSnapshot(asset), title: text(p.title, 'title'), notes: text(p.notes, 'notes', 4000, true), ...plan, status: 'booked', estimateId: null, invoiceId: null, actuals: [], createdAt: c.now, bookedBy: who(c) })
       if(asset.customerAccountId)put(c.s,'customerBilling',{jobId:row.id,snapshot:customerBillingSnapshot(c.s,asset),by:who(c),at:c.now})
       bump(c.s, 'asset', asset, { visits: [...asset.visits, row.id] })
-      event(c, command, row.id, row.id, plan)
+      event(c, command, row.id, row.id, asset.category === undefined ? plan : { ...plan, category: asset.category })
       return row
     }
     case 'dispatch.prepare': {
@@ -146,5 +160,11 @@ export function assetHistory(s: State, assetId: string) {
 const csvCell = (value: unknown) => { const raw = String(value ?? ''), safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return `"${safe.replace(/"/g, '""')}"` }
 export function assetHistoryCsv(s: State, assetId: string) {
   const history = assetHistory(s, assetId)
-  return [['When', 'Asset', 'Identifier', 'Job', 'Event', 'Actor', 'Details'], ...history.events.map(e => [e.at, history.asset.label, history.asset.identifier, e.jobId ?? '', e.kind, e.actor.name, JSON.stringify(e.data)])].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
+  const columns = ['When', edition.copy.record, edition.copy.identifier, 'Job', 'Event', 'Actor', 'Details']
+  const entries = history.events.map(e => [e.at, history.asset.label, history.asset.identifier, e.jobId ?? '', e.kind, e.actor.name, JSON.stringify(e.data)])
+  if (edition.category) {
+    columns.push(edition.category.label)
+    for (const entry of entries) entry.push(history.asset.category ?? '')
+  }
+  return [columns, ...entries].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
 }

@@ -6,7 +6,8 @@
       "hosted": false,
       "commands": [
         "pnpm run check --profile first-party",
-        "node scripts/contract-docs.mjs check"
+        "node scripts/contract-docs.mjs check",
+        "node --test tests/profile.test.mjs"
       ]
     },
     {

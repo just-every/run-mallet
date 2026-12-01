@@ -1,0 +1,45 @@
+{
+  "registerHome": true,
+  "copy": {
+    "register": "Matter register",
+    "registerIntro": "Employment-law intake for Juniper Legal in Toronto.",
+    "registerEmpty": "Add an inquiry when a prospective client contacts the firm.",
+    "addRecord": "Open matter",
+    "addRecordIntro": "Enter the prospective client and a short matter title. Confirm conflicts in the firm’s existing process before booking a consultation.",
+    "customer": "Client",
+    "customerName": "Client name",
+    "customerEmail": "Client email",
+    "record": "Matter",
+    "recordLabel": "Matter title",
+    "identifier": "Matter reference",
+    "recordDetails": "Matter details",
+    "editRecord": "Edit matter",
+    "saveRecord": "Save matter",
+    "bookings": "Consultations",
+    "booking": "Consultation",
+    "book": "Book consultation",
+    "bookHeading": "Schedule a consultation",
+    "bookingTitle": "Consultation subject",
+    "resource": "Meeting room or video resource",
+    "resourceDefault": "Toronto consultation room",
+    "assignee": "Assigned lawyer",
+    "memberRole": "Lawyer",
+    "adminRole": "Intake manager",
+    "history": "Consultation history",
+    "historyEmpty": "No consultations scheduled.",
+    "historyCsv": "Download matter history CSV",
+    "purpose": "{deployment} is a Toronto employment-law firm. Sign in to the firm’s workspace for matter intake and consultation scheduling."
+  },
+  "category": {
+    "label": "Practice area",
+    "options": [
+      "Wrongful dismissal",
+      "Workplace harassment",
+      "Employment contracts",
+      "Accommodation and leave",
+      "Workplace investigations",
+      "Needs triage"
+    ]
+  },
+  "defaultBookingMinutes": 45
+}
