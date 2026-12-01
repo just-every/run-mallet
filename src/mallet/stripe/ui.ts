@@ -22,13 +22,14 @@ function disputePanel(s:State,invoice:Row) {
   (cases.length?`<ul class="list">${cases.map(dispute=>{
    const overdue=Date.parse(dispute.deadline)<=now
    const status=overdue?badge('Response deadline overdue','red'):badge('Response deadline upcoming')
+   const download=`${path}/disputes/${encodeURIComponent(dispute.id)}/download`
    const approval=dispute.approval
-    ?`<p>Approved by ${e(dispute.approval.by.name)} · ${when(dispute.approval.at)}. <a href="${path}/disputes/${e(dispute.id)}/download">Download approved packet (PDF)</a></p>`
-    :evidence?action('stripe.disputeApprove','','Approve evidence packet',{disputeId:dispute.id,version:dispute.version,handoverId:evidence.handoverId},path)
+    ?`<p>Approved by ${e(dispute.approval.by.name)} · ${when(dispute.approval.at)}. <a href="${download}">Download approved packet (PDF)</a>${dispute.approval.content?' · <a href="'+download+'?format=text">Download text copy</a>':''}</p>`
+    :evidence?action('stripe.disputeApprove','','Approve evidence packet',{disputeId:dispute.id,version:dispute.version,handoverId:evidence.handoverId,evidenceHash:evidence.hash},path)
      :'<p>Waiting for the documented handover with the exact invoice, authorization and quality sign-off.</p>'
-   return `<li class="plain"><strong>${e(dispute.caseReference)}</strong><p>Response due ${when(dispute.deadline,undefined,'today')} · ${status}</p>${approval}</li>`
+   return `<li class="plain"><strong>${e(dispute.caseReference)}</strong><p>Response due <time datetime="${e(dispute.deadline)}">${e(dispute.deadline.slice(0,16).replace('T',' '))} UTC</time> · ${status}</p>${approval}</li>`
   }).join('')}</ul>`:'')+
-  '<p>Send the approved PDF through your processor’s dispute portal.</p>',{id:'chargeback-evidence'})
+  '<p>Send the approved packet through your processor’s dispute portal. The text copy preserves names and wording in any language.</p>',{id:'chargeback-evidence'})
 }
 export function stripeInvoice(s:State,invoice:Row,actor:Actor){
  const ownerId=actor.id,owner=actor.role==='owner'

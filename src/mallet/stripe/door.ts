@@ -48,8 +48,12 @@ export async function stripeResponse(request:Request,original:Bindings):Promise<
    if(download){
     const dispute=disputeCase(state,invoice,download[2])
     if(!dispute.approval)throw new HttpError(409,'dispute_unapproved','Approve the evidence packet before downloading it.')
-    return new Response(request.method==='HEAD'?null:Buffer.from(dispute.approval.pdfBase64,'base64'),{headers:{
-     ...headers,'content-type':'application/pdf','content-disposition':`attachment; filename="mallet-chargeback-${dispute.id}.pdf"`,
+    const plain=url.searchParams.get('format')==='text'
+    if(plain&&!dispute.approval.content)throw new HttpError(404,'not_found','This approved packet is available as a PDF.')
+    const body=plain?dispute.approval.content:Buffer.from(dispute.approval.pdfBase64,'base64')
+    return new Response(request.method==='HEAD'?null:body,{headers:{
+     ...headers,'content-type':plain?'text/plain; charset=utf-8':'application/pdf',
+     'content-disposition':`attachment; filename="mallet-chargeback-${dispute.id}.${plain?'txt':'pdf'}"`,
     }})
    }
    return page('Invoice payment',stripeInvoice(state,invoice,actor),actor,200,{section:'jobs'})
@@ -72,7 +76,9 @@ export async function stripeResponse(request:Request,original:Bindings):Promise<
   if(!(error instanceof HttpError)&&!(error instanceof MalletError))throw error
   if(api)return Response.json({error:error.code,message:error.message,details:error instanceof MalletError?error.details:null},{status:error.status,headers})
   if(error.status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}})
-  const back=error.code==='step_up_required'?'/app/security?returnTo='+encodeURIComponent(path):download?paymentPath(download[1]):invoicePage?path:'/app/stripe'
-  return page('Stripe payment',`<section class="card"><p role="alert">${e(error.message)}</p><p><a href="${e(back)}">${error.code==='step_up_required'?'Confirm your identity':'Return to payment'}</a></p></section>`,actor,error.status,{section:'data'})
+  const confirm=['step_up_required','second_factor_required'].includes(error.code)
+  const payment=download?paymentPath(download[1]):invoicePage?path:'/app/stripe'
+  const back=confirm?'/app/security?stepUp=1&returnTo='+encodeURIComponent(payment+(invoicePage||download?'#chargeback-evidence':'')):payment
+  return page('Stripe payment',`<section class="card"><p role="alert">${e(error.message)}</p><p><a href="${e(back)}">${confirm?'Confirm your identity':'Return to payment'}</a></p></section>`,actor,error.status,{section:'data'})
  }
 }

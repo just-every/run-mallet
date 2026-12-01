@@ -7,15 +7,24 @@ export async function validateStripe({get,each}){
   const invoice=await get('invoice',dispute.invoiceId)
   insist(invoice.jobId===dispute.jobId&&invoice.revision===dispute.invoiceRevision&&['approved','exported'].includes(invoice.status)&&manager(dispute.by)&&Number.isFinite(Date.parse(dispute.at)),'stripe_dispute_invoice')
   const ref=dispute.caseReference,deadline=new Date(dispute.deadline)
-  insist(typeof ref==='string'&&ref===ref.trim()&&ref.length>0&&ref.length<=200&&!/[\r\n\t]/.test(ref)&&!references.has(ref)&&typeof dispute.deadline==='string'&&Number.isFinite(deadline.getTime())&&deadline.toISOString()===dispute.deadline,'stripe_dispute_case')
+  insist(typeof ref==='string'&&ref===ref.trim()&&ref.length>0&&ref.length<=200&&!/[\u0000-\u001f]/.test(ref)&&!references.has(ref)&&typeof dispute.deadline==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\.000Z$/.test(dispute.deadline)&&Number.isFinite(deadline.getTime())&&deadline.toISOString()===dispute.deadline,'stripe_dispute_case')
   references.add(ref)
-  if(dispute.approval===null)continue
+  if(dispute.approval===null){insist(dispute.version===1,'stripe_dispute_version');continue}
   const approved=dispute.approval
-  insist(approved&&manager(approved.by)&&Number.isFinite(Date.parse(approved.at))&&typeof approved.pdfBase64==='string','stripe_dispute_approval')
+  insist(dispute.version===2&&approved&&manager(approved.by)&&Number.isFinite(Date.parse(approved.at))&&typeof approved.pdfBase64==='string','stripe_dispute_approval')
   const handover=await get('handover',approved.handoverId)
-  insist(handover.jobId===dispute.jobId&&handover.invoiceId===invoice.id&&handover.invoice?.revision===invoice.revision,'stripe_dispute_handover')
+  const {value:flow}=await each('flow','jobId',dispute.jobId).next()
+  insist(flow?.collection?.handoverId===handover.id&&handover.jobId===dispute.jobId&&handover.invoiceId===invoice.id&&handover.invoice?.id===invoice.id&&handover.invoice.jobId===dispute.jobId&&handover.invoice.revision===invoice.revision,'stripe_dispute_handover')
   const pdf=Buffer.from(approved.pdfBase64,'base64')
   insist(pdf.toString('base64')===approved.pdfBase64&&pdf.subarray(0,8).toString()==='%PDF-1.4'&&createHash('sha256').update(pdf).digest('hex')===approved.pdfHash,'stripe_dispute_pdf')
+  // Cases approved before the text-copy release keep their original PDF.
+  if('content' in approved||'contentHash' in approved||'evidenceHash' in approved){
+   const prefix=['Mallet chargeback evidence packet',`Processor case: ${ref}`,`Response deadline: ${dispute.deadline}`,
+    `Packet approved by ${approved.by.name} · ${approved.at}`,'',''].join('\n')
+   insist(typeof approved.content==='string'&&approved.content.startsWith(prefix)&&
+    createHash('sha256').update(approved.content).digest('hex')===approved.contentHash&&
+    createHash('sha256').update(approved.content.slice(prefix.length)).digest('hex')===approved.evidenceHash,'stripe_dispute_content')
+  }
  }
  const eventIds=new Set(),operations=new Set()
  for await(const account of each('stripeConnection'))insist(whole(account.sequence,1)&&typeof account.accountId==='string'&&account.currency==='usd'&&typeof account.livemode==='boolean'&&actor(account.by,['owner']),'stripe_connection')

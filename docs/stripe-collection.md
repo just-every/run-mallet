@@ -66,6 +66,19 @@ receipt. PAY-005 inherits webhook transport; MONEY-001 inherits general disputes
 and payout close; BILL-001 inherits recurring agreement authority. None may
 reuse this explicit invoice checkout as permission for an automatic charge.
 
+### Chargeback evidence packets
+
+Open **Chargeback evidence packets** on the invoice payment page. Delegated
+managers can reach it from **Staff workspace** for invoices at their shop.
+Record the reference from the processor portal and enter the deadline in UTC.
+Mallet marks expired deadlines on the same page.
+
+After documented handover, open the evidence preview and approve the packet.
+Mallet includes the invoiced work, original authorized scope and any signed-link
+receipt, both quality sign-offs, and the handover receipt. Download the PDF or
+its exact UTF-8 text copy and submit through the processor's dispute portal.
+Mallet keeps the approved files unchanged.
+
 The committed held-key journey is `./tests/stripe-sandbox.mjs`. It creates its
 invoice and checkout through native authenticated doors, enters Stripe's public
 test card only on the hosted page, reconciles the provider event twice, reads

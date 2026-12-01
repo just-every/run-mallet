@@ -1079,7 +1079,7 @@ Core · target · **partial** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3 · R
 1. Open a provider test dispute on a signed repair, assemble and approve its evidence, then compare a payout with fees/refunds to the shop close report.
 
 **Evidence.** `./tests/mallet.test.mjs`; `./tests/support/disputes-journey.mjs`
-**Gap.** On an issued invoice's payment page, the owner or a delegated shop manager records a processor case and UTC response deadline, sees overdue cases, and approves a downloadable PDF of the exact invoice, customer authorization, quality sign-off and documented handover. The approved PDF is retained byte-for-byte. Provider dispute intake and evidence submission, financing remittances, processor-fee accounting and reconciliation to the net bank deposit remain open. R-8 remains unproved.
+**Gap.** On an issued invoice's payment page, the owner or a delegated shop manager records a processor case and UTC response deadline, sees overdue cases, and approves a downloadable PDF of the exact invoice, customer authorization, quality sign-off and documented handover. Approval binds the reviewed evidence, including the original authorized scope and any signed electronic receipt. The approved PDF and UTF-8 text copy are retained byte-for-byte. Staff submit through the processor's portal. Provider dispute intake and evidence submission, financing remittances, processor-fee accounting and reconciliation to the net bank deposit remain open. R-8 remains unproved.
 
 #### SUBLET-001 — Sublet work and outsourced services
 

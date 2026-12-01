@@ -6,6 +6,8 @@ A backup holds your workshop records: assets, jobs, estimates and their frozen a
 
 Keep backups private. They contain your customers' names and contact details.
 
+Chargeback cases keep their processor reference, UTC response deadline and approval history. The archive preserves the saved PDF and text copy byte for byte, along with the source repair records. The owner's export for the affected customer also includes these records.
+
 ## Download a backup
 
 The owner can download one at any time from **Data & access**: press **Download workshop backup**. You get `workshop.rer`. Your browser saves it outside the `run-mallet` folder, readable by other users. Before you can import it, move it into the folder's `exports/` directory and make it private:

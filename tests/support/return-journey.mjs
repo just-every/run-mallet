@@ -4,8 +4,8 @@ import {qualityReady} from './quality-ready.mjs'
 import {shopSetup} from './diagnosis-journey.mjs'
 import {handoverInput} from './handover-input.mjs'
 import {refuseChangedReturnRevision} from './return-revision.mjs'
-export async function readyInvoice(h,{asset,reviewer,technicianId,free=false,failedQuality=false,onFailed}={}){
- let {job}=await booking(h,{asset,technicianId}),q=await authorise(h,free?await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'labor',description:'Covered no-charge labor',quantity:1,unitCents:0}]}):await estimate(h,job));job=(await h.state()).records.job.find(j=>j.id===job.id)
+export async function readyInvoice(h,{asset,reviewer,technicianId,free=false,failedQuality=false,onFailed,authorize=authorise}={}){
+ let {job}=await booking(h,{asset,technicianId}),q=await authorize(h,free?await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'labor',description:'Covered no-charge labor',quantity:1,unitCents:0}]}):await estimate(h,job));job=(await h.state()).records.job.find(j=>j.id===job.id)
  job=await h.command('work.record',{jobId:job.id,version:job.version,lineId:q.revisions[0].lines[0].id,quantity:1})
  await h.command('job.complete',{jobId:job.id,version:job.version},{status:409})
  if(failedQuality){
