@@ -59,7 +59,7 @@ export async function portalRepairRecords(env:Bindings,request:Request){
   UNION ALL SELECT kind,value FROM vehicles
   UNION ALL SELECT kind,value FROM visits
   UNION ALL SELECT kind,value FROM mallet_records
-   WHERE kind IN ('diagnosis','estimate','flow','inspection','promise','promisePlan','quality')
+   WHERE kind IN ('diagnosis','estimate','flow','inspection','promise','promisePlan','quality','specialPart')
      AND json_extract(value,'$.jobId') IN (SELECT id FROM visits)
   UNION ALL SELECT kind,value FROM mallet_records WHERE kind='promiseSettings' AND EXISTS(SELECT 1 FROM payer)
  `).bind(await digest(token),Date.now()).all<{kind:string;value:string}>()

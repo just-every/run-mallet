@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {heldPolicy} from '../../src/modules/agent-door/conformance/crypto.mjs'
 import {archive,authorise,restore,run} from '../harness.mjs'
+import {portalSignIn} from './portal-journey.mjs'
 
-export async function seedBackorder(h,offset=0) {
+export async function seedBackorder(h,offset=0,customer) {
  const at=hours=>new Date(Date.now()+(offset+hours)*3_600_000).toISOString()
  const suffix=randomUUID().slice(0,8)
- const asset=await h.command('asset.create',{customerName:'Cedar Workshop',customerEmail:'cedar@example.test',label:'Cedar delivery van',identifier:'VAN-'+suffix})
+ let asset=await h.command('asset.create',{customerName:'Cedar Workshop',customerEmail:'cedar@example.test',label:'Cedar delivery van',identifier:'VAN-'+suffix})
+ if(customer)asset=await h.command('customer.linkAsset',{assetId:asset.id,version:asset.version,customerId:customer.id,customerVersion:customer.version,reason:'Reviewed fleet vehicle ownership'})
  let job=await h.command('job.book',{assetId:asset.id,version:asset.version,technicianId:(await h.state()).actor.id,
   title:'Replace front pads',bayId:'Parts Bay '+suffix,startAt:at(4),endAt:at(7)})
  const current=async()=> (await h.state()).records.job.find(row=>row.id===job.id)
@@ -45,7 +47,14 @@ export async function partAlternativesJourney(h) {
   headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},
   body:'confirm=yes&ratePercent=10&partsTaxable=yes&laborTaxable=yes'})
  assert.equal(setup.status,303)
- const fixture=await seedBackorder(h),{at,item,wrong,job,root,promise,part,current,refs,reference,shipTo}=fixture
+ const contact=await h.command('contact.save',{name:'Cedar payer',email:'cedar@example.test',communication:'none'})
+ const customer=await h.command('customer.save',{name:'Cedar Workshop',kind:'business',contactIds:[contact.id],payerId:contact.id,billingContactId:contact.id,taxStatus:'unknown'})
+ const fixture=await seedBackorder(h,0,customer),{at,item,wrong,job,root,promise,part,current,refs,reference,shipTo}=fixture
+ const portal=await portalSignIn(h,contact.email,customer.name)
+ const portalVisit=async()=>{
+  const view=await h.api('/api/mallet/portal/repairs',undefined,{as:portal.cookie})
+  return view.vehicles.flatMap(vehicle=>vehicle.currentRepairs).find(visit=>visit.id===job.id)
+ }
  const good=part.quotes.find(q=>q.itemId===item.id),bad=part.quotes.find(q=>q.itemId===wrong.id),key=await h.command('agent.create',{label:'Backorder advisor',partsSourcing:true})
  const policy=await h.request('/agents/api/policy',{method:'PUT',body:{document:heldPolicy()}})
  assert.equal(policy.status,200,await policy.text())
@@ -74,6 +83,7 @@ export async function partAlternativesJourney(h) {
  assert.equal(purchase.lines[0].itemId,item.id);assert.equal(purchase.lines[0].jobId,job.id)
  assert.equal(purchase.by.attribution.agent.name,key.label)
  assert.equal(supplement.status,'draft');assert.equal(supplement.authorisation,null)
+ assert.equal((await portalVisit()).stage,'approval','The portal reflects the active replacement estimate awaiting approval')
  const replacement=supplement.revisions[0].lines[0]
  assert.deepEqual(replacement.replaces,{estimateId:root.id,revision:1,lineId:root.revisions[0].lines[0].id,quantityMilli:2000})
  assert.equal(replacement.unitCents,2920)
@@ -111,6 +121,7 @@ export async function partAlternativesJourney(h) {
  assert.equal((await planPart()).receivedAt,null)
  const blocked=async()=> (await h.api('/api/mallet/board')).stages.flatMap(s=>s.cards).find(c=>c.jobId===job.id)
  assert.equal((await blocked()).stage,'parts')
+ assert.equal((await portalVisit()).stage,'parts')
  assert.equal((await h.command('work.record',await work(),{status:409})).error,'PART_NOT_RECEIVED')
  assert.equal((await h.command('specialPart.receive',{...partRefs(),partVersion:acknowledged.version,receivedAt:new Date().toISOString(),receiptReference:'Wrong receiving door'},{status:409})).error,'ALTERNATIVE_RECEIVING')
  const bin=await h.command('stock.bin',{code:'RECEIVING',barcode:'RECEIVING'})

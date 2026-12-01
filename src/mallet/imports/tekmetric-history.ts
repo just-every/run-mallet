@@ -18,8 +18,8 @@ async function prepare(db: D1Database, actor: Actor, authority: Authority, raw: 
   const grant = ownerPredicate(actor, authority)
   const capture = tekmetricSource(raw)
   const orderIds = JSON.stringify(capture.orders.map(order => order.id))
-  const vins = JSON.stringify([...new Set(capture.orders.map(order => order.vin).filter(Boolean))])
-  const vehicleIds = JSON.stringify(capture.orders.map(order => order.vehicleId))
+  const vins = JSON.stringify([...new Set([...capture.vehicles.values()].map(vehicle => vehicle.vin).filter(Boolean))])
+  const vehicleIds = JSON.stringify([...new Set([...capture.vehicles.keys(), ...capture.orders.map(order => order.vehicleId)])])
   const [gate, existing, vehicles, source, erased] = await db.batch([
     db.prepare(`SELECT version, CASE WHEN (${grant.sql}) THEN 1 ELSE 0 END AS allowed FROM mallet_meta WHERE id=1`).bind(...grant.params!),
     db.prepare("SELECT value FROM mallet_records WHERE kind='tekmetricOrder' AND id IN (SELECT value FROM json_each(?))")

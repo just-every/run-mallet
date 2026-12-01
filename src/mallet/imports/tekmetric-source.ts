@@ -141,7 +141,7 @@ export function tekmetricSource(raw: unknown) {
   const shopId = orders[0].shopId
   if (orders.some(order => order.shopId !== shopId) || [...vehicles.values()].some(vehicle => vehicle.shopId !== undefined && vehicle.shopId !== shopId))
     reject('TEKMETRIC_SHOP', 'Use a capture from one Tekmetric shop per file.', 400)
-  return { orders, shopId, sourceDigest, capturedAt, original: raw, morePages: typeof capture.totalPages === 'number' && capture.totalPages > 1 }
+  return { orders, vehicles, shopId, sourceDigest, capturedAt, original: raw, morePages: typeof capture.totalPages === 'number' && capture.totalPages > 1 }
 }
 
 /** Same source order across pages or files, independent of VIN enrichment and capture metadata. */

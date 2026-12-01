@@ -700,7 +700,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "0be6e024c7d407c81615b6744fbbb154b22bdef7b6f45704f52e0b1506c0e097",
+      "sha256": "0dc3958c544e70f2c70a122a350eec963cb74e60185ac770606975366c3e9c2c",
       "executable": false
     },
     "docs/operations.md": {
@@ -2080,11 +2080,11 @@
       "executable": false
     },
     "src/mallet/imports/tekmetric-history.ts": {
-      "sha256": "2520d55cf3452c2c625f49aa0332673c845641ad58b2d1c67c2d2a447d012f4f",
+      "sha256": "8f6f9a9bd3ee1c726c277829be16efa9ec38b86ea0012e7471f6807d372312c2",
       "executable": false
     },
     "src/mallet/imports/tekmetric-source.ts": {
-      "sha256": "11b1adf5db37b4d5245e5cdc8af06fc6cc020ec83ecb9a6277adf5c082f59548",
+      "sha256": "d30419418947106d27d364a7f30ba0b69435269da8f69709b6bf23a9acd59b27",
       "executable": false
     },
     "src/mallet/imports/tekmetric.ts": {
@@ -2308,7 +2308,7 @@
       "executable": false
     },
     "src/mallet/portal-session.ts": {
-      "sha256": "62ea18cebf5a9e2aeba91d11c2ca4c9795ac76d7af4a7620bdc1441355207b2a",
+      "sha256": "0b0d1627c452bf0438c6637fe62b8212005d9e2a27d7a691c45733cadc31d7ac",
       "executable": false
     },
     "src/mallet/pricing.ts": {
@@ -2620,7 +2620,7 @@
       "executable": false
     },
     "src/mallet/retention/tekmetric.ts": {
-      "sha256": "07bfe3f388deda30ed68ad1a5c39de406489ff5bafaa7cce2a6e337234bd6755",
+      "sha256": "19ff364404f0360afc84e173d27cdb280a13b0d66d01d22c4851d78685a4370f",
       "executable": false
     },
     "src/mallet/returns.ts": {
@@ -6088,7 +6088,7 @@
       "executable": false
     },
     "tests/support/part-alternatives-journey.mjs": {
-      "sha256": "28fb381bb8d909fb71cc02f47e83552b5f83aa2944e2303eeec4e53129dd913c",
+      "sha256": "68ac683038dc400060cf98b12039b9c0b4535647b77822a9a76c0a294e8661d1",
       "executable": false
     },
     "tests/support/parts-browser.mjs": {
@@ -6296,7 +6296,7 @@
       "executable": false
     },
     "tests/support/tekmetric-history-journey.mjs": {
-      "sha256": "b809831bd1711497918675cad84420edb105b8fb1ea925862d1d29ffb75bec3c",
+      "sha256": "c9adcce8b32d8de48af5da163fcfbf332048b7eec2bc117c4bf6b4a8dccefa5c",
       "executable": false
     },
     "tests/support/tekmetric-import-journey.mjs": {

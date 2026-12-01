@@ -153,5 +153,6 @@ The history links to the first source file for each order when it is available.
 The original preserves all the fields supplied, including any report filters,
 snapshot metadata, job details and vehicle fields outside the search view.
 Files are included in the workshop backup. Eligible customer erasure withdraws
-whole affected files, including shared files, and leaves the permitted service
-and financial history. Import holds protect those shared files.
+whole affected files, including shared files and captures that list the vehicle
+by VIN without one of its orders. Permitted service and financial history stay
+available. Import holds protect those shared files.
