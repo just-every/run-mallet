@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {nativeDoor,seedRepair} from './preparation-fixtures.mjs'
 
+const nativeReviewers=new Map()
+export const nativeReviewer=origin=>nativeReviewers.get(origin)
+
 /** Native setup-token bootstrap and real workshop fixtures, through production requests only. */
 export default async function initialize({ request, origin, token, displayName, reviewers }) {
  const bootstrap = await request(origin + '/auth/bootstrap', { method: 'POST', redirect: 'manual',
@@ -14,6 +17,7 @@ export default async function initialize({ request, origin, token, displayName, 
  console.log('Native first-run setup: HTTP 303')
  await setup.body?.cancel()
  const reviewer = await reviewers.initialize('quality', { cookie })
+ nativeReviewers.set(origin,reviewer)
  const door=nativeDoor({request,origin,cookie})
  for(let i=0;i<4;i++)await seedRepair(door,i,reviewer)
  console.log('Native owner lifecycle: setup-token /auth/bootstrap; first-run tax and four real workshop fixtures created through public doors.')

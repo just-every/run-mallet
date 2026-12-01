@@ -163,6 +163,10 @@ export async function findingEstimateJourney(h) {
  const held=await rpc(prepare,{...agentFixture.jobInput,findings:agentFixture.findings,idempotency_key:randomUUID()})
  assert.equal(held.resultType,'input_required')
  assert.equal(held.structuredContent,undefined)
+ const path='/agents/api/approvals/'+held._meta['com.runeditrun/approval'].id
+ const {approval}=await h.api(path)
+ const rejected=await h.api(path+'/reject',{revision:approval.revision,summary_sha256:approval.summary_sha256})
+ assert.equal(rejected.approval.state,'rejected')
  assert.deepEqual((await h.state()).records,before)
  await policy([autonomous])
  assert.equal((await rpc(prepare,{...agentFixture.jobInput,findings:[fixture.findings[0]],idempotency_key:randomUUID()}))._meta['com.runeditrun/error'].code,'not_found')

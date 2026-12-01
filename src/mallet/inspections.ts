@@ -98,7 +98,7 @@ function prepareFindingEstimate(c:Context,p:any) {
   const recipe=find(c.s,'inspectionJob',item.recipe.id)
   expectVersion(recipe,selected.recipeVersion)
   const priced=latestInspectionRevision(recipe),calculation=priceRecipe(c,priced.lines)
-  const lines=calculation.lines.map(line=>({...line,id:crypto.randomUUID()}))
+  const lines=calculation.lines.map(line=>({...line as InspectionRecipeLine,id:crypto.randomUUID()}))
   return {lines,citation:{...citation,pricedRecipe:{id:recipe.id,revision:priced.n,snapshot:priced},lineIds:lines.map(line=>line.id),pricing:calculation.provenance}}
  })
  const lines=findings.flatMap(finding=>finding.lines)

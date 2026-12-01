@@ -2020,7 +2020,7 @@
       "executable": false
     },
     "src/mallet/inspections.ts": {
-      "sha256": "a3c6dcbcbd3e0d3012ad91ed994de05d23a173ad92a927924d8238f5fe55aa75",
+      "sha256": "f01d968558da01b384a3b8a45769002aaad1f58d78f400718d62db6a83147e2b",
       "executable": false
     },
     "src/mallet/intake-form-copy.ts": {
@@ -5252,7 +5252,7 @@
       "executable": false
     },
     "tests/agent-door/fixtures.mjs": {
-      "sha256": "cac49ddfdd6091c7d1576be8a9d0dc4538a58dea426f172ac8f6a2dc7e3fd0d6",
+      "sha256": "d6a8ac2b89e2860d4b36343834098dbfa06433c368ce04bc780f1dfd6339eb48",
       "executable": false
     },
     "tests/agent-door/native-attribution.mjs": {
@@ -5260,7 +5260,7 @@
       "executable": false
     },
     "tests/agent-door/owner.mjs": {
-      "sha256": "3ef18ccac79ab452fda36299a95dccc57fbca050bd0d4ed1ffd19b382d78c219",
+      "sha256": "0e18f9c46c431134e98a7c10937149f4f9c0c6f661c7c57cae03014f9e8b950c",
       "executable": false
     },
     "tests/agent-door/peer-worker.ts": {
@@ -5268,7 +5268,7 @@
       "executable": false
     },
     "tests/agent-door/preparation-fixtures.mjs": {
-      "sha256": "5f62e91362e1e4f9b440a15f2b8932b427e7971afc05dbc0740d126fa5a3e6cb",
+      "sha256": "83cfcce46d7ddab49433207fabfe26f49bf77be5169e05f72a6ce0c77cc6dcee",
       "executable": false
     },
     "tests/agent-door/preparation-journey.mjs": {
@@ -5752,7 +5752,7 @@
       "executable": false
     },
     "tests/support/finding-estimate-journey.mjs": {
-      "sha256": "d3c2747078703e8b75c7133c906a6cbc7ab29efe1231f6f5c3d2e44ac280cc32",
+      "sha256": "3c469f13e14ee5466c79c0c813e78fb6dfd19e5cdbeb0f3abfe40bdd4e7a97ec",
       "executable": false
     },
     "tests/support/flow-journey.mjs": {
