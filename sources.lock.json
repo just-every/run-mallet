@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95b16e275283e02bb6156ea7a68f56aaecdaf39e9a2f8f9dee786119e54e9e51",
+      "sha256": "6d288e90e4579b9ce61bd5b24b52fc16b1cc442ee698cafe18a061e239c680e6",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "107fa2fe0a49f2cd3ecc46e4c8ac2a2ae8670e7e136a6f265fb4b23efcefd8ff",
+      "sha256": "6926c7aa1113b544b50e24ee08eb83e823bce10c96f058d1f5e63f037e238ec1",
       "executable": false
     },
     "deploy-demo.json": {
@@ -628,7 +628,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "9a421f24e72baf389c31f270dd993c0bafd6485989401119a8ec83bd12dadaa9",
+      "sha256": "6d1814af3628f1a6a10044ea5b1a3983cab9e3cd41214827e2f54768f40e960f",
       "executable": false
     },
     "docs/complete-a-repair.md": {
@@ -1864,7 +1864,7 @@
       "executable": false
     },
     "src/mallet/diagnosis-links.ts": {
-      "sha256": "b1ad44427dea38dd43ba6660ea36c142d9f9eaa9c454071c68730b8f8eeec1f7",
+      "sha256": "51c4364ff569b6210429a966260f84f9234b9902238223540f73fdb0704aa63b",
       "executable": false
     },
     "src/mallet/diagnostic-results.ts": {
@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "4382bf1389da6d68d7364b6f8ab272f4b40ac4bb4e198b0b6a465346d9e3d125",
+      "sha256": "9cc5f7f7abe454d7571790e502fa09910693783b442ecdcfd9c14e9a7c8bf107",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -1995,8 +1995,12 @@
       "sha256": "0366d0e5eeb04323f81d47aa7fbb902def904b0d14090fc53753a23711772c18",
       "executable": false
     },
+    "src/mallet/inspection-questions.ts": {
+      "sha256": "8915c9960d0942c78b9f5d9a9440424aecbbe86460a188e21741f9da4869e45b",
+      "executable": false
+    },
     "src/mallet/inspection-report-door.ts": {
-      "sha256": "4af2284bd98e8f343d8ea13e481d58dd0b7ab91acf75d996a1bf32a132f5c8ec",
+      "sha256": "48819cd86780b6227f2868264a6186d11e8c288c37a4caa7a269883f63f1b60e",
       "executable": false
     },
     "src/mallet/inspection-report-events.ts": {
@@ -2012,7 +2016,7 @@
       "executable": false
     },
     "src/mallet/inspection-reports.ts": {
-      "sha256": "0a20ee438acd168762ff6c5d05d41ee37dba252b5e03193c1d7ff91b5df4b60e",
+      "sha256": "78718601948bdd6c468a0088a7d7d5dbe0614c0958f23e6345835896d3a37cd4",
       "executable": false
     },
     "src/mallet/inspection-visibility.ts": {
@@ -2144,7 +2148,7 @@
       "executable": false
     },
     "src/mallet/model.ts": {
-      "sha256": "236247395bbf1b46606db98f69ac9c09595293b2b26a0d3802f11633feb3dc3e",
+      "sha256": "33e4f8f76f542f995e629abf1c523d69f32c3bc5cc10a7115c99d2caaec83ac6",
       "executable": false
     },
     "src/mallet/money.ts": {
@@ -2315,6 +2319,10 @@
       "sha256": "f679ac5ce701d3fdd021dc27a41d5fe0bb673fae317b8c0e8be954c2b2f2c266",
       "executable": false
     },
+    "src/mallet/request-body.ts": {
+      "sha256": "99a25a45ab145250771c9adb728226c5edc54cfcbdc60894d771d6ebf765f4f3",
+      "executable": false
+    },
     "src/mallet/request-timing.ts": {
       "sha256": "fa274e2491fbee9045b3c9bcd14a4f5d08709f9cf350b162a2de1ed06e68cd5d",
       "executable": false
@@ -2376,7 +2384,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "ece15b4b125521a66779074a4d9ff5f1356b269ae55dab65fb2e8d9227e9d20f",
+      "sha256": "c881e46a823342f6e8edf1b8bd46a7b6baaa84e13904224ac4389c6982fc6084",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2408,7 +2416,7 @@
       "executable": false
     },
     "src/mallet/retention/cleanup.ts": {
-      "sha256": "f264163267363eca7edbf3e6991daa469c8b4965465ff8f0771c3a8206459422",
+      "sha256": "32948166e4d9b516a033b80f2cf058f8897073c278bfced55258e67ee2f6badd",
       "executable": false
     },
     "src/mallet/retention/consent.ts": {
@@ -2760,7 +2768,7 @@
       "executable": false
     },
     "src/mallet/ui/inspection-reports.ts": {
-      "sha256": "1dafa22de28e941d922e655a43aba6c8005afa6ad76469a6f15128f93b03b715",
+      "sha256": "161b3ee0dd0dfb9a59550f6ea33ee25171421eee8e7423ba669def425ad956cd",
       "executable": false
     },
     "src/mallet/ui/inspections.ts": {
@@ -2784,7 +2792,7 @@
       "executable": false
     },
     "src/mallet/ui/job.ts": {
-      "sha256": "65bf9ee69f85688d590cc7b80d8e881b1b28e249d3771a1d384cc2f072428e7e",
+      "sha256": "aedfaba7b12ea19103c49ecb0d96c3961a94dfb7345f6cfefb301c081b9dce36",
       "executable": false
     },
     "src/mallet/ui/jobs.ts": {
@@ -2840,7 +2848,7 @@
       "executable": false
     },
     "src/mallet/ui/repair.ts": {
-      "sha256": "7c2b63b142e76c7cf60c5435431f3700d7902d4f72565ae08b8f6bf96a509377",
+      "sha256": "57d0bde9e9677b565084868c3e1e7bbbb319fee4475fdeabd4548ae283d59946",
       "executable": false
     },
     "src/mallet/ui/replenishment.ts": {
@@ -5452,7 +5460,7 @@
       "executable": false
     },
     "tests/inspection-report-browser.mjs": {
-      "sha256": "15180f435c6a803d51c7cb8ac3d6426281241171b4885980f37fd4457571ec62",
+      "sha256": "0aa72e1ec0ea066c9a6357674de5272c71c4bfd8dc9042b022639ae19df122ae",
       "executable": false
     },
     "tests/intake-browser.mjs": {
@@ -5476,7 +5484,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "b3eef676a1b4410b0a3be6d551863dfa9d1cae00b60f1542a449e2251f77f61e",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5769,6 +5777,10 @@
     },
     "tests/support/inspection-photo.mjs": {
       "sha256": "0f45fa64b3fc52e78a483a5acb6d9a91671209ac649dff49ea5a14ca95bd0f82",
+      "executable": false
+    },
+    "tests/support/inspection-questions-journey.mjs": {
+      "sha256": "1bc398950a996a7690190e097078c237db7dc397ff55ab2024bbf790e3d92a09",
       "executable": false
     },
     "tests/support/inspection-report-journey.mjs": {

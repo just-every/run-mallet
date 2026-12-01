@@ -1,7 +1,7 @@
 import {e} from './ui/common'
-import {runtimeBindings,type Bindings} from '../auth.server'
-import {type Actor,type Authority} from './auth'
-import {execute,fail,load,rows} from './model'
+import type {Bindings} from '../auth.server'
+import {HttpError,originGuard,type Actor,type Authority} from './auth'
+import {execute,fail,load,MalletError,rows,type Row,type State} from './model'
 import {uploadScope} from './media/storage'
 import type {ChunkRow,UploadRow} from './media/types'
 import {streamMedia} from './media/http'
@@ -10,6 +10,8 @@ import {createLink} from './diagnosis-links'
 import {operatorMail} from '../mail.server.mjs'
 import {page} from './ui/shell'
 import {customerInspectionReport,proposalPage} from './ui/inspection-reports'
+import {inspectionQuestions} from './inspection-questions'
+import {textBody} from './request-body'
 export async function inspectionReportInput(db:D1Database,actor:Actor,authority:Authority,raw:any){
  if(!['owner','admin'].includes(actor.role))fail('FORBIDDEN','Owner/admin review required.',null,403)
  if(!Array.isArray(raw.entries)||raw.entries.length>30)fail('INPUT','Review at most 30 findings.',null,400)
@@ -32,15 +34,45 @@ export async function sendInspectionReport(env:Bindings,actor:Actor,authority:Au
  const claim=await execute(env.DB,actor as any,'inspectionReport.claim',input,authority)
  const link=await createLink(env.DB,actor,authority,{jobId:claim.jobId,days:input.days??7,reportId:claim.reportId},env.AUTH_ORIGIN)
  const report=rows(await load(env.DB),'inspectionReport').find(r=>r.id===claim.reportId)!
- const text=`Mallet · ${report.title}\n${report.vehicle} · ${report.repair}\nYour advisor reviewed this private inspection report.\n${link.url}\nLink expires ${link.expiresAt}. Anyone holding it can read this report and prepared evidence; keep it private. Viewing does not approve or decline work. Contact the shop with questions.`
+ const text=`Mallet · ${report.title}\n${report.vehicle} · ${report.repair}\nYour advisor reviewed this private inspection report.\n${link.url}\nLink expires ${link.expiresAt}. Anyone holding it can read this report, prepared evidence and questions; keep it private. Open the report to ask a question or check for a reply. Viewing or asking does not approve or decline work.`
  let outcome:any
  try{outcome=await mail.send({deliveryId:claim.id,from:String(env.MAIL_FROM??''),to:[claim.to],subject:'Your reviewed inspection report',text,html:'<p>'+e(text).replaceAll('\n','<br>')+'</p><p><a href="'+e(link.url)+'">Open your reviewed inspection report</a></p>',headers:{}})}catch{outcome={status:'uncertain',provider:'mail'}}
  const delivery=await execute(env.DB,actor as any,'inspectionReport.outcome',{deliveryId:claim.id,version:claim.version,linkId:link.id,status:outcome.status==='rejected'?'failed':outcome.status,provider:outcome.provider??'mail',providerMessageId:outcome.providerMessageId??null},authority)
  return {...delivery,url:link.url}
 }
-export async function reportLinkView(request:Request,env:Bindings,s:any,link:any,base:string,suffix:string):Promise<Response>{
+const privateHeaders={'cache-control':'private, no-store','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow'}
+
+async function submitQuestion(request:Request,env:Bindings,link:Row,hash:string,base:string){
+ try{
+  originGuard(request,env)
+  if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers.get('content-type')??''))throw new HttpError(415,'form_required','Use the inspection report form.')
+  const raw=await textBody(request,24_000).catch(error=>{
+   if(error instanceof TypeError)throw new HttpError(400,'invalid_form')
+   throw error
+  })
+  const fields=new URLSearchParams(raw)
+  const authority={sql:`EXISTS(SELECT 1 FROM mallet_customer_links l JOIN mallet_records r ON r.kind='diagnosisLink' AND r.id=l.id
+    WHERE l.id=? AND l.token_hash=? AND l.job_id=? AND json_extract(r.value,'$.reportId')=?
+      AND json_extract(r.value,'$.revokedAt') IS NULL AND json_extract(r.value,'$.expiresAt')>?)`,params:[link.id,hash,link.jobId,link.reportId,new Date().toISOString()]}
+  await execute(env.DB,{id:link.id,name:'Customer inspection link',role:'customer'},'inspectionReport.ask',{linkId:link.id,question:fields.get('question')},authority)
+  return new Response(null,{status:303,headers:{...privateHeaders,location:base+'#inspection-questions'}})
+ }catch(error){
+  if(error instanceof HttpError&&error.status===403)return new Response('Not available',{status:403,headers:privateHeaders})
+  if(!(error instanceof MalletError||error instanceof HttpError))throw error
+  const status=error.status
+  const message=error instanceof MalletError?error.message:status===413?'The question is too long.':'Use the inspection report form.'
+  const result=await page('Question could not be saved',`<section class="card"><p>${e(message)}</p><p><a href="${e(base)}#inspection-questions">Return to inspection report</a></p></section>`,undefined,status)
+  for(const [name,value] of Object.entries(privateHeaders))result.headers.set(name,value)
+  return result
+ }
+}
+
+export async function reportLinkView(request:Request,env:Bindings,s:State,link:Row,hash:string,base:string,suffix:string):Promise<Response>{
  const report=rows(s,'inspectionReport').find(r=>r.id===link.reportId&&r.jobId===link.jobId)
  if(!report)return new Response('Not available',{status:404})
+ const job=rows(s,'job').find(j=>j.id===link.jobId)
+ const canAsk=!!job&&rows(s,'asset').some(a=>a.id===job.assetId&&!a.privacyErasedAt)
+ if(suffix==='/questions'&&request.method==='POST')return canAsk?submitQuestion(request,env,link,hash,base):new Response('Not available',{status:404,headers:privateHeaders})
  const mediaMatch=suffix.match(/^\/media\/([^/]+)$/)
  if(mediaMatch){
   const selected=report.entries.flatMap((entry:any)=>entry.media).find((m:any)=>m.id===mediaMatch[1]);if(!selected)return new Response('Not available',{status:404})
@@ -59,7 +91,11 @@ export async function reportLinkView(request:Request,env:Bindings,s:any,link:any
  if(!suffix&&request.method==='GET'){
   const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO mallet_records(kind,id,revision,value) VALUES(?,?,?,?)').bind('diagnosisLinkView',id,1,JSON.stringify({id,version:1,linkId:link.id,reportId:report.id,jobId:link.jobId,at:new Date().toISOString()})).run()
  }
- const response=await page(proposal?'Proposed repair':report.title,proposal?proposalPage(s,entry,base):customerInspectionReport(report,link,base))
+ const questions=!proposal&&canAsk?inspectionQuestions(s,{jobId:link.jobId,reportId:report.id,linkId:link.id}):null
+ const response=await page(proposal?'Proposed repair':report.title,proposal?proposalPage(s,entry,base):customerInspectionReport(report,link,base,questions))
  response.headers.set('content-security-policy',(response.headers.get('content-security-policy')??'')+"; media-src 'self'")
- response.headers.set('cache-control','private, no-store');response.headers.set('referrer-policy','no-referrer');response.headers.set('x-robots-tag','noindex, nofollow');return response
+ for(const [name,value] of Object.entries(privateHeaders))response.headers.set(name,value)
+ // Native form POSTs need a same-origin Origin header. The policy never sends the link path.
+ if(questions)response.headers.set('referrer-policy','strict-origin')
+ return response
 }

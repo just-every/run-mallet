@@ -1,8 +1,10 @@
 import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler} from './model'
-export const reportCommands=['inspectionReport.review','inspectionReport.claim','inspectionReport.outcome']
-export const internalReportCommands=['inspectionReport.claim','inspectionReport.outcome']
+import {inspectionQuestion} from './inspection-questions'
+export const reportCommands=['inspectionReport.review','inspectionReport.claim','inspectionReport.outcome','inspectionReport.ask','inspectionReport.approveReply']
+export const internalReportCommands=['inspectionReport.claim','inspectionReport.outcome','inspectionReport.ask']
 export const inspectionReports:Handler=(c,command,p)=>{
  if(!reportCommands.includes(command))return
+ if(command==='inspectionReport.ask'||command==='inspectionReport.approveReply')return inspectionQuestion(c,command,p)
  if(!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only owner/admin may review and send inspection reports.',null,403)
  if(command==='inspectionReport.review'){
   const job=find(c.s,'job',p.jobId);expectVersion(job,p.version)

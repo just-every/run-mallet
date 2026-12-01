@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -328,7 +328,7 @@ Core · target · **done** · Cites BASE-ROLE-001, BASE-INPUT-003, BASE-MAIL-001
 
 Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-003, BASE-MAIL-001, BASE-DATA-003, BASE-DATA-006, BASE-OPS-003, BASE-OPS-004 · Rules D-1, D-2, D-3
 
-**Requirement.** Text/email a branded mobile report showing measurements, urgency, technician evidence and an advisor-reviewed plain-language explanation, linked to exact estimate lines; record delivery and views without treating a view as approval. Customer delivery must preserve DVI-002 private-original control; a prepared shared variant is never itself delivery. It extends the DIAG-001 customer inspection link (token, expiry, revocation, view receipts and the staff-note boundary) with shared media, delivery and view analytics. Owner/admin explicitly review an immutable report snapshot of current inspection results, urgency, exact measurements, a plain-language explanation, selected completed shared photo/video variants, and selected lines of a current person-approved estimate revision. The report uses the existing hashed 256-bit, 1–30 day, revocable read-only inspection link; every media request and chunk page rechecks link authority and only serves the reviewed shared variants, never originals. Customer pages omit staff identities, notes, costs, contacts and unselected lines. Proposal pages retain their exact revision and label superseded revisions historical. Owner/admin verify the email recipient and record explicit customer permission before one durable send claim; that claim permits no automatic retry. Signed Resend delivery events are accepted only with the configured installation webhook key, exact retained provider message ID and reviewed recipient; bounded original bytes, timestamp verification and durable event identity checks reject forged, stale, foreign and conflicting events. Deferred, delivered, bounced, suppressed and complaint facts remain separate from submission handoff; older nonterminal events cannot regress a terminal fact. Receipt handling sends nothing and changes no approval; private owner/admin pages show the provider state and last report-view time, and archives preserve the receipts while excluding verification keys. Report views are counted and timestamped without changing any repair, inspection, estimate or approval. MSG-001 inherits these reviewed-report and explicit-send boundaries for SMS; GOV-006 inherits report/media retention without automatic deletion before its policy ships. The governing recorded decision is RL-3. Technical formats and custody parameters are in [contract mechanisms](docs/contract-mechanisms.md#dvi-003).
+**Requirement.** Text/email a branded mobile report showing measurements, urgency, technician evidence and an advisor-reviewed plain-language explanation, linked to exact estimate lines; record delivery and views without treating a view as approval. Customer delivery must preserve DVI-002 private-original control; a prepared shared variant is never itself delivery. It extends the DIAG-001 customer inspection link (token, expiry, revocation, view receipts and the staff-note boundary) with shared media, delivery and view analytics. Owner/admin explicitly review an immutable report snapshot of current inspection results, urgency, exact measurements, a plain-language explanation, selected completed shared photo/video variants, and selected lines of a current person-approved estimate revision. The report uses the existing hashed 256-bit, 1–30 day, revocable inspection link. Report and media views are read-only; every media request and chunk page rechecks link authority and only serves the reviewed shared variants, never originals. ADV-002 permits questions on links to reviewed reports. Customer pages omit staff identities, notes, costs, contacts and unselected lines. Proposal pages retain their exact revision and label superseded revisions historical. Owner/admin verify the email recipient and record explicit customer permission before one durable send claim; that claim permits no automatic retry. Signed Resend delivery events are accepted only with the configured installation webhook key, exact retained provider message ID and reviewed recipient; bounded original bytes, timestamp verification and durable event identity checks reject forged, stale, foreign and conflicting events. Deferred, delivered, bounced, suppressed and complaint facts remain separate from submission handoff; older nonterminal events cannot regress a terminal fact. Receipt handling sends nothing and changes no approval; private owner/admin pages show the provider state and last report-view time, and archives preserve the receipts while excluding verification keys. Report views are counted and timestamped without changing any repair, inspection, estimate or approval. MSG-001 inherits these reviewed-report and explicit-send boundaries for SMS; GOV-006 inherits report/media retention without automatic deletion before its policy ships. The governing recorded decision is RL-3. Technical formats and custody parameters are in [contract mechanisms](docs/contract-mechanisms.md#dvi-003).
 
 **Acceptance.**
 1. Send an inspection report to a customer phone, play its video and open a proposed repair; a viewed report leaves all approval decisions unchanged.
@@ -1845,15 +1845,15 @@ Core · push-further · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BAS
 
 #### ADV-002 — Policy-directed customer conversations
 
-Core · push-further · **missing** · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-005 · Rules D-1, D-2, D-3
+Core · push-further · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-005 · Rules D-1, D-2, D-3
 
 **Requirement.** Under the company’s policy for standard drafts and external sends, the agent drafts or sends inspection/estimate messages and answers questions using only shared repair evidence, prices, consent and current provider facts. It identifies itself, preserves transcript and escalates ambiguity, safety, disputes, discounts and new scope. Customer replies never become consent unless captured through EST-003.
 
 **Acceptance.**
 1. Under the held company policy, approve an exact estimate message, ask a factual question and then demand a discount/safety assurance; send only authorized facts, escalate the exceptions and keep line decisions unchanged until the customer signs.
 
-**Evidence.** None.
-**Gap.** No repair conversational agent, delivered customer messages, approved reply policy or escalation handoff.
+**Evidence.** `src/mallet/inspection-questions.ts`; `tests/support/inspection-questions-journey.mjs`; `tests/inspection-report-browser.mjs`
+**Gap.** Private report links retain questions and publish only advisor-approved replies. Factual drafts cite the exact shared finding or quote revision; discounts, safety, disputes, scope changes and ambiguity go to the advisor without recording consent. Broader agent conversation policy and delivery over other channels remain open.
 
 #### ADV-003 — Resolve the next repair blocker
 

@@ -774,6 +774,8 @@ test('BOOK-001: opening windows, skills, duration, lead time and expiring tentat
 test('BOOK-001: embedded service selection, final-slot contention and released capacity at 1440 and 390',bookingsBrowser)
 
 const {inspectionReportJourney}=await import('./support/inspection-report-journey.mjs')
+const {inspectionQuestionsJourney}=await import('./support/inspection-questions-journey.mjs')
+test('ADV-002: private inspection questions, cited replies and advisor escalation leave the estimate unsigned',()=>run(inspectionQuestionsJourney))
 test('DVI-003: reviewed private evidence, exact proposed lines, delivery and read-only view analytics survive recovery',()=>run(inspectionReportJourney))
 const {inspectionReportBrowser}=await import('./inspection-report-browser.mjs')
 test('DVI-003: advisor review, email, mobile video and proposed repair at 1440 and 390',inspectionReportBrowser)
