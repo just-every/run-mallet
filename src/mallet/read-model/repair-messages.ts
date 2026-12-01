@@ -16,7 +16,7 @@ export function repairMessages(state:State,jobId:string,query:string){
 function entry(r:Row,purpose:string,label:string,subject:string,consent?:Row,withdrawn?:Row){
  const withdrawal=withdrawn??consent
  return {
-  id:r.id,version:r.version,jobId:r.jobId,purpose,label,channel:'email',to:r.to,subject,content:r.content,
+  id:r.id,version:r.version,jobId:r.jobId,purpose,label,channel:'email',to:r.to,subject:r.subject??subject,content:r.content,
   templateVersion:r.templateVersion??null,template:r.template??null,sendMode:r.sendMode??'scheduled',
   approvedBy:r.by,approvedAt:r.at,sourceId:r.sourceId??r.estimateId??null,
   permission:consent?{id:consent.id,version:r.consentVersion,wording:consent.wording,wordingVersion:consent.wordingVersion,

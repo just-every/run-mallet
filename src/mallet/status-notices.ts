@@ -20,7 +20,7 @@ export function statusTemplate(s:State,kind:typeof noticeKinds[number]){
  return {revision:latest?.revision??1,wording:latest?.wording??initialTemplateText[kind],templateVersion:kind+'-v'+(latest?.revision??1),by:latest?.by??null,at:latest?.at??null}
 }
 export function statusEmailWithdrawn(s:State,assetId:string,to:string){
- return optedOut(s,to)||rows(s,'statusConsent').some(r=>r.assetId===assetId&&r.withdrawnAt)
+ return !!optedOut(s,to)||rows(s,'statusConsent').some(r=>r.assetId===assetId&&r.withdrawnAt)
 }
 export const statusNoticeCommands=['statusNotice.saveTemplate','statusNotice.consent','statusNotice.withdraw','statusNotice.approve','statusNotice.stop','statusNotice.resolve','statusNotice.claim','statusNotice.outcome','statusNotice.sweep']
 export const internalStatusCommands=['statusNotice.claim','statusNotice.outcome','statusNotice.sweep']
@@ -94,7 +94,7 @@ export const statusNotices:Handler=(c,command,p)=>{
   const pickupDueAt=['ready','pickup'].includes(kind)?instant(p.pickupDueAt,'pickup follow-up deadline'):null
   if(pickupDueAt&&pickupDueAt<=dueAt)fail('INPUT','Pickup follow-up must be after the send time.',null,400)
   const delivery=sendMode==='now'?{status:'claimed',claimedAt:c.now}:{status:'pending'}
-  const row=put(c.s,'statusNotice',{jobId:job.id,jobVersion:job.version,basis:basis(c.s,job.id),assetId:asset.id,assetVersion:asset.version,sourceId:source.id,kind,consentId:consent.id,consentVersion:consent.version,to:consent.to,channel:'email',customerText,content:noticeContent(kind,customerText),templateVersion:template.templateVersion,template,sendMode,dueAt,expiresAt,timeZone,allowedStart,allowedEnd,pickupDueAt,pickupPolicy:pickupDueAt?text(p.pickupPolicy,'shop pickup follow-up policy',2000):null,by:who(c),at:c.now,...delivery})
+  const row=put(c.s,'statusNotice',{jobId:job.id,jobVersion:job.version,basis:basis(c.s,job.id),assetId:asset.id,assetVersion:asset.version,sourceId:source.id,kind,consentId:consent.id,consentVersion:consent.version,to:consent.to,channel:'email',subject:noticeSubject(kind),customerText,content:noticeContent(kind,customerText),templateVersion:template.templateVersion,template,sendMode,dueAt,expiresAt,timeZone,allowedStart,allowedEnd,pickupDueAt,pickupPolicy:pickupDueAt?text(p.pickupPolicy,'shop pickup follow-up policy',2000):null,by:who(c),at:c.now,...delivery})
   event(c,command,job.id,row.id,{sourceId:source.id,templateVersion:template.templateVersion,sendMode});return row
  }
  if(command==='statusNotice.sweep'){

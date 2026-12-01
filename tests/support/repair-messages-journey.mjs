@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import {archive,installation,restore} from '../harness.mjs'
+import {shopSetup} from './diagnosis-journey.mjs'
 import {noticeAt,statusFixture} from './status-notices-journey.mjs'
 
 export async function repairMessagesJourney(){
  let reject=false
- const h=await installation({mailService:async()=>reject?Response.json({error:'synthetic-mallet-message-rejected'},{status:422}):Response.json({id:'synthetic-mallet-message-accepted'})})
+ const h=await installation({mailService:async message=>reject&&message.subject==='Your repair: diagnosis'?Response.json({error:'synthetic-mallet-message-rejected'},{status:422}):Response.json({id:'synthetic-mallet-message-accepted'})})
  try{
   const f=await statusFixture(h)
   await f.diagnosis()
@@ -46,6 +47,7 @@ export async function repairMessagesJourney(){
   assert.equal(accepted.templateVersion,v2.templateVersion)
   assert.equal(accepted.template.wording,first)
   assert.equal(accepted.providerReference,'synthetic-mallet-message-accepted')
+  assert.equal(accepted.subject,h.messages.at(-1).subject)
   assert.equal(accepted.content,h.messages.at(-1).text)
   assert.equal(accepted.policy.timeZone,'UTC')
   assert.equal(accepted.permission.evidence,f.consent.sourceEvidence)
@@ -78,11 +80,12 @@ export async function repairMessagesJourney(){
   const withdrawal='Customer asked in person to stop repair-status emails.'
   await h.command('statusNotice.withdraw',{jobId:other.job.id,consentId:other.consent.id,version:other.consent.version,reason:withdrawal})
   const activeConsent=(await h.state()).records.statusConsent.find(c=>c.id===other.consent.id)
+  const before=h.messages.length
   for(const sendMode of ['now','scheduled']){
    const refused=await h.command('statusNotice.approve',await other.approval('pickup',{sendMode,version:activeConsent.version}),{status:409})
    assert.equal(refused.error,'NOTICE_CONSENT')
   }
-  const before=h.messages.length
+  assert.equal(h.messages.length,before,'Neither refusal reaches the provider')
   await h.restart()
   await h.cron(noticeAt(other.base,1.1))
   assert.equal(h.messages.length,before,'Withdrawal blocks the queued handoff and cron never retries send now')
@@ -96,6 +99,7 @@ export async function repairMessagesJourney(){
   const backup=await archive(h),recovered=await installation()
   try{
    await restore(recovered,backup)
+   await shopSetup(recovered)
    assert.deepEqual(await history(f.job,'',recovered),[accepted])
    assert.deepEqual(await history(other.job,'',recovered),await history(other.job))
    assert.deepEqual((await recovered.state()).records.statusTemplate,(await h.state()).records.statusTemplate)

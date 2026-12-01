@@ -18,7 +18,7 @@ export function statusNoticePage(s:State,job:Row,query:string){
   if(notices.some(n=>n.sourceId===source.id&&n.kind===kind))return ''
   const template=statusTemplate(s,kind),pickup=['ready','pickup'].includes(kind)
   const fields=`<p>Template ${e(template.templateVersion)} · current stage recorded ${when(source.at)}</p>`
-   +area('Customer-safe message','customerText',template.wording,'required maxlength="2000"')
+   +area('Customer-safe message','customerText',template.wording,'aria-label="Customer-safe message" required maxlength="2000"')
    +select('Delivery','sendMode',[['scheduled','Schedule email'],['now','Send now']])
    +field('Send time with UTC offset','dueAt','text','','placeholder="Required for scheduled email"')
    +field('Approval expiry with UTC offset','expiresAt','text','','required')

@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1221,15 +1221,15 @@ Core · target · **partial** · Rules D-1, D-2, D-3
 
 #### MSG-004 — Communication controls and searchable history
 
-Core · target · **missing** · Cites BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007 · Rules D-1, D-2, D-3
+Core · target · **partial** · Cites BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007 · Rules D-1, D-2, D-3
 
 **Requirement.** Version templates, support customer language preferences, show sent/delivered/failed/replied states, search/export transcripts and honour consent, suppression and quiet hours across manual, scheduled and agent sends. No background send is hidden as a draft.
 
 **Acceptance.**
 1. Change an SMS template, opt out through an inbound message and attempt a manual and automated send; transcript shows exact content/policy and both respect the suppression.
 
-**Evidence.** None.
-**Gap.** No repair communication templates, transcript export, language preferences or shared send-policy enforcement.
+**Evidence.** `tests/support/repair-messages-journey.mjs` proves that an edited shop template preserves the previous approval's exact subject and wording through provider handoff, and keeps both earlier provider acceptance and later failure in separate repair histories. The journey exercises private search and JSON export, archive recovery, and a recorded customer withdrawal that stops pending mail and refuses both send-now and scheduled repair-status approvals. `tests/status-notices-browser.mjs` proves native template editing and prefill, transcript search and matching export at 1440 and 390. `tests/support/declined-outreach-journey.mjs` proves the transcript includes repair-linked declined-work mail with its outcome and removes live customer links from the export. All are registered in `tests/mallet.test.mjs`.
+**Gap.** The shipped scope is current-owner repair-status email and existing repair-linked declined-work email history. SMS templates and inbound opt-out, preferred-language templates, provider delivery and reply tracking, broader message sources and agent sending-policy enforcement remain open. Provider acceptance records handoff.
 
 ### Reporting and multi-shop management
 

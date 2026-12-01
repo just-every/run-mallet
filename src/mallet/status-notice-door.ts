@@ -37,7 +37,7 @@ async function handoff(env:Bindings,r:Row,at:number){
    const mail=operatorMail(env)
    if(!mail){status='failed';provider='unavailable'}
    else{
-    const result=await mail.send({deliveryId:r.id,from:String(env.MAIL_FROM??''),to:[r.to],subject:noticeSubject(r.kind),text:r.content,html:'<p>'+e(r.content).replaceAll('\n','<br>')+'</p>',headers:{}})
+    const result=await mail.send({deliveryId:r.id,from:String(env.MAIL_FROM??''),to:[r.to],subject:r.subject??noticeSubject(r.kind),text:r.content,html:'<p>'+e(r.content).replaceAll('\n','<br>')+'</p>',headers:{}})
     status=['rejected','rate_limited','unavailable'].includes(result.status)?'failed':result.status
     if(!['accepted','development','failed','uncertain'].includes(status))status='uncertain'
     provider=result.provider??'mail';providerReference=result.providerMessageId??''

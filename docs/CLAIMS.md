@@ -52,7 +52,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 44 | Reminder on Priya's phone: "Timing belt due at 105,000 mi", $780.00, Book | `AUTO-004` partial; `ADV-005` partial; `MSG-001` missing; `BOOK-001` partial | partial |
 | 45 | "The agent tracks declined work and service intervals by mileage" | `ADV-005` partial; `AUTO-003` missing; `AUTO-004` partial | partial |
 | 46 | "refreshes each price" | `ADV-005` partial | partial |
-| 47 | "drafts the text for Kayla to send" | `ADV-002` missing; `MSG-001` missing; `MSG-004` missing | missing |
+| 47 | "drafts the text for Kayla to send" | `ADV-002` missing; `MSG-001` missing; `MSG-004` partial | partial |
 | 48 | Text failed on a landline, sent by email | `MSG-001` missing; `MSG-002` missing | missing |
 | 49 | Reminders stopped for a sold vehicle | `AUTO-003` missing | missing |
 | 50 | Emailed weekly report: car count, ARO, sales, on promise | `REPORT-001` partial; `REPORT-004` partial; `REPORT-006` partial | partial |
@@ -66,4 +66,4 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 58 | "100% free and open source. MIT licensed." | `OPEN-001` done | done |
 | 59 | "Free, open source shop management" | `OPEN-001` done | done |
 
-Claims: 59; 13 done, 34 partial, 12 missing.
+Claims: 59; 13 done, 35 partial, 11 missing.
