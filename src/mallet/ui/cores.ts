@@ -19,7 +19,7 @@ export function coresPage(s:any,owner=true){
  content+='<ul>'+core.credits.map((r:any)=>`<li>${e(r.reference)} · ${money(r.amountCents)} · ${e(r.reason)} · ${e(r.evidence)} · ${when(r.at)}</li>`).join('')+'</ul>'
  if(owner&&core.returned&&!core.creditNoteId)content+=form('stock.coreCorrect',select('Original tender','paymentId',payments.map(p=>[p.id,p.method+' · '+money(p.amountCents)]))+area('Customer refund instruction','consentEvidence','','required')+area('Core correction reason','reason','','required'),'Approve core credit note',{...refs,confirm:'correct-core'})
  if(owner&&core.creditNoteId){const note=rows(s,'creditNote').find(n=>n.id===core.creditNoteId);content+=`<p>Immutable correction ${e(note?.number)} · ${money(note?.totals.totalCents)}. Original invoice unchanged.</p>`;const refund=rows(s,'refund').find(r=>r.creditNoteId===note?.id);if(owner&&refund&&refund.method!=='stripe'&&refund.status!=='refunded')content+=form('stock.coreRefund',select('Observed refund outcome','status',[['refunded','Refunded outside Mallet'],['failed','Failed'],['disputed','Disputed']])+field('Unique refund reference','reference','text','','required')+noteEvidence(),'Record core refund evidence',{...refs,refundVersion:refund.version,confirm:'record-refund'})}
- body+=box(core.invoiceNumber+' · core deposit',content)
+ body+=box(core.invoiceNumber+' · core deposit',content,{id:'core-'+core.id})
  }
  for(const invoice of rows(s,'invoice').filter(i=>['approved','exported'].includes(i.status))){
  const lines=invoice.lines.filter((l:any)=>l.kind==='fee'&&l.quantityMilli===1000&&l.totalCents>0&&!rows(s,'stockCore').some(c=>c.invoiceId===invoice.id&&c.lineId===l.id)),uses=rows(s,'stockUse').filter(u=>u.jobId===invoice.jobId)

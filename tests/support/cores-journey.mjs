@@ -14,16 +14,16 @@ export async function readCoreShipment(h,expected){
  }
  return state.records.stockCore.find(r=>r.id===expected.id)
 }
-export async function coreFixture(h){
+export async function coreFixture(h,{asset,tenderCents}={}){
  const f=await inventoryFixture(h),lot=await h.command('stock.lot',{...f.scans,quantity:1,supplier:'Cedar Parts',supplierLot:'synthetic-mallet-90',serial:'synthetic-mallet-91',reference:'synthetic-mallet-92',unitCostCents:10000,evidence:'Alternator serial on packing slip'})
  await h.command('tax.configure',{ratePercent:10,partsTaxable:true,laborTaxable:false})
- let {job}=await booking(h),q=await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'part',description:'Alternator sale',quantity:1,unitCents:20000},{kind:'fee',description:'Refundable core deposit',quantity:1,unitCents:5000,feeTaxable:true}]});q=await authorise(h,q)
+ let {job}=await booking(h,{asset}),q=await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'part',description:'Alternator sale',quantity:1,unitCents:20000},{kind:'fee',description:'Refundable core deposit',quantity:1,unitCents:5000,feeTaxable:true}]});q=await authorise(h,q)
  job=(await h.state()).records.job[0];for(const line of q.revisions[0].lines)job=await h.command('work.record',{jobId:job.id,version:job.version,lineId:line.id,quantity:1})
  const use=await h.command('stock.useLot',{jobId:job.id,version:job.version,actualId:job.actuals[0].id,lotId:lot.id,quantity:1,reference:'synthetic-mallet-93',reason:'Installed alternator serial checked'})
  await qualityReady(h,job);job=await h.command('job.complete',{jobId:job.id,version:job.version})
  let invoice=await h.command('invoice.prepare',{jobId:job.id,version:job.version});invoice=await h.command('invoice.approve',{invoiceId:invoice.id,version:invoice.version})
  const input={invoiceId:invoice.id,version:invoice.version,lineId:invoice.lines.find(l=>l.kind==='fee').id,stockUseId:use.id,customerDueAt:new Date(Date.parse(coreClock)+864e5).toISOString(),supplierDueAt:new Date(Date.parse(coreClock)+2*864e5).toISOString(),expectedCreditCents:4000,alertDays:7,terms:'Full customer core deposit including original tax refunded after physical core return. Supplier credits are reconciled separately.'}
- const payment=await h.command('payment.record',{invoiceId:invoice.id,version:invoice.version,amountCents:invoice.totals.totalCents,method:'cash',reference:'synthetic-mallet-94',evidence:'Staff counted the customer tender, not verified by Mallet'})
+ const payment=await h.command('payment.record',{invoiceId:invoice.id,version:invoice.version,amountCents:tenderCents??invoice.totals.totalCents,method:'cash',reference:'synthetic-mallet-94',evidence:'Staff counted the customer tender, not verified by Mallet'})
  return {...f,lot,use,job,invoice,input,payment}
 }
 export async function coresJourney(h){

@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1303,15 +1303,15 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-1, D-2, D-3
 
 #### REPORT-005 — Daily financial and inventory close
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Produce sales, tenders by type (including checks and shop-defined tenders), bank deposit batches, deposits, refunds, returned checks, AR ageing, sales tax, parts valuation, slow stock, supplier/core credits and drawer/processor reconciliations; close a period and record later corrections without rewriting its issued snapshot.
 
 **Acceptance.**
 1. Close a day containing split payments, deposit, refund, stock variance and core return; reports tie to item ledgers and the subsequent correction remains separate.
 
-**Evidence.** None.
-**Gap.** No financial/inventory reports, tender reconciliation or period snapshots.
+**Evidence.** `src/mallet/reports/daily-close.ts`; `tests/daily-close.test.mjs`
+**Gap.** The owner can issue a shop-local daily snapshot of recorded invoice tenders, deposits, refunds, approved stock variances and parts credits, with source references and later corrections retained separately. Bank deposit batches, returned checks, drawer and processor reconciliation, and close-day sales, AR, tax and stock valuation/ageing are still open.
 
 #### REPORT-006 — Scheduled reports and portable data
 

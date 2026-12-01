@@ -38,6 +38,17 @@ export function jobPage(state:any,id:string,actor:Actor,names:Names,photos:any[]
  if(manager && invoice?.status==='draft') bill+=form('invoice.approve','<p>Approve the exact invoice prepared from recorded, authorized work.</p>','Approve invoice',{invoiceId:invoice.id,version:invoice.version,revision:ir?.n??1})
  if(manager && invoice?.status==='approved') bill+=form('invoice.export','<p>Export once for your accounting software. Subsequent downloads use the saved file.</p>','Export invoice once',{invoiceId:invoice.id,version:invoice.version})
  if(manager&&invoice){const balance=invoiceBalance(state,invoice);bill+=`<p data-invoice-balance>Credits ${money(balance.creditedCents)} · Recorded tender net of refunds and account credit ${money(balance.paidCents)} · <strong>Balance due ${money(balance.outstandingCents)}</strong></p><p class="muted">Recorded tender is an allocation, not proof of cleared funds. The original invoice subtotal and tax stay unchanged.</p>`}
+ if(actor.role==='owner'&&invoice){
+  const payments=rows(state,'payment').filter(p=>p.invoiceId===invoice.id)
+  const refunds=rows(state,'refund').filter(r=>r.invoiceId===invoice.id)
+  if(payments.length||refunds.length)bill+=`<h3>Payment and refund records</h3><ul class="list">${payments.map(p=>
+   `<li class="plain" id="payment-${e(p.id)}"><strong>${money(p.amountCents)} · ${e(p.method)}</strong>
+    <p>${e(p.reference)} · ${when(p.at)}<br>${e(p.receipt?.label??p.label)}</p></li>`).join('')}${refunds.map(r=>{
+     const outcome=r.history.at(-1)
+     return `<li class="plain" id="refund-${e(r.id)}"><strong>Refund · ${money(r.amountCents)} · ${e(r.redirect?.status??r.status)}</strong>
+      <p>${e(outcome?.reference??outcome?.receipt?.id??'')} · ${when(outcome?.at??r.at)}<br>${e(outcome?.label??'')}</p></li>`
+    }).join('')}</ul>`
+ }
  if(actor.role==='owner'&&invoice&&invoice.status!=='draft')bill+=`<p><a href="/app/invoices/${e(invoice.id)}">Issue, print and email invoice copies</a></p>`
  const exp=rows(state,'export').find(x=>x.invoiceId===invoice?.id)
  if(manager && exp) bill+=`<p><a href="/api/mallet/exports/${e(exp.id)}">Download saved invoice CSV</a></p>`
