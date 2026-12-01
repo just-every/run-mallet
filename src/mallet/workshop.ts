@@ -63,6 +63,7 @@ export const workshop: Handler = (c, command, p) => {
     case 'job.book': {
       const asset = find(c.s, 'asset', p.assetId)
       if (c.actor.staffRole && (asset.location ?? asset.locationId ?? 'shop') !== 'shop') fail('LOCATION_SCOPE', 'This vehicle belongs to another location.', null, 403)
+      if (c.actor.staffRole && (asset.erased || asset.privacyErasedAt)) fail('ASSET_ERASED', 'This asset is retained for service history. Ask the owner to review it before booking.')
       expectVersion(asset, p.version)
       const plan = slot(p)
       if (c.actor.staffRole && rows(c.s, 'calendarResource').some(resource => [plan.bayId, plan.liftId, plan.loanerId].includes(resource.id) && (resource.location ?? resource.locationId ?? 'shop') !== 'shop')) fail('LOCATION_SCOPE', 'This resource belongs to another location.', null, 403)

@@ -4,6 +4,7 @@ import {invoiceBalance} from './payments'
 import {stockBalance} from './inventory'
 import {purchaseInShop} from './purchasing'
 import {assetType} from './asset-types'
+import {calendarAuthority} from './calendar-door'
 import {assetFormFields} from './ui/asset-types'
 import {e,field,select,form,box,rows,money,join} from './ui/common'
 import {purchasingPage} from './ui/purchasing'
@@ -36,6 +37,7 @@ export async function staffCommand(db:D1Database,actor:Actor,authority:Authority
   if(line.matrixId||line.override||line.costCents!==undefined||input.overrides)throw new HttpError(403,'staff_price_override_denied')
   if(!Number.isSafeInteger(line.unitCents)||!Number.isSafeInteger(line.unitDiscountCents??0)||(line.unitDiscountCents??0)*10000>line.unitCents*grant.discount_bps)throw new HttpError(403,'staff_discount_limit')
  }
+ if(command==='job.book')authority=await calendarAuthority(db,command,input,authority)
  // Limits are evaluated inside the same optimistic state transaction as the business action.
  return redact(await execute(db,{...actor,role:'admin',staffRole:grant.role} as any,command,input,authority,undefined,{spendCents:grant.spend_cents,refundCents:grant.refund_cents,discountBps:grant.discount_bps}),!!grant.cost_right)
 }
@@ -80,7 +82,7 @@ export function staffState(state:State,actor:Actor){
 export type StaffBookingRetry={assetId:string;fields:Record<string,string>;message:string}
 
 function counterCheckIn(assets:State['records'][string],bays:[string,string][],people:[string,string][],query:URLSearchParams,retry?:StaffBookingRetry) {
- const vehicles=assets.filter(asset=>assetType(asset)==='vehicle'&&!asset.erased)
+ const vehicles=assets.filter(asset=>assetType(asset)==='vehicle'&&!asset.erased&&!asset.privacyErasedAt)
  const search=(query.get('vehicle')??'').trim().slice(0,200),match=search.toLowerCase()
  const matches=search?vehicles.filter(vehicle=>[vehicle.identifier,vehicle.label,vehicle.customerName].some(value=>value?.toLowerCase().includes(match))):[]
  const results=search?(matches.length?`<ul class="list">${matches.map(vehicle=>{

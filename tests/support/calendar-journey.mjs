@@ -53,6 +53,8 @@ export async function calendarJourney(h){
  assert.equal((await bookingPost(h,held.headers.get('location'),{action:'cancel',version:heldRow.version})).status,200)
  await h.api('/auth/operator/status',{operatorId:member.id,status:'inactive'})
  await book({technicianId:member.id,startAt:'2027-12-02T09:00:00-05:00',endAt:'2027-12-02T10:00:00-05:00'},409)
+ const unavailableMember=await book({technicianId:` ${member.id} `,startAt:'2027-12-02T09:00:00-05:00',endAt:'2027-12-02T10:00:00-05:00'},409)
+ assert.equal(unavailableMember.error,'BOOKING_CAPACITY')
  const state=await h.state(),backup=await archive(h),fresh=await installation({bindings:{OWNER_EMAIL:'synthetic-mallet-118@example.test'}})
  try{
   await restore(fresh,backup);const restored=await fresh.state()

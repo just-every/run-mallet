@@ -1,12 +1,11 @@
-import type {Bindings} from '../auth.server'
 import type {Authority} from './auth'
 import {load,rows,fail} from './model'
 /** Native calendar entries resolve staff here; historical free-text repairs keep their existing boundary. */
-export async function calendarAuthority(env:Bindings,command:string,input:any,authority:Authority){
- let technicianId=input.technicianId
- if(command==='dispatch.approve')technicianId=rows(await load(env.DB),'proposal').find(p=>p.id===input.proposalId)?.plan.technicianId
+export async function calendarAuthority(db:D1Database,command:string,input:any,authority:Authority){
+ const technician=command==='dispatch.approve'?rows(await load(db),'proposal').find(p=>p.id===input.proposalId)?.plan.technicianId:input.technicianId
+ const technicianId=typeof technician==='string'?technician.trim():''
  if(!technicianId)return authority
- const native=await env.DB.prepare('SELECT id,status FROM oa_operators WHERE id=?').bind(technicianId).first<{id:string,status:string}>()
+ const native=await db.prepare('SELECT id,status FROM oa_operators WHERE id=?').bind(technicianId).first<{id:string,status:string}>()
  const mustResolve=command==='calendar.seriesCreate'||command==='calendar.technicianSave'||command==='calendar.absenceSave'
  if(mustResolve&&!native)fail('INPUT','Choose a native staff member.',null,400)
  const needsActive=['job.book','dispatch.approve','calendar.seriesCreate'].includes(command)||command==='calendar.technicianSave'&&input.active===true

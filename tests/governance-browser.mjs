@@ -17,9 +17,11 @@ export async function advisorCounterBrowser(){
   const outsideBay=await h.command('calendar.resourceSave',{kind:'bay',name:'Outside bay',skills:[],active:true})
   const existing=await h.command('asset.create',{customerName:'Drew Bennett',label:'Existing Civic',identifier:'CIVIC-784'})
   const outside=await h.command('asset.create',{customerName:'Private Customer',label:'Outside Civic',identifier:'CIVIC-785'})
+  const erased=await h.command('asset.create',{customerName:'Erased customer',label:'Retained Civic',identifier:'CIVIC-786'})
   const db=await h.mf.getD1Database('DB')
   await db.prepare("UPDATE mallet_records SET value=json_set(value,'$.location','other') WHERE kind='asset' AND id=?").bind(outside.id).run()
   await db.prepare("UPDATE mallet_records SET value=json_set(value,'$.location','other') WHERE kind='calendarResource' AND id=?").bind(outsideBay.id).run()
+  await db.prepare("UPDATE mallet_records SET value=json_set(value,'$.privacyErasedAt',?) WHERE kind='asset' AND id=?").bind('2026-11-30T12:00:00Z',erased.id).run()
 
   browser=await chromium.launch({headless:true,...(process.env.MALLET_CHROMIUM?{executablePath:process.env.MALLET_CHROMIUM}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
   const p=await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:390,height:1000}})
@@ -70,13 +72,15 @@ export async function advisorCounterBrowser(){
 
   await p.getByLabel('Plate, VIN, vehicle or customer name').fill('civic')
   await p.getByRole('button',{name:'Find vehicle',exact:true}).click()
-  assert.equal(await p.getByRole('link',{name:/Outside Civic/}).count(),0)
+  assert.equal(await p.getByRole('link',{name:/Outside Civic|Retained Civic/}).count(),0)
   await p.getByRole('link',{name:'Existing Civic · CIVIC-784 · Drew Bennett'}).click()
   const conflict={...bookingInput,title:'Second brake inspection',bayId:otherBay.id}
   const before=(await h.state()).records
   const as={as:advisor.cookie,status:403}
   await h.command('job.book',{...conflict,assetId:outside.id,version:outside.version},as)
   await h.command('job.book',{...conflict,bayId:outsideBay.id,assetId:existing.id,version:existing.version},as)
+  const retainedAsset=await h.command('job.book',{...conflict,assetId:erased.id,version:erased.version},{...as,status:409})
+  assert.equal(retainedAsset.error,'ASSET_ERASED')
   const refused=await h.command('job.book',{...conflict,assetId:existing.id,version:existing.version},{...as,status:409})
   assert.equal(refused.error,'DISPATCH_CONFLICT')
   assert.equal(refused.details,undefined)
@@ -90,13 +94,38 @@ export async function advisorCounterBrowser(){
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   }
   const freeSlot={...conflict,startAt:'2026-12-07T10:00:00-05:00',endAt:'2026-12-07T11:00:00-05:00'}
-  await fillBooking(freeSlot)
+  await p.getByLabel('Start (with timezone)',{exact:true}).fill(freeSlot.startAt)
+  await p.getByLabel('End (with timezone)',{exact:true}).fill(freeSlot.endAt)
+  await submit(303)
+  await p.waitForURL('**/app/staff')
+  const saved=(await h.state()).records
+  const retried=saved.job.find(record=>record.title===freeSlot.title)
+  assert.equal(retried.assetId,existing.id)
+  assert.equal(retried.startAt,'2026-12-07T15:00:00.000Z')
+  assert.equal(retried.endAt,'2026-12-07T16:00:00.000Z')
+  assert.equal(retried.bayId,freeSlot.bayId)
+  assert.equal(retried.technicianId,freeSlot.technicianId)
+
+  const backup=await archive(h),fresh=await installation({bindings:{OWNER_EMAIL:'counter-recovery@example.test'}})
+  try{
+   await restore(fresh,backup)
+   const restored=(await fresh.state()).records
+   for(const kind of ['asset','job','event','audit'])assert.deepEqual(restored[kind],saved[kind],`Restore preserves every ${kind} field`)
+   await fresh.api('/api/mallet/staff/state?download=1',undefined,{as:advisor.cookie,status:401})
+   assert.equal(await (await fresh.mf.getD1Database('DB')).prepare('SELECT count(*) AS n FROM mallet_staff_grants').first('n'),0)
+  }finally{await fresh.close()}
+
+  const revokedInput={...freeSlot,title:'Unbooked after revocation',startAt:'2026-12-07T11:00:00-05:00',endAt:'2026-12-07T12:00:00-05:00'}
+  await p.goto(h.origin+'/app/staff?'+new URLSearchParams({assetId:existing.id})+'#staff-booking')
+  await fillBooking(revokedInput)
+  const currentVersion=saved.asset.find(record=>record.id===existing.id).version
+  assert.equal(await form.locator('[name="version"]').inputValue(),String(currentVersion))
   await h.command('staff.revoke',grantInput(advisor.id,'advisor',1))
   const revoked=(await h.state()).records
   await submit(403)
   const blockedRegistration=await p.request.post(h.origin+'/app/actions',{form:{...registration,identifier:'REVOKED-4127'},headers:{origin:h.origin}})
   assert.equal(blockedRegistration.status(),403)
-  await h.command('job.book',{...freeSlot,assetId:existing.id,version:existing.version},as)
+  await h.command('job.book',{...revokedInput,assetId:existing.id,version:currentVersion},as)
   assert.deepEqual((await h.state()).records,revoked,'Revoked advisor forms and commands write nothing')
  }finally{await browser?.close();await h.close()}
 }

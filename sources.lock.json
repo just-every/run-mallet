@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "d7b10ecb31ecd7345a744d83ff8ad348f2f97ba4c6eeaa03ab1f5c5770128063",
+      "sha256": "a04bcfd6fe5b758adf7cadfa6406145a255e56236351b469018f7e15ea2082d9",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d135c6582a4ba6f9585227ec76e5d3dd7be73fbd84aef595e2f5b85e716d911a",
+      "sha256": "fa24a2f48f69e74345fbc1d557619c2044239e10de8686df6d0ea249fc23a4fa",
       "executable": false
     },
     "deploy-demo.json": {
@@ -1776,7 +1776,7 @@
       "executable": false
     },
     "src/mallet/calendar-door.ts": {
-      "sha256": "c9d1759371edd7366d083e6b22b37214e29f8c0daf18ad7ff5a8f55d0bc598c3",
+      "sha256": "ab9ba289d449b4262e92cc3a0b916f5fbef40e25b518f75463716686b24dae22",
       "executable": false
     },
     "src/mallet/check-in-door.ts": {
@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "783f83688a0cdbc6347595e86fc6ba80a3a4a0cdbba66dc55c80528e488ce5fa",
+      "sha256": "650bc9a15331f39a045564bed7e104a5ce41797002feff704b3ae11e8dbbd1fa",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2488,7 +2488,7 @@
       "executable": false
     },
     "src/mallet/staff.ts": {
-      "sha256": "d80d3b0b419df674721525b350fb0e473880fc1b76c4b7ef7456cbdb3454bfaf",
+      "sha256": "4d52b14ae4b35419f898f9574b99f56f5525c5ae9c79fc94872cb44668797007",
       "executable": false
     },
     "src/mallet/status-notice-door.ts": {
@@ -2980,7 +2980,7 @@
       "executable": false
     },
     "src/mallet/workshop.ts": {
-      "sha256": "46b95317ee2a224a51b8103fa978f2e74fe7e69da07851bdd92bdec9baa81040",
+      "sha256": "15586e08a602b255058edcb0de5bcb8ae213b4226b5fb9be4061da9a25725075",
       "executable": false
     },
     "src/modules/agent-door/admission.ts": {
@@ -5436,7 +5436,7 @@
       "executable": false
     },
     "tests/governance-browser.mjs": {
-      "sha256": "07418bc04f2ac25804fe5a6fd15195c8d86a146644ad7e3eda594ef7cb939449",
+      "sha256": "28c5c2e830ec4e277ecdc4b8047f88cda397836e20a0d464ae4a636c6ceed3c7",
       "executable": false
     },
     "tests/harness.mjs": {
@@ -5672,7 +5672,7 @@
       "executable": false
     },
     "tests/support/calendar-journey.mjs": {
-      "sha256": "a507d37897e499aa50e3cf762bd01b3fa73d066e176a11465ea782c4f7e0caed",
+      "sha256": "089603d9660ed6f1d44d781f26b850d78c774706633d82c5c1a30aff95a856b6",
       "executable": false
     },
     "tests/support/capacity-import-journey.mjs": {
