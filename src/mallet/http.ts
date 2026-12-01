@@ -158,7 +158,7 @@ import {shopBoard} from './ui/board'
 import {repair,waiting} from './ui/repair'
 import {qualityFormInput} from './ui/quality'
 import {jobPage} from './ui/job'
-import {taxPage,taxNotice,invoiceTotals,lineTax} from './ui/tax'
+import {taxPage,taxNotice,taxPolicyLink,invoiceTotals,lineTax} from './ui/tax'
 import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
 import * as imports from './imports/index'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
@@ -258,7 +258,7 @@ function formInput(data:FormData) {
  if(input.command==='tax.suppliesRule'){input.fixedCents=Math.round(Number(input.fixedUsd)*100);input.rateBps=Number(input.rateBps);input.capCents=Math.round(Number(input.capUsd)*100);input.taxable=data.has('taxable')}
  if(input.command==='tax.adjustEstimate'){input.consent=data.has('consent');if(input.feeSource){const source=JSON.parse(input.feeSource);input.feeRuleId=source.id;input.feeVersion=source.version}if(input.discountSource){const source=JSON.parse(input.discountSource);input.discountRuleId=source.id;input.discountVersion=source.version}}
  if(input.command==='invoice.send')input.consent=data.has('consent')
- if(input.command==='tax.configure'){input.ratePercent=input.ratePercent===''?null:Number(input.ratePercent);input.partsTaxable=data.has('partsTaxable');input.laborTaxable=data.has('laborTaxable')}
+ if(input.command==='tax.configure'){input.ratePercent=String(input.ratePercent??'').trim()===''?null:Number(input.ratePercent);input.partsTaxable=data.has('partsTaxable');input.laborTaxable=data.has('laborTaxable')}
  if(input.command==='decline.reprice')input.unitCents=Math.round(Number(input.unitCents)*100)
  if(input.channel)input.method=input.channel
  if(input.command==='approvalLink.create')input.days=Number(input.days)
@@ -674,6 +674,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    return redirect('/app/security?'+(code==='step_up_required'?'stepUp=1&':'')+'returnTo='+encodeURIComponent(back))
   }
   if(status===401)return redirect('/signin?returnTo='+encodeURIComponent(path))
+  if(code==='TAX_NOT_CONFIGURED')return page('Set your tax policy',`<section class="card"><p role="alert">${e(error.message)}</p><p>${taxPolicyLink}</p></section>`,actor,status,{section:'tax'})
   const clashes=error instanceof MalletError&&error.code==='DISPATCH_CONFLICT'?error.details?.conflicts:null
   if(Array.isArray(clashes)&&submitted) {
    const {command,input}=submitted,names=(await operators(env.DB)).names

@@ -923,7 +923,7 @@
         "src/modules/agent-door/conformance/tool-name.mjs": "2bedd64a69b1e2a7dc02f7218cdda66e541a955b1a0cfc289d15d96630e616e8",
         "src/modules/agent-door/conformance/webhooks.mjs": "0ab018eacc5568b8f4e9c6302ed1ca28c01221cad943723136ff96544bf2a7ee",
         "src/modules/agent-door/counting.ts": "cdd87d7b14b898985239a22cbde707c6b6e6c9d5f3d474b335aca2d478d4b57a",
-        "src/modules/agent-door/credentials.ts": "3ba1d15f58c9ccbe69825a24abd1bfb82efffb299e0204109b4f8a1c68066500",
+        "src/modules/agent-door/credentials.ts": "32c3b0f70ddaf5ef4d5725f90053e6ca083758e30007e00a05025b3f010ff43b",
         "src/modules/agent-door/errors.ts": "eddb4f4e05a028fb91ecf33cec78568424bf2bb329c6ca3c9b45abbcc84a56fd",
         "src/modules/agent-door/events.ts": "c5e911d9b692551224ae02e564232cfef2c6462dbe91a5d7e07ea0571a85cab9",
         "src/modules/agent-door/execution.ts": "b68735fa1578402812bbd31173d722a463b0b244191ba345e44598f53579aca7",
@@ -1149,7 +1149,7 @@
         "src/modules/agent-door/approval-execution.ts": "6e207e22349a2d5bf4d2b3e15c23639fac465d96",
         "src/modules/agent-door/audit.ts": "6e207e22349a2d5bf4d2b3e15c23639fac465d96",
         "src/modules/agent-door/business-state.ts": "6e207e22349a2d5bf4d2b3e15c23639fac465d96",
-        "src/modules/agent-door/credentials.ts": "6e207e22349a2d5bf4d2b3e15c23639fac465d96",
+        "src/modules/agent-door/credentials.ts": "d2b8df889f7c35c45b4824d7ff7058776ff00ecf",
         "src/modules/agent-door/execution.ts": "6e207e22349a2d5bf4d2b3e15c23639fac465d96",
         "src/modules/agent-door/index.ts": "6e207e22349a2d5bf4d2b3e15c23639fac465d96",
         "src/modules/agent-door/operator-people.ts": "6e207e22349a2d5bf4d2b3e15c23639fac465d96",
@@ -1192,7 +1192,7 @@
           "mode": "100644"
         },
         "src/modules/agent-door/credentials.ts": {
-          "sha256": "3ba1d15f58c9ccbe69825a24abd1bfb82efffb299e0204109b4f8a1c68066500",
+          "sha256": "32c3b0f70ddaf5ef4d5725f90053e6ca083758e30007e00a05025b3f010ff43b",
           "mode": "100644"
         },
         "src/modules/agent-door/execution.ts": {

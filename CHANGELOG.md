@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — 2026-12-01
+
+- Finish first-owner setup and open the Shop Board while the shop's sales tax policy is pending. New estimates and invoices wait for a saved policy. Existing invoices retain their recorded tax.
+- Require a signed policy binding before accepting a company agent's Business credential.
+- Update the pinned Run Edit Run CLI to 0.2.155.
+
 ## 0.1.0 — 2026-11-27
 
 First release of Mallet, with a hosted demo and setup for a Business with or without a mail provider.
