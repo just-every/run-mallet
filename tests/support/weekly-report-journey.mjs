@@ -3,6 +3,7 @@ import {archive,assetInput,authorise,booking,installation,restore} from '../harn
 import {shopSetup} from './diagnosis-journey.mjs'
 import {qualityReady} from './quality-ready.mjs'
 import {csvRecords} from './report-csv.mjs'
+import {localHttps} from './local-https.mjs'
 import {totpCode} from './second-factor.mjs'
 
 const page='/app/reports/weekly',api='/api/mallet/reports/weekly'
@@ -111,11 +112,12 @@ export async function weeklyReportJourney(harness){
  assert.deepEqual(email.to,['owner@example.test'])
  assert.match(email.text,/On-time pickup promises: 1 of 2 \(50\.0%\)/)
  const linkedWeek=page+'?week=2026-10-26',navigation={'sec-fetch-site':'cross-site','sec-fetch-mode':'navigate','sec-fetch-dest':'document'}
+ const navigate=(path,headers=navigation,cookie=h.owner)=>localHttps(h.origin+path,{headers:{...headers,cookie}})
  assert.ok(email.html.includes(h.origin+linkedWeek))
- assert.equal((await h.request(linkedWeek,{headers:navigation})).status,200)
- assert.equal((await h.request('/app/jobs/'+early.id,{headers:navigation})).status,200)
- assert.equal((await h.request(linkedWeek,{headers:{...navigation,'sec-fetch-dest':'iframe'}})).status,403)
- assert.equal(new URL((await h.request(linkedWeek,{as:'',headers:navigation})).headers.get('location'),h.origin).searchParams.get('returnTo'),linkedWeek)
+ assert.equal((await navigate(linkedWeek)).status,200)
+ assert.equal((await navigate('/app/jobs/'+early.id)).status,200)
+ assert.equal((await navigate(linkedWeek,{...navigation,'sec-fetch-dest':'iframe'})).status,403)
+ assert.equal(new URL((await navigate(linkedWeek,navigation,'')).headers.get('location'),h.origin).searchParams.get('returnTo'),linkedWeek)
  assert.equal(email.attachments[0].filename,'mallet-weekly-2026-10-26.csv')
  const csv=csvRecords(Buffer.from(email.attachments[0].content,'base64').toString('utf8'))
  const metric=(record,key)=>csv.find(row=>row.Record===record&&row.Metric===key)?.Value

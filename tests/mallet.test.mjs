@@ -696,7 +696,7 @@ test('TIME-001: two assigned job timers, breaks, approved corrections, isolation
 test('TIME-001: native clocks, reasoned correction decisions and actual board time at 1440/390',timeBrowser)
 
 test('REPORT-003 / REPORT-006: sold versus actual hours, recomputed corrections, drill-through, owner-only pay rates and recovery',()=>run(reportJourney))
-test('REPORT-006: weekly shop totals, repair links and one email per completed shop-local week',()=>run(weeklyReportJourney,{clock:weeklyReportClock}))
+test('REPORT-006: weekly shop totals, repair links and one email per completed shop-local week',()=>run(weeklyReportJourney,{clock:weeklyReportClock,secureNetwork:true}))
 
 test('REPORT-003: native technician report, rate form and role views at 1440/390',reportBrowser)
 

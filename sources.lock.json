@@ -5488,7 +5488,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "6d063f1858279b9c77f77ace73ec6b78cc814cda357fb04ed313dbc552b322cb",
+      "sha256": "d86f1f8c6e097aaaceb12cc0749599950741557426c42ad2ccde49dca31d2956",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -6040,7 +6040,7 @@
       "executable": false
     },
     "tests/support/weekly-report-journey.mjs": {
-      "sha256": "76a2d799d6d0be0443501e28e72047ae948304adc70d625fe3067626fb7cf2d4",
+      "sha256": "7c7016681342fcce250d937dd83fb934eb73ca4a7787ae594507a03232200e28",
       "executable": false
     },
     "tests/support/woocommerce-journey.mjs": {
