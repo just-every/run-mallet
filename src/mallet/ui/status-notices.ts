@@ -38,16 +38,16 @@ export function statusNoticePage(s:State,job:Row,query:string){
  const search=`<form method="get" action="${e(path)}#message-history">${field('Search message history','q','search',query,'maxlength="200"')}<button>Search</button></form>`
  const exportUrl=path+'/history.json'+(query?'?'+new URLSearchParams({q:query}):'')
  const localConsentIds=new Set(consents.filter(c=>c.localAuthority).map(c=>c.id))
- const outcomes=repairMessages(s,job.id,query).map(n=>messageItem(n,n.purpose==='repair-status'&&n.status==='claimed'&&!localConsentIds.has(n.permission?.id))).join('')
+ const outcomes=repairMessages(s,job.id,query).map(n=>messageItem(n,n.purpose==='repair-status'&&!localConsentIds.has(n.permission?.id))).join('')
  const history=search+`<p><a href="${e(exportUrl)}">Export message history (JSON)</a></p>`+(outcomes?'<ul class="list">'+outcomes+'</ul>':query?'<p>No matching messages for this repair.</p>':'<p>No approved messages for this repair.</p>')
  return `<div class="narrow"><p><a href="/app/jobs/${e(job.id)}">Back to repair</a></p>${box('Status email permission',(permission?'<ul class="list">'+permission+'</ul>':'')+'<details><summary>Record customer permission</summary>'+consentForm+'</details>')}${approval}${box('Message history',history,{id:'message-history'})}${box('Shop email templates',templates)}</div>`
 }
 
-function messageItem(n:ReturnType<typeof repairMessages>[number],inactiveClaim:boolean){
+function messageItem(n:ReturnType<typeof repairMessages>[number],historical:boolean){
  const status=n.purpose==='repair-status'
  const resolution=n.resolution?`<p>Resolved: ${e(n.resolution.reason??n.resolution.evidence)} · ${e(n.resolution.by.name)} · ${when(n.resolution.at)}</p>`:''
  const action={jobId:n.jobId,id:n.id,version:n.version}
- const controls=(status&&n.status==='pending'?form('statusNotice.stop',area('Stop reason','reason','','required'),'Stop email',action):'')
+ const controls=(status&&n.status==='pending'&&!historical?form('statusNotice.stop',area('Stop reason','reason','','required'),'Stop email',action):'')
   +(status&&!n.resolution&&(['failed','uncertain'].includes(n.status)||n.uncollectedTaskId)?form('statusNotice.resolve',area('Staff resolution','reason','','required'),'Record contact resolution',action):'')
  const detail=`<p>${e(n.subject)}</p><p>${e(n.content).replaceAll('\n','<br>')}</p>
   <p>${e(n.policy.timeZone)} · allowed ${n.policy.allowedStart}:00–${n.policy.allowedEnd}:00 · expires ${when(n.policy.expiresAt)}</p>
@@ -59,7 +59,7 @@ function messageItem(n:ReturnType<typeof repairMessages>[number],inactiveClaim:b
   ${n.outcomeAt?`<p>Outcome ${when(n.outcomeAt)} · ${e(n.provider)} · ${e(n.providerReference)}</p>`:''}
   ${n.policy.pickupDueAt?`<p>Pickup deadline ${when(n.policy.pickupDueAt)} · ${e(n.policy.pickupPolicy)}</p>`:''}`
  return `<li class="plain"><strong>${e(n.label)} · ${e(n.status)}</strong><p>${e(n.to)} · ${e(n.templateVersion??'')} · ${n.sendMode==='now'?'Send now':'Scheduled'} ${when(n.dueAt)}</p>
-  ${n.status==='accepted'?'<p>Handed to the mail provider; delivery is not confirmed.</p>':inactiveClaim?'<p>Historical send claim. No provider outcome was recorded.</p>':n.status==='claimed'?'<p>Waiting for the provider outcome.</p>':['failed','uncertain'].includes(n.status)?'<p>Staff contact required. No automatic retry.</p>':''}
+  ${n.status==='accepted'?'<p>Handed to the mail provider; delivery is not confirmed.</p>':n.status==='pending'&&historical?'<p>Historical approval. No email will be sent.</p>':n.status==='claimed'?historical?'<p>Historical send claim. No provider outcome was recorded.</p>':'<p>Waiting for the provider outcome.</p>':['failed','uncertain'].includes(n.status)?'<p>Staff contact required. No automatic retry.</p>':''}
   ${n.stopReason||n.outcomeReason?`<p>${e(n.stopReason??n.outcomeReason)}</p>`:''}
   ${n.uncollectedTaskId?`<p>Uncollected repair: owner follow-up ${n.pickupClosed?'resolved':'required'}</p>`:''}
   <details><summary>Exact approved message and outcome</summary>${detail}</details>${controls}${resolution}</li>`

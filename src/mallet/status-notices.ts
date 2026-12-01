@@ -99,10 +99,16 @@ export const statusNotices:Handler=(c,command,p)=>{
   event(c,command,job.id,row.id,{sourceId:source.id,templateVersion:template.templateVersion,sendMode});return row
  }
  if(command==='statusNotice.sweep'){
+  const local=new Map<string,number>(p.local.map((r:{consent_id:string,active:number})=>[r.consent_id,r.active]))
   for(const r of rows(c.s,'statusNotice')){
-   if(r.status==='pending'){const reason=noticeStop(c.s,r,c.now);if(reason)bump(c.s,'statusNotice',r,{status:'stopped',stoppedAt:c.now,stoppedBy:who(c),stopReason:reason})}
-   const live=find(c.s,'statusNotice',r.id)
-   if(p.localIds?.includes(live.consentId)&&live.pickupDueAt&&c.now>=live.pickupDueAt&&!live.pickupClosed){
+   const active=local.get(r.consentId)
+   if(active===undefined)continue
+   let live=r
+   if(r.status==='pending'){
+    const reason=noticeStop(c.s,r,c.now)||(!active?'Current owner email authority unavailable':'')
+    if(reason)live=bump(c.s,'statusNotice',r,{status:'stopped',stoppedAt:c.now,stoppedBy:who(c),stopReason:reason})
+   }
+   if(active&&live.pickupDueAt&&c.now>=live.pickupDueAt&&!live.pickupClosed){
     const job=find(c.s,'job',live.jobId),collected=rows(c.s,'flow').some(f=>f.jobId===job.id&&f.collection)
     if(!collected&&!job.closure&&flowStage(c.s,job)==='ready'&&!rows(c.s,'statusNotice').some(n=>n.jobId===job.id&&n.uncollectedTaskId)){
      const task=put(c.s,'subtask',{kind:'pickup-followup',jobId:job.id,noticeId:r.id,title:'Contact customer about uncollected repair',assigneeId:live.by.id,dependsOn:[],createdBy:who(c),createdAt:c.now,completedAt:null,completedBy:null,policy:live.pickupPolicy})

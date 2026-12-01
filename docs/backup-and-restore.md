@@ -4,7 +4,7 @@ Your workshop lives with you, so the backups are yours too. Mallet makes one fil
 
 A backup holds your workshop records: assets, jobs, estimates and their frozen approvals, authorizations, recorded work, invoices and their saved CSVs, the original files from any move-in, and private inspection findings, original/shared photo and video bytes, provenance and resumable upload chunks. It leaves out sign-in identities, sessions, agent keys and private settings: the installation you restore into has its own owner and its own keys.
 
-The backup also holds every saved repair-status template version, exact approved status emails, permission and withdrawal evidence, provider outcomes and pickup tasks. Declined-work emails retain their wording and outcome with private booking and withdrawal links replaced by `[private link]`. Repair-status and declined-work sending authority belongs to the originating installation. A restored status email claim with no recorded outcome stays historical and creates no new pickup task.
+The backup also holds every saved repair-status template version, exact approved status emails, permission and withdrawal evidence, provider outcomes and pickup tasks. Declined-work emails retain their wording and outcome with private booking and withdrawal links replaced by `[private link]`. Repair-status and declined-work sending authority belongs to the originating installation. Restored pending approvals and incomplete claims remain historical records. They generate no email, provider outcome or pickup task.
 
 Keep backups private. They contain your customers' names and contact details.
 

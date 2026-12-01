@@ -39,8 +39,10 @@ async function authorized(env:Bindings,row:any){
 /** Bounded cron work; a persisted claim can never initiate a second send. */
 export async function runOutreach(original:Bindings,at:number){
  const env=runtimeBindings(original),now=new Date(at).toISOString(),actualNow=new Date(Math.max(at,Date.now())).toISOString(),snapshot=await load(env.DB)
+ const {results:authority}=await env.DB.prepare('SELECT outreach_id FROM mallet_outreach_authority').all<{outreach_id:string}>()
+ const local=new Set(authority.map(r=>r.outreach_id))
  const executionTime=(r:any)=>r.kind==='declined'?actualNow:now
- for(const candidate of rows(snapshot,'outreach').filter(r=>r.status==='claimed'||r.status==='pending'&&(outreachStop(snapshot,r,executionTime(r))||outreachDue(snapshot,r,executionTime(r)))).sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||a.id.localeCompare(b.id)).slice(0,100)){
+ for(const candidate of rows(snapshot,'outreach').filter(r=>(r.kind!=='declined'||local.has(r.id))&&(r.status==='claimed'||r.status==='pending'&&(outreachStop(snapshot,r,executionTime(r))||outreachDue(snapshot,r,executionTime(r))))).sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||a.id.localeCompare(b.id)).slice(0,100)){
   let r=candidate
   const currentTime=executionTime(r)
   if(r.status==='claimed'){

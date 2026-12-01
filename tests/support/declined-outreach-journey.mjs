@@ -111,6 +111,8 @@ export async function declinedEligibilityJourney(){
    assert.equal(restoredTranscript.status,200)
    assert.deepEqual((await restoredTranscript.json()).messages,messages)
    await fresh.cron('2026-11-01T14:30:00Z');assert.equal(fresh.messages.filter(m=>m.subject==='Your declined-work follow-up').length,0,'Restored pending approval has no destination send authority')
+   await fresh.cron('2026-11-02T14:30:00Z')
+   assert.deepEqual((await fresh.state()).records.outreach,recovered.outreach,'Cron preserves restored outreach through its original expiry')
    await fresh.command('outreach.availability',declinedAvailabilityInput(fixture),{status:409})
    const freshOwner=(await fresh.state()).actor.id
    await fresh.command('calendar.technicianSave',{technicianId:freshOwner,skills:[],active:true})
