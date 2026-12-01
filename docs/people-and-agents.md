@@ -18,6 +18,8 @@ Open **People** from the workshop navigation and choose **Invite a teammate**. C
 
 For local development, invite a synthetic address such as `nina@example.test`. Dev suppresses email. From the same checkout run `rer dev --as nina@example.test` and open its private opening link in a separate browser profile or context. It creates a real local session for that invitation. Keep the owner and member browser contexts separate since signing in replaces the session in a given context. Use `rer dev --as owner` to open the owner session again. Keep both links private.
 
+If the launcher times out checking an already-running server, the installation owner can rehearse the role from the running local app. Open the original private owner launch URL in a new isolated browser context. In that same context, open `/auth/dev/enter?as=nina%40example.test` on the saved loopback origin. Substitute the invited address, URL-encoded. This local-only route uses the browser's existing dev access and switches that context to the real member session. Use the original owner browser for booking.
+
 Before handing over access, sign in as the member and check that their assigned job appears in **Repair orders**, an unassigned job is unavailable, and that price approval and workshop exports are refused. A recovered installation needs fresh invitations. Historic assignments retain their old operator IDs. An owner can use the takeover action on the affected repair where supported, or assign fresh bookings to the new accounts. See [recovery](https://github.com/just-every/run-mallet/blob/main/docs/operations.md#recover-the-pre-update-shop-in-a-fresh-checkout).
 
 The same operations are available through Base's authenticated routes.
