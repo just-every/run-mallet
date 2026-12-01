@@ -51,7 +51,7 @@ type StatementAmounts={invoicedCents:number;creditedCents:number;paidCents:numbe
 type StatementRepair=StatementAmounts&ReturnType<typeof repairEvidence>&{
  invoiceId:string;invoiceRevision:number;number:string;jobId:string;assignmentId:string;dueOn:string;po:string
 }
-type StatementVehicle={assetId:string;vehicle:string;repairs:StatementRepair[];totals:StatementAmounts}
+type StatementVehicle={assetId:string;vehicle:string;identifier?:string;repairs:StatementRepair[];totals:StatementAmounts}
 export type FleetStatement={
  id:string;version:number;accountId:string;accountName:string;issuedAt:string;issuedOn:string;currency:'USD';
  vehicles:StatementVehicle[];totals:StatementAmounts;reference:string;by:ReturnType<typeof who>
@@ -87,7 +87,8 @@ function issueFleetStatement(c:Context,p:any){
  if(account.kind!=='fleet'||account.mergedInto)fail('FLEET_STATEMENT','Select a current fleet account.')
 
  const vehicles=new Map<string,StatementVehicle>()
- for(const {invoice,terms} of fleetTermInvoices(c.s,account.id)){
+ const termInvoices=fleetTermInvoices(c.s,account.id).sort((a,b)=>b.invoice.number.localeCompare(a.invoice.number)||a.invoice.id.localeCompare(b.invoice.id))
+ for(const {invoice,terms} of termInvoices){
   const job=find(c.s,'job',invoice.jobId),balance=invoiceBalance(c.s,invoice)
   const repair:StatementRepair={
    invoiceId:invoice.id,invoiceRevision:invoice.revision,number:invoice.number,jobId:job.id,
@@ -99,7 +100,7 @@ function issueFleetStatement(c:Context,p:any){
   }
   const vehicle=vehicles.get(job.assetId)
   if(vehicle)vehicle.repairs.push(repair)
-  else vehicles.set(job.assetId,{assetId:job.assetId,vehicle:invoice.customer.label,repairs:[repair],totals:sumAmounts([])})
+  else vehicles.set(job.assetId,{assetId:job.assetId,vehicle:invoice.customer.label,identifier:invoice.customer.identifier,repairs:[repair],totals:sumAmounts([])})
  }
  if(!vehicles.size)fail('FLEET_STATEMENT','Assign terms to an approved invoice for this fleet before issuing a statement.')
  const vehicleRows=[...vehicles.values()].sort((a,b)=>a.vehicle.localeCompare(b.vehicle)||a.assetId.localeCompare(b.assetId))

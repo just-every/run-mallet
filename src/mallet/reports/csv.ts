@@ -17,9 +17,10 @@ export function fleetStatementCsv(statement:FleetStatement,origin:string) {
  const url=(path:string)=>new URL(path,origin).href
  const amounts=(row:FleetStatement['totals'])=>[row.invoicedCents,row.creditedCents,row.paidCents,row.excessAppliedCents,row.outstandingCents]
  const metadata=[statement.id,statement.accountName,statement.issuedAt,statement.currency]
- const rows:unknown[][]=[
-  ['Row','Statement ID','Fleet','Issued at (UTC)','Currency','Vehicle','Vehicle ID','Invoice','Invoice revision','Due on (UTC)','Purchase order','Invoiced cents','Credits cents','Net payments cents','Excess applied cents','Open balance cents','Repair URL','Invoice URL','Interval basis','From','To','Custody evidence URL'],
- ]
+ const columns=['Row','Statement ID','Fleet','Issued at (UTC)','Currency','Vehicle','Vehicle ID','Invoice','Invoice revision','Due on (UTC)','Purchase order','Invoiced cents','Credits cents','Net payments cents','Excess applied cents','Open balance cents','Repair URL','Invoice URL','Interval basis','From','To','Custody evidence URL']
+ // Keep the download layout of statements issued before identifiers were saved.
+ if(statement.vehicles.some(vehicle=>vehicle.identifier!==undefined))columns.push('Vehicle identifier')
+ const rows:unknown[][]=[columns]
  for(const vehicle of statement.vehicles){
   const identity=[...metadata,vehicle.vehicle,vehicle.assetId]
   for(const repair of vehicle.repairs){
@@ -27,9 +28,9 @@ export function fleetStatementCsv(statement:FleetStatement,origin:string) {
    const interval=custody?repair.recordedCustody:repair.downtime
    rows.push(['Repair',...identity,repair.number,repair.invoiceRevision,repair.dueOn,repair.po,...amounts(repair),
     url(job),url('/app/invoices/'+encodeURIComponent(repair.invoiceId)),interval.label,interval.from,interval.to,
-    custody?url(job+'/return#handover-receipt'):''])
+    custody?url(job+'/return#handover-receipt'):'',vehicle.identifier])
   }
-  rows.push(['Vehicle total',...identity,'','','','',...amounts(vehicle.totals)])
+  rows.push(['Vehicle total',...identity,'','','','',...amounts(vehicle.totals),'','','','','','',vehicle.identifier])
  }
  rows.push(['Fleet total',...metadata,'','','','','','',...amounts(statement.totals)])
  const width=rows[0].length

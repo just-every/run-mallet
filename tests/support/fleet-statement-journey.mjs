@@ -2,11 +2,31 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import {chromium} from '@playwright/test'
+import {ArchiveVerifier,ContentVerifier,makePart} from '@runeditrun/rer/modules/portability/format'
 import {archive,installation,restore} from '../harness.mjs'
 import {handoverInput} from './handover-input.mjs'
 import {custodyInput} from './intake-journey.mjs'
 import {creditInput,issueCredit} from './refunds-journey.mjs'
 import {receivablesFixture} from './receivables-journey.mjs'
+
+async function replaceStatementIntake(backup,statementId,intakeId){
+ const manifest=backup[0],content=new ContentVerifier(manifest),archive=new ArchiveVerifier(manifest),parts=[]
+ for(const {index,items} of backup.filter(line=>line.kind==='part')){
+  const updated=structuredClone(items)
+  for(const item of updated){
+   if(item.kind==='row'&&item.table==='mallet_records'&&item.row.kind==='arFleetStatement'&&item.row.id===statementId){
+    const row=JSON.parse(item.row.value)
+    row.vehicles.flatMap(v=>v.repairs).find(r=>r.recordedCustody.status==='recorded').recordedCustody.intake.id=intakeId
+    item.row.value=JSON.stringify(row)
+   }
+   content.add(item)
+  }
+  const part=await makePart(index,updated)
+  archive.add(part)
+  parts.push(part)
+ }
+ return [manifest,...parts,{...backup.at(-1),contentHash:content.digest(),archiveHash:archive.digest()}]
+}
 
 export async function fleetStatementJourney(){
  const h=await installation({network:true,secureNetwork:true,assets:true})
@@ -66,6 +86,7 @@ export async function fleetStatementJourney(){
   assert.equal(statement.issuedOn,statement.issuedAt.slice(0,10))
   assert.ok(statement.issuedOn<'2099-01-02','The live ageing date cannot change the statement issue date')
   assert.deepEqual(statement.vehicles.map(v=>v.vehicle),['Fleet van 1','Fleet van 2'])
+  assert.deepEqual(statement.vehicles.map(v=>v.identifier),['synthetic-mallet-ar-1','synthetic-mallet-ar-2'])
   const [van1,van2]=statement.vehicles
   assert.deepEqual(van1.repairs.map(r=>r.invoiceId),[i1.id])
   assert.deepEqual(van2.repairs.map(r=>r.invoiceId),[i2.id])
@@ -94,6 +115,7 @@ export async function fleetStatementJourney(){
   assert.equal(await page.getByRole('link',{name:'Signed before-condition intake',exact:true}).getAttribute('href'),'/app/jobs/'+i2.jobId+'/intake#intake-'+intake.id)
   assert.equal(await page.getByRole('link',{name:'Documented handover',exact:true}).getAttribute('href'),'/app/jobs/'+i2.jobId+'/return#handover-receipt')
   assert.ok(await page.getByText(/Booked start to recorded completion/).isVisible())
+  assert.ok(await page.getByText('Vehicle identifier synthetic-mallet-ar-1',{exact:true}).isVisible())
   const download=page.waitForEvent('download')
   await page.getByRole('link',{name:'Download statement CSV',exact:true}).click()
   const file=await download
@@ -105,6 +127,7 @@ export async function fleetStatementJourney(){
   assert.match(bytes,/"Vehicle total".*"Fleet van 1".*"11000","2200","3800","0","5000"/)
   assert.match(bytes,/"Vehicle total".*"Fleet van 2".*"11000","0","0","0","11000"/)
   assert.match(bytes,/"Fleet total".*"22000","2200","3800","0","16000"/)
+  assert.match(bytes,/"Vehicle total".*"Fleet van 1".*,"synthetic-mallet-ar-1"/)
   assert.doesNotMatch(bytes,/Another fleet|Other fleet van/)
 
   for(const [as,status] of [[advisor.cookie,403],['',401]]){
@@ -126,16 +149,33 @@ export async function fleetStatementJourney(){
   assert.equal(await page.getByRole('link',{name:statement.issuedOn+' fleet statement',exact:true}).getAttribute('href'),pagePath)
   const recent=await h.command('ar.issueFleetStatement',issue)
   assert.equal(recent.totals.outstandingCents,11000)
+  const firstIntake=await h.command('intake.record',{...custodyInput(firstJob),capturedAt:'2026-09-30T07:15:00Z',signedBy:driver.name})
   await assign(laterVisit,terms)
   const grouped=await h.command('ar.issueFleetStatement',{...issue,reference:randomUUID()})
   assert.deepEqual(new Set(grouped.vehicles[0].repairs.map(r=>r.invoiceId)),new Set([i1.id,laterVisit.id]))
   assert.equal(grouped.vehicles[0].totals.outstandingCents,11000)
+  assert.equal(grouped.vehicles[0].repairs.find(r=>r.invoiceId===i1.id).recordedCustody.status,'open')
+  const otherStatement=await h.command('ar.issueFleetStatement',{...issue,accountId:other.id,version:other.version})
+  assert.deepEqual(otherStatement.vehicles.flatMap(v=>v.repairs.map(r=>r.invoiceId)),[otherInvoice.id])
+  const packageFor=customerId=>h.command('customer.export',{customerId})
+  const fleetExport=await packageFor(account.id),otherExport=await packageFor(other.id)
+  assert.deepEqual(fleetExport.records.arFleetStatement.find(row=>row.id===statement.id),statement)
+  assert.deepEqual(otherExport.records.arFleetStatement,[otherStatement])
 
+  const backup=await archive(h)
   const fresh=await installation()
   try{
-   await restore(fresh,await archive(h))
+   assert.equal((await fresh.request(downloadPath)).status,404,'Another installation cannot read this statement')
+   await restore(fresh,backup)
    assert.deepEqual(await fresh.api(apiPath),statement,'Restore retains the exact dated statement')
+   assert.deepEqual(await fresh.api('/api/mallet/receivables/statements/'+grouped.id),grouped)
    assert.equal(await (await fresh.request(downloadPath)).text(),bytes.replaceAll(h.origin,fresh.origin))
   }finally{await fresh.close()}
+  const refused=await installation()
+  try{
+   const result=await restore(refused,await replaceStatementIntake(backup,statement.id,firstIntake.id),{status:409})
+   assert.match(result.error,/^mallet_graph:finance_ar_fleet_statement_intake$/)
+   assert.equal((await refused.state()).records.arFleetStatement,undefined)
+  }finally{await refused.close()}
  }finally{await browser?.close();await h.close()}
 }

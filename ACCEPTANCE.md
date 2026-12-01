@@ -641,7 +641,7 @@ Core · target · **done** · From FLEET-001, FLEET-002 · Rules D-1, D-2, D-3
 **Acceptance.**
 1. Send the fleet term invoice and reconcile its consolidated statement to each van’s retained charge and downtime interval.
 
-**Evidence.** `tests/mallet.test.mjs` and `tests/support/fleet-statement-journey.mjs` prove the existing term-invoice mail handoff, owner-issued UTC-dated statements for one fleet, reconciled credits, net payments and open balances by vehicle, CSV download, repair and interval drill-through, and exact statement recovery after later payment.
+**Evidence.** `tests/mallet.test.mjs` and `tests/support/fleet-statement-journey.mjs` prove the existing term-invoice mail handoff, owner-issued UTC-dated statements for one fleet, reconciled credits, net payments and open balances by vehicle, CSV download, repair and interval drill-through, customer and installation isolation, exact statement recovery after later payment, and refusal of custody evidence from a different repair.
 **Gap.** None.
 
 ### Parts, inventory and purchasing

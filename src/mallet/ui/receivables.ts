@@ -26,7 +26,7 @@ export function fleetStatementPage(statement:FleetStatement){
  <p>${statementAmounts(statement.totals)}</p>
  <p>Net payments reflect recorded allocations after refunds, returned tender and tender moved to account credit.</p>
  <p><a href="/api/mallet/receivables/statements/${e(statement.id)}?format=csv">Download statement CSV</a></p>`)
- const vehicles=statement.vehicles.map(vehicle=>box(vehicle.vehicle,`<p>${statementAmounts(vehicle.totals)}</p><ul class="list">${vehicle.repairs.map(repair=>{
+ const vehicles=statement.vehicles.map(vehicle=>box(vehicle.vehicle,`${vehicle.identifier?`<p>Vehicle identifier ${e(vehicle.identifier)}</p>`:''}<p>${statementAmounts(vehicle.totals)}</p><ul class="list">${vehicle.repairs.map(repair=>{
   const job='/app/jobs/'+e(repair.jobId)
   const interval=repair.recordedCustody.status==='recorded'?custodyEvidence(repair):`<p>Booked ${when(repair.downtime.from)} · completed ${repair.downtime.to?when(repair.downtime.to):'Pending'}. ${e(repair.downtime.label)}</p>`
   return `<li class="plain"><p><a href="${job}">Open repair</a> · <a href="/app/invoices/${e(repair.invoiceId)}">${e(repair.number)}</a> · Due ${e(repair.dueOn)} · PO ${e(repair.po)}</p><p>${statementAmounts(repair)}</p>${interval}</li>`
