@@ -8,6 +8,8 @@ Each saved VIN lookup travels with its vehicle, including the staff-reviewed spe
 
 Retail backups preserve receipts, original tender and credit references, traced stock movements, cashier drawers, counted cash and checks, and printable deposit batches. A recovered closed drawer retains the original cashier and amounts. A drawer that was open at backup time stays in the archive as history under the original cashier. The new owner opens a fresh drawer.
 
+The backup also holds every saved repair-status template version, exact approved status emails, permission and withdrawal evidence, provider outcomes and pickup tasks. Declined-work emails retain their wording and outcome with private booking and withdrawal links replaced by `[private link]`. Repair-status and declined-work sending authority belongs to the originating installation. Restored pending approvals and incomplete claims remain historical records. They generate no email, provider outcome or pickup task.
+
 Keep backups private. They contain your customers' names and contact details.
 
 ## Download a backup

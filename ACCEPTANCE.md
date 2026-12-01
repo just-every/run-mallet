@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 80 | 49 | 152 |
+| Core | 23 | 81 | 48 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 93 | 54 | 170 |
+| Full target | 23 | 94 | 53 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1222,15 +1222,15 @@ Core · target · **partial** · Rules D-1, D-2, D-3
 
 #### MSG-004 — Communication controls and searchable history
 
-Core · target · **missing** · Cites BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007 · Rules D-1, D-2, D-3
+Core · target · **partial** · Cites BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007 · Rules D-1, D-2, D-3
 
 **Requirement.** Version templates, support customer language preferences, show sent/delivered/failed/replied states, search/export transcripts and honour consent, suppression and quiet hours across manual, scheduled and agent sends. No background send is hidden as a draft.
 
 **Acceptance.**
 1. Change an SMS template, opt out through an inbound message and attempt a manual and automated send; transcript shows exact content/policy and both respect the suppression.
 
-**Evidence.** None.
-**Gap.** No repair communication templates, transcript export, language preferences or shared send-policy enforcement.
+**Evidence.** `tests/support/repair-messages-journey.mjs` proves that a template edit preserves the previous approval’s exact subject and wording through provider handoff. It exercises private repair-scoped search, matching JSON export, installation isolation, and withdrawal blocking send-now and scheduled approvals. An archive captured during send restores the exact claim without creating a send or pickup task. The AUTO-002 and AUTO-004 journeys verify that cron preserves restored pending approvals through expiry. AUTO-002 also verifies immediate, attributable suppression on erasure under a hold. `tests/status-notices-browser.mjs` exercises template editing, send now, scheduled email and filtered export at 1440 and 390. `tests/support/declined-outreach-journey.mjs` verifies declined-work history and withdrawal attribution and exercises the redaction of private booking and withdrawal links from both transcript and portable exports.
+**Gap.** The shipped scope is current-owner repair-status email and repair-linked declined-work email history. SMS templates, inbound SMS opt-out, preferred-language templates, provider delivery and reply tracking, broader message sources and agent sending-policy enforcement remain open. Provider acceptance records handoff.
 
 ### Reporting and multi-shop management
 

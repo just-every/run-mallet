@@ -4,11 +4,20 @@ import {openBalanceReminderTask} from './balance-reminder-recovery'
 import {declinedOutreachCommand,currentDeclinedConsent,declinedAvailabilityStop,declinedCustomer,DECLINED_POLICY,declinedContent} from './declined-outreach'
 import {optedOut} from './approval-chasing'
 import {balanceReminderReview,balanceReminderContent} from './receivables'
-import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type State} from './model'
+import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type Row,type State} from './model'
 import {instant} from './workshop'
 import {readings} from './mileage'
+import {redactDeclinedOutreachLinks} from './outreach-links.mjs'
 export const outreachCommands=['outreach.schedule','outreach.stop','outreach.claim','outreach.outcome','outreach.consent','outreach.withdraw','outreach.availability','outreach.resolve','outreach.customerWithdraw']
 export const internalOutreachCommands=['outreach.claim','outreach.outcome','outreach.customerWithdraw']
+export const declinedOutreachSubject='Your declined-work follow-up'
+export function repairOutreachMessages(s:State,jobId:string):Row[]{
+ return rows(s,'outreach').filter(r=>r.kind==='declined'&&r.jobId===jobId).map(r=>({
+  ...r,
+  // The history can travel outside this installation. Keep the message wording and remove link authority.
+  content:redactDeclinedOutreachLinks(r.content??r.instructions??''),
+ }))
+}
 export function allowedHour(at:string,zone:string,start:number,end:number){
  let hour:number;try{hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(new Date(at)))}catch{return false}
  if(start===end)return false

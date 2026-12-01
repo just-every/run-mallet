@@ -4,9 +4,9 @@ import {coilDiagnosis,shopSetup} from './diagnosis-journey.mjs'
 import {qualityReady} from './quality-ready.mjs'
 import {handoverInput} from './handover-input.mjs'
 export const noticeAt=(base,hours)=>new Date(base+hours*3600000).toISOString()
-export async function statusFixture(h){
- await shopSetup(h)
- const base=Date.now(),hour=new Date(base).getUTCHours(),{asset,job}=await booking(h,{startAt:noticeAt(base,24),endAt:noticeAt(base,25)}),owner=(await h.state()).actor
+export async function statusFixture(h,{asset:customerAsset,days=1}={}){
+ if(!customerAsset)await shopSetup(h)
+ const base=Date.now(),hour=new Date(base).getUTCHours(),{asset,job}=await booking(h,{asset:customerAsset,startAt:noticeAt(base,24*days),endAt:noticeAt(base,24*days+1)}),owner=(await h.state()).actor
  const current=async()=>(await h.state()).records.job.find(j=>j.id===job.id)
  const consentInput={jobId:job.id,version:job.version,to:asset.customerEmail,channel:'email',consent:true,wordingVersion:'repair-status-email-v1',consentedAt:noticeAt(base,-1),captureChannel:'in-person',sourceEvidence:'synthetic-mallet-940: customer chose status email at the counter'}
  const consent=await h.command('statusNotice.consent',consentInput)
@@ -79,7 +79,19 @@ export async function statusStopsJourney(){
   const quiet=await f.approve('diagnosis',{allowedStart:(f.hour+2)%24,allowedEnd:(f.hour+8)%24})
   const before=h.messages.length;await h.cron(noticeAt(f.base,.1));assert.equal(h.messages.length,before)
   const backup=await archive(h),fresh=await installation()
-  try{await restore(fresh,backup);await fresh.cron(noticeAt(f.base,2.1));assert.equal(fresh.messages.length,0,'Restored consent grants no outbound authority');const s=await fresh.state();await fresh.command('statusNotice.approve',await f.approval('diagnosis'),{status:409});assert.equal(s.records.statusNotice.find(n=>n.id===quiet.id).status,'skipped')}finally{await fresh.close()}
+  try{
+   await restore(fresh,backup)
+   await shopSetup(fresh)
+   const path='/app/jobs/'+f.job.id+'/notifications'
+   const history=await fresh.api(path+'/history.json')
+   await fresh.cron(noticeAt(f.base,2.1))
+   await fresh.cron(noticeAt(f.base,13))
+   assert.equal(fresh.messages.length,0,'Restored consent grants no outbound authority')
+   await fresh.command('statusNotice.approve',await f.approval('diagnosis'),{status:409})
+   assert.deepEqual((await fresh.state()).records.statusNotice,[quiet])
+   assert.deepEqual(await fresh.api(path+'/history.json'),history)
+   assert.match(await (await fresh.request(path)).text(),/Historical approval.*No email will be sent/)
+  }finally{await fresh.close()}
   await f.prepare();await h.cron(noticeAt(f.base,2.1));assert.equal(h.messages.length,before);assert.equal((await h.state()).records.statusNotice.find(n=>n.id===quiet.id).status,'stopped','Changed repair invalidates pending content')
   const q=(await h.state()).records.estimate[0];await h.command('estimate.approve',{estimateId:q.id,version:q.version,revision:1})
   const failed=await f.approve('approval');reject=true;await h.cron(noticeAt(f.base,.2));assert.equal((await h.state()).records.statusNotice.find(n=>n.id===failed.id).status,'failed')
@@ -115,9 +127,14 @@ export async function statusStopsJourney(){
   await erased.command('retention.hold',{customerId:account.id,scope:'all',jobId:'',reason:'Preserve customer authorization history',caseReference:'synthetic-mallet-951'})
   const categories=['personal','import'],preview=await erased.command('retention.preview',{customerId:account.id,categories})
   await erased.command('customer.erase',{customerId:account.id,categories,fingerprint:preview.fingerprint,consent:true,confirm:'ERASE',reason:'Customer requested erasure; honor active hold',consentEvidence:'synthetic-mallet-952'})
+  const stopped=(await erased.state()).records.statusNotice.find(r=>r.id===n.id)
+  assert.equal(stopped.status,'stopped')
+  assert.match(stopped.stopReason,/erasure request/)
+  assert.equal(stopped.stoppedBy.id,f.owner.id)
+  assert.equal(stopped.content,n.content)
   const before=erased.messages.length;await erased.cron(noticeAt(f.base,.1));assert.equal(erased.messages.length,before,'Erasure revokes pending send authority even under a hold')
   assert.deepEqual((await erased.state()).records.statusConsent,[f.consent],'Held authorization evidence remains exact')
-  assert.equal((await erased.state()).records.statusNotice.find(r=>r.id===n.id).status,'skipped')
+  assert.deepEqual((await erased.state()).records.statusNotice.find(r=>r.id===n.id),stopped)
   const current=await archive(erased),destination=await installation()
   try{await restore(destination,backup,{laterJournal:{sourceIdentity:current[0].sourceIdentity,epoch:current[0].epoch,journal:current[0].journal},status:400})}finally{await destination.close()}
  }finally{await erased.close()}

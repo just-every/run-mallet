@@ -22,6 +22,7 @@ export function revokeReviewAccess(scope:CustomerScope,state:State,at:string,by:
   ...rows(state,'appointment').filter(r=>consentIds.has(r.declinedConsentId)&&!r.outreachSuppressedAt).map(r=>write('appointment',{...r,version:r.version+1,outreachSuppressedAt:at,outreachSuppressedBy:by})),
   ...rows(state,'declinedConsent').filter(r=>consentIds.has(r.id)&&!r.erasureSuppressedAt).map(r=>write('declinedConsent',{...r,version:r.version+1,erasureSuppressedAt:at,erasureSuppressedBy:by})),
   ...rows(state,'outreach').filter(r=>r.kind==='declined'&&(scope.assetIds.has(r.assetId)||consentIds.has(r.consentId))&&r.status==='pending').map(r=>write('outreach',{...r,version:r.version+1,status:'stopped',stoppedAt:at,stoppedBy:by,stopReason:'Customer erasure request suppresses declined-work outreach'})),
+  ...rows(state,'statusNotice').filter(r=>scope.jobIds.has(r.jobId)&&['pending','claimed'].includes(r.status)&&!r.stoppedAt).map(r=>write('statusNotice',{...r,version:r.version+1,status:r.status==='pending'?'stopped':r.status,stoppedAt:at,stoppedBy:by,stopReason:'Customer erasure request suppresses repair-status email'})),
  ]
  return {recordChanges:changed.length,queries:[
   ...changed,

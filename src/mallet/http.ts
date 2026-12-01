@@ -16,6 +16,7 @@ import {repairBlockersPage} from './ui/repair-blockers'
 import {statusNoticeCommand,statusNoticeState} from './status-notice-door'
 import {internalStatusCommands} from './status-notices'
 import {statusNoticePage} from './ui/status-notices'
+import {repairMessages} from './read-model/repair-messages'
 import {storagePage,storageRulesPage,storageFormInput} from './ui/storage'
 import {profitabilityReport} from './reports/profitability'
 import {profitabilityPage,profitabilitySettings} from './ui/profitability'
@@ -25,7 +26,7 @@ import {reviewResponse} from './review-customer-door'
 import {internalReviewCommands} from './reviews'
 import {reviewPanel} from './ui/reviews'
 import {internalOutreachCommands} from './outreach'
-import {outreachCommand} from './outreach-door'
+import {declinedOutreachState,outreachCommand} from './outreach-door'
 import {stripeResponse} from './stripe/door'
 import {staffCommand,grantStaff,staffSettings,staffState,staffPage,counterPath,counterStaff,staffCounterCommands} from './staff'
 import {auditReport,auditPage,auditCsv} from './audit'
@@ -227,7 +228,7 @@ export function visible(s:State,actor:Actor):State {
  s=scopedCollaboration(scopedPromises(s,actor),actor)
  s=scopedTime(s,actor)
  if(actor.role!=='owner'){const {reviewConsent:_reviewConsent,reviewRequest:_reviewRequest,...privateReviewRecords}=s.records;s={...s,records:{...privateReviewRecords,...(s.records.subtask?{subtask:s.records.subtask.filter(t=>t.kind!=='review-feedback')}:{}),event:rows(s,'event').filter(x=>!x.kind.startsWith('review.'))}}}
- if(actor.role!=='owner'){const {statusConsent:_statusConsent,statusNotice:_statusNotice,...statusRecords}=s.records;s={...s,records:{...statusRecords,...(s.records.subtask?{subtask:s.records.subtask.filter(t=>t.kind!=='pickup-followup')}:{}),event:rows(s,'event').filter(x=>!x.kind.startsWith('statusNotice.'))}}}
+ if(actor.role!=='owner'){const {statusConsent:_statusConsent,statusNotice:_statusNotice,statusTemplate:_statusTemplate,...statusRecords}=s.records;s={...s,records:{...statusRecords,...(s.records.subtask?{subtask:s.records.subtask.filter(t=>t.kind!=='pickup-followup')}:{}),event:rows(s,'event').filter(x=>!x.kind.startsWith('statusNotice.'))}}}
  if(actor.role!=='owner'){const {outreach:_outreach,declinedConsent:_declinedConsent,declinedAvailability:_declinedAvailability,...privateRecords}=s.records;s={...s,records:{...privateRecords,event:rows(s,'event').filter(x=>!x.kind.startsWith('outreach.'))}}}
  if(actor.role!=='owner'){const {taxCertificate:_certificates,taxFeeRule:_feeRules,taxDiscountRule:_discountRules,taxJurisdiction:_jurisdiction,invoiceDocument:_docs,invoiceDelivery:_delivery,...records}=s.records;s={...s,records:{...records,event:rows(s,'event').filter(x=>!x.kind.startsWith('invoice.delivery')&&x.kind!=='invoice.issue'&&!x.kind.startsWith('tax.certificate')&&!x.kind.startsWith('tax.assignJurisdiction'))}}}
  if(!human(actor)){s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([k])=>!['contact','customerAccount','customerMerge','customerBilling'].includes(k)))};s={...s,records:{...s.records,event:rows(s,'event').filter(x=>!x.kind.startsWith('contact.')&&!x.kind.startsWith('customer.')),invoice:rows(s,'invoice').map(i=>{const {billing,...rest}=i;return rest})}}}
@@ -801,8 +802,16 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(signedFormMatch){if(!human(actor))throw new HttpError(403,'manager_required');const doc=rows(state,'intakeForm').find(f=>f.id===signedFormMatch[1]);if(!doc?.receipt)throw new HttpError(404,'not_found');return page('Original signed intake',`<div class="narrow">${signedIntakeReceipt(doc.receipt,doc.copy)}</div>`,actor,200,frame('jobs'))}
   const handoverMatch=path.match(/^\/app\/handovers\/([^/]+)\/print$/)
   if(handoverMatch){if(!human(actor))throw new HttpError(403,'manager_required');const receipt=rows(state,'handover').find(r=>r.id===handoverMatch[1]);if(!receipt)throw new HttpError(404,'not_found');return page('Handover receipt',`<div class="narrow">${handoverReceipt(receipt)}</div>`,actor,200,frame('jobs'))}
-  const noticesMatch=path.match(/^\/app\/jobs\/([^/]+)\/notifications$/)
-  if(noticesMatch){if(actor.role!=='owner')throw new HttpError(403,'owner_required');const job=rows(state,'job').find(j=>j.id===noticesMatch[1]);if(!job)throw new HttpError(404,'not_found');return page('Status & pickup',statusNoticePage(await statusNoticeState(env,state,actor),job),actor,200,frame('jobs'))}
+  const noticesMatch=path.match(/^\/app\/jobs\/([^/]+)\/notifications(?:\/(history\.json))?$/)
+  if(noticesMatch){
+   if(actor.role!=='owner')throw new HttpError(403,'owner_required')
+   const job=rows(state,'job').find(j=>j.id===noticesMatch[1])
+   if(!job)throw new HttpError(404,'not_found')
+   const query=(url.searchParams.get('q')??'').trim().slice(0,200)
+   if(noticesMatch[2])return Response.json({jobId:job.id,messages:repairMessages(state,job.id,query)},{headers:{...headers,'content-disposition':'attachment; filename="repair-message-history.json"'}})
+   const noticeState=await statusNoticeState(env,state,actor)
+   return page('Status & pickup',statusNoticePage(await declinedOutreachState(env,noticeState,job.assetId),job,query),actor,200,frame('jobs'))
+  }
   const reviewMatch=path.match(/^\/app\/jobs\/([^/]+)\/reviews$/)
   if(reviewMatch){if(actor.role!=='owner')throw new HttpError(403,'owner_required');const job=rows(state,'job').find(j=>j.id===reviewMatch[1]);if(!job)throw new HttpError(404,'not_found');return page('Review & satisfaction',`<div class="narrow"><p><a href="/app/jobs/${e(job.id)}/return">Back to documented handover</a></p>${reviewPanel(await reviewState(env,state,actor),job,actor)}</div>`,actor,200,frame('jobs'))}
   if(path==='/app/settings/storage'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Storage settings',storageRulesPage(state),actor,200,frame('data'))}
@@ -823,7 +832,8 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const asset=path.match(/^\/app\/assets\/([^/]+)$/),job=path.match(/^\/app\/jobs\/([^/]+)$/)
   const people=asset||job?await operators(env.DB):undefined
   const photos=job&&actor.role!=='agent'&&rows(state,'inspection').some(i=>i.jobId===job[1])?await inspectionPhotos(env.DB,actor,auth.authority,job[1]):[]
-  const view=asset?assetPage(state,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)]))):job?jobPage(state,job[1],actor,people!.names,photos,job&&actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list,url.searchParams.getAll('pickupCost')):null
+  const jobAssetId=job&&actor.role==='owner'?rows(state,'job').find(r=>r.id===job[1])?.assetId:null
+  const view=asset?assetPage(state,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)]))):job?jobPage(jobAssetId?await declinedOutreachState(env,state,jobAssetId):state,job[1],actor,people!.names,photos,actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list,url.searchParams.getAll('pickupCost')):null
   if(view)return page(view.title,view.body,actor,200,frame(asset?'customers':'jobs',{subtitle:view.subtitle}))
   const print=path.match(/^\/app\/estimates\/([^/]+)\/print$/)
   if(print){const estimate=rows(state,'estimate').find(x=>x.id===print[1]);if(!estimate)throw new HttpError(404,'not_found');const rev=estimate.revisions.at(-1);return page('Repair estimate',`<section class="card print-sheet"><p class="sub">${estimate.supplementOf?`Supplement ${e(estimate.sequence)} · incremental scope · `:''}Revision ${e(rev.n)} · ${status(estimate.status)}</p>${estimate.supplementOf?`<p>${e(estimate.reason)}</p><p>Prior accepted scope and completed work remain unchanged. Decide only the incremental lines below.</p>`:''}<ul class="list">${rev.lines.map((l:any)=>`<li class="plain"><span class="row-name">${e(l.description)}</span><span class="row-meta">${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax · ${lineTax(l)}</span></li>`).join('')}</ul>${invoiceTotals(rev.totals)}<p>Tell the shop exactly which lines you authorize. The shop records your decision and its evidence against this revision.</p></section>`,actor,200,frame('jobs'))}

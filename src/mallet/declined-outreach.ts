@@ -65,7 +65,7 @@ export function declinedOutreachCommand(c:Context,command:string,p:any):any{
   const consent=find(c.s,'declinedConsent',p.consentId);expectVersion(consent,p.version)
   if(consent.withdrawnAt)return consent
   const next=bump(c.s,'declinedConsent',consent,{withdrawnAt:c.now,withdrawal:{by:who(c),evidence:command==='outreach.customerWithdraw'?'Customer withdrew through the private email permission link':text(p.evidence,'customer withdrawal evidence',2000)}})
-  for(const row of rows(c.s,'outreach').filter(r=>r.kind==='declined'&&(r.assetId===consent.assetId||r.to===consent.to)&&r.status==='pending'))bump(c.s,'outreach',row,{status:'stopped',stoppedAt:c.now,stopReason:'Customer withdrew declined-work email permission',stoppedBy:who(c)})
+  for(const row of rows(c.s,'outreach').filter(r=>r.kind==='declined'&&(r.assetId===consent.assetId||r.to===consent.to)&&r.status==='pending'))bump(c.s,'outreach',row,{status:'stopped',stoppedAt:c.now,stopReason:'Customer withdrew declined-work email permission',stoppedBy:who(c),withdrawalConsentId:consent.id})
   event(c,command,consent.jobId,consent.id,{});return next
  }
  const item=find(c.s,'declinedWork',p.subjectId);expectVersion(item,p.version)

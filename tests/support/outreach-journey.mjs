@@ -3,6 +3,9 @@ import {installation,archive,restore,booking,estimate,authorise} from '../harnes
 import {shopSetup} from './diagnosis-journey.mjs'
 import {bookingService,bookingPost,holdFields,slotId} from './booking-journey.mjs'
 export const OUTREACH_CLOCK='2026-10-28T12:00:00Z'
+export function archivedOutreach(rows){
+ return rows.map(row=>row.kind==='declined'?{...row,content:row.content.replace(/^(Book a follow-up|Stop declined-work emails): https?:\S+$/gm,'$1: [private link]')}:row)
+}
 export const scheduleFields=(source,overrides={})=>({kind:'appointment',subjectId:source.id,version:source.version,dueAt:'2026-11-01T05:30:00Z',expiresAt:'2026-11-01T18:00:00Z',timeZone:'America/New_York',allowedStart:9,allowedEnd:18,instructions:'Bring the service record.',consent:true,consentEvidence:'Customer requested one reminder in New York daytime hours.',...overrides})
 export async function appointmentFixture(h){
  await shopSetup(h)
@@ -101,7 +104,13 @@ export async function declinedOutreachJourney(){
   await h.command('outreach.schedule',{...fields,version:reviewed.version},{status:409})
   assert.deepEqual((await h.state()).records.declinedWork.find(r=>r.id===item.id).decision,item.decision,'Original decision remains immutable')
   const backup=await archive(h),fresh=await installation({clock:OUTREACH_CLOCK,bindings:{OWNER_EMAIL:'synthetic-mallet-809'+String.fromCharCode(64)+'example.test'}})
-  try{await restore(fresh,backup);for(const kind of ['outreach','declinedConsent','declinedAvailability'])assert.deepEqual((await fresh.state()).records[kind],(await h.state()).records[kind]);await fresh.cron('2026-11-01T15:00:00Z');assert.equal(fresh.messages.filter(m=>m.subject==='Your declined-work follow-up').length,0)}finally{await fresh.close()}
+  try{
+   await restore(fresh,backup)
+   const recovered=(await fresh.state()).records,source=(await h.state()).records
+   for(const kind of ['declinedConsent','declinedAvailability'])assert.deepEqual(recovered[kind],source[kind])
+   assert.deepEqual(recovered.outreach,archivedOutreach(source.outreach))
+   await fresh.cron('2026-11-01T15:00:00Z');assert.equal(fresh.messages.filter(m=>m.subject==='Your declined-work follow-up').length,0)
+  }finally{await fresh.close()}
  }finally{await h.close()}
 }
 
