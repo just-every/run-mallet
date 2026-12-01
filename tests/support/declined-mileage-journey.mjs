@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {chromium} from '@playwright/test'
-import {archive,installation,restore} from '../harness.mjs'
+import {archive,assetInput,installation,restore} from '../harness.mjs'
 import {declinedFixture,declinedScheduleFields,OUTREACH_CLOCK} from './outreach-journey.mjs'
 
 const formPost=(h,path,fields,{as='',origin=h.origin}={})=>h.mf.dispatchFetch(h.origin+path,{
@@ -53,6 +53,7 @@ export async function declinedMileageJourney(){
     customerPage.getByRole('button',{name:'Send reading',exact:true}).click()
    ])
    assert.equal(receipt.status(),200,'A signed-out browser can submit the same-origin form')
+   assert.ok(!(receipt.request().headers().referer??'').includes(path),'The browser sends no private path in Referer')
    assert.match(await customerPage.locator('main').innerText(),/Reading received/)
   }finally{await browser.close()}
   assert.equal((await formPost(h,path,{value:5000,declinedWorkId:sibling.id})).status,200,'A retry returns the receipt without changing the service or reading')
@@ -129,5 +130,62 @@ export async function declinedMileageJourney(){
   assert.deepEqual(state.records.declinedMileageReply.sort((a,b)=>b.value-a.value),[reply,dismissed])
   assert.deepEqual(state.records.declinedWork.find(r=>r.id===item.id),item)
   assert.doesNotMatch(await page(),/Customer mileage reply/,'The live mileage panel is unavailable after transfer')
+ }finally{await h.close()}
+}
+
+export async function declinedMileageCustodyJourney(){
+ const h=await installation({clock:OUTREACH_CLOCK})
+ try{
+  const createAccount=async name=>{
+   const contact=await h.command('contact.save',{name,communication:'none'})
+   return h.command('customer.save',{name,kind:'person',contactIds:[contact.id],payerId:contact.id,billingContactId:contact.id,taxStatus:'unknown'})
+  }
+  const linkAsset=(asset,account,reason)=>h.command('customer.linkAsset',{assetId:asset.id,version:asset.version,customerId:account.id,customerVersion:account.version,reason})
+  const name='Cedar Bikes',original=await createAccount(name),successor=await createAccount(name)
+  const vehicle=await linkAsset(await h.command('asset.create',assetInput()),original,'Registered owner')
+  const {item,job}=await declinedFixture(h,vehicle)
+  const source={jobId:job.id,declinedWorkId:item.id,itemVersion:item.version}
+  const path=new URL((await h.command('declineReview.createMileageLink',source)).url).pathname
+  assert.equal((await formPost(h,path,{value:1350})).status,200)
+  const pending=(await h.state()).records.declinedMileageReply[0]
+  const reply=await h.command('declineReview.reviewMileage',{...source,replyId:pending.id,version:pending.version,decision:'accept'})
+  const packet=await h.command('declineReview.refresh',{...source,version:0})
+  assert.equal(packet.revisions[0].reading.id,reply.id)
+  const hold=await h.command('retention.hold',{customerId:original.id,jobId:item.jobId,scope:'personal',reason:'Preserve the private reply for a customer record review',caseReference:'Mileage custody'})
+  const currentVehicle=(await h.state()).records.asset.find(a=>a.id===vehicle.id)
+  await linkAsset(currentVehicle,successor,'Vehicle sold to a different account with the same name')
+  const oldCustomer=await h.command('customer.export',{customerId:original.id})
+  assert.deepEqual(oldCustomer.records.declinedMileageReply,[reply])
+  const newCustomer=await h.command('customer.export',{customerId:successor.id})
+  assert.equal(newCustomer.records.declinedMileageReply,undefined,'A vehicle transfer does not transfer the previous customer’s private reply')
+  const newCustomerPacket=newCustomer.records.declinedReview.find(r=>r.id===packet.id)
+  assert.equal(newCustomerPacket.revisions[0].reading,null)
+  assert.equal(newCustomerPacket.revisions[0].threshold.distance,null)
+  assert.ok(!newCustomerPacket.revisions[0].citations.some(c=>c.id===reply.id))
+  assert.deepEqual((await h.state()).records.declinedReview,[packet],'Customer export preserves the stored packet')
+
+  const categories=['personal','import'],eraseInput={customerId:original.id,categories}
+  const preview=()=>h.command('retention.preview',eraseInput)
+  const protectedPlan=await preview()
+  assert.equal(protectedPlan.counts.mileageReplies,0)
+  assert.ok(protectedPlan.held.some(row=>row.id===hold.id))
+  await h.command('retention.release',{holdId:hold.id,version:hold.version,consent:true,reason:'Review complete'})
+  const planned=await preview()
+  assert.equal(planned.counts.mileageReplies,1)
+  const erased=await h.command('customer.erase',{...eraseInput,fingerprint:planned.fingerprint,consent:true,confirm:'ERASE',reason:'Remove eligible private data',consentEvidence:'Reviewed customer request'})
+  assert.equal(erased.counts.mileageReplies,1)
+  const after=(await h.state()).records
+  assert.deepEqual(after.declinedMileageReply,[{...reply,version:reply.version+1,review:null,value:null,erasedAt:erased.at}])
+  assert.deepEqual(after.declinedWork.find(r=>r.id===item.id),item)
+  assert.equal(after.declinedReview[0].revisions[0].reading,null)
+  assert.equal(after.asset.find(a=>a.id===vehicle.id).customerAccountId,successor.id)
+  const backup=await archive(h),fresh=await installation({clock:OUTREACH_CLOCK})
+  try{
+   await restore(fresh,backup)
+   const restored=(await fresh.state()).records
+   assert.deepEqual(restored.declinedMileageReply,after.declinedMileageReply)
+   assert.deepEqual(restored.declinedReview,after.declinedReview)
+   assert.equal((await fresh.request(path,{as:''})).status,404)
+  }finally{await fresh.close()}
  }finally{await h.close()}
 }

@@ -45,9 +45,9 @@ export async function appointmentOutreachJourney(){
   assert.equal((await h.request(reminderPath,{as:''})).status,404,'Withdrawing the original management authority also withdraws reminder links')
  }finally{await h.close()}
 }
-export async function declinedFixture(h){
+export async function declinedFixture(h,vehicle){
  await shopSetup(h)
- const {asset,job}=await booking(h)
+ const {asset,job}=await booking(h,{asset:vehicle})
  let q=await estimate(h,job);q=await authorise(h,q,[])
  let current=(await h.state()).records.job.find(j=>j.id===job.id)
  const reading=await h.command('reading.record',{jobId:job.id,version:current.version,unit:'miles',stage:'intake',value:1000,observedAt:'2026-10-01T09:00:00Z'})

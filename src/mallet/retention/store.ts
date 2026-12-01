@@ -35,7 +35,22 @@ export function customerScope(state:State,customerId:string){
  return {accounts,accountIds,contactIds,assets,assetIds,jobs,jobIds,customerId:accounts.find(a=>!a.mergedInto)!.id}
 }
 export type CustomerScope=ReturnType<typeof customerScope>
+export function customerMileageReplies(state:State,scope:CustomerScope){
+ // The reporting account keeps custody after the vehicle moves to another account.
+ return rows(state,'declinedMileageReply').filter(r=>scope.accountIds.has(r.accountId))
+}
+export function redactMileageFromPacket(packet:Row,redact:(id:string)=>boolean){
+ let changed=false
+ const revisions=packet.revisions.map((revision:any)=>{
+  const reading=revision.reading?.source==='customer-mileage'&&redact(revision.reading.id)
+  const citations=revision.citations.filter((c:any)=>c.kind!=='declinedMileageReply'||!redact(c.id))
+  if(!reading&&citations.length===revision.citations.length)return revision
+  changed=true
+  return {...revision,citations,...(reading?{reading:null,threshold:{...revision.threshold,distance:null}}:{})}
+ })
+ return changed?{...packet,revisions}:packet
+}
 export function held(state:State,scope:CustomerScope,category:'media'|'personal'|'import',jobId?:string){
  return rows(state,'retentionHold').filter(h=>!h.releasedAt&&(!h.customerId||scope.accountIds.has(h.customerId))&&(!h.jobId||jobId===h.jobId||!jobId&&scope.jobIds.has(h.jobId))&&(h.scope==='all'||h.scope===category))
 }
-export const retainedNotice='Financial records, exact authorizations and merge-consent receipts, issued invoices, saved exports, signed intake and custody and their historical identity and media metadata snapshots remain unchanged. Asset identity and service history remain. Shared contacts used by another account remain. Explicit holds retain their scoped data; any import or all-data hold conservatively protects shared import custody. Unlock keys are destroyed immediately even under a hold. Private review links and local send authority are revoked immediately even under a hold. Private satisfaction responses are erased with eligible personal data; exact review permission and email approval history remain with other authorization records.'
+export const retainedNotice='Financial records, exact authorizations and merge-consent receipts, issued invoices, saved exports, signed intake and custody and their historical identity and media metadata snapshots remain unchanged. Asset identity and service history remain. Shared contacts used by another account remain. Explicit holds retain their scoped data; any import or all-data hold conservatively protects shared import custody. Unlock keys are destroyed immediately even under a hold. Private review links and local send authority are revoked immediately even under a hold. Private satisfaction responses and customer mileage replies are erased with eligible personal data. Exact review permission and email approval history remain with other authorization records.'

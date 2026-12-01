@@ -3,7 +3,7 @@ import {eraseCoverageContent} from './coverage'
 import {eraseReviewFeedback} from './reviews'
 import type {Row,State} from '../model'
 import {rows} from '../model'
-import {write,type CustomerScope} from './store'
+import {customerMileageReplies,redactMileageFromPacket,write,type CustomerScope} from './store'
 import type {ErasurePlan,MediaInventory} from './plans'
 import type {Sql} from '../media/types'
 
@@ -11,7 +11,7 @@ export function erasedAsset(asset:Row,at:string):Row{
  return {id:asset.id,version:asset.version+1,label:asset.label,identifier:asset.identifier,visits:asset.visits??[],createdAt:asset.createdAt,customerAccountId:asset.customerAccountId,customerName:'Erased customer',customerEmail:'',driverContactId:null,privacyErasedAt:at,updatedAt:at}
 }
 export function personalCleanup(state:State,scope:CustomerScope,at:string){
- const queries:Sql[]=[],counts={accounts:0,contacts:0,sharedContactsRetained:0}
+ const queries:Sql[]=[],counts={accounts:0,contacts:0,sharedContactsRetained:0,mileageReplies:0}
  for(const a of scope.accounts){
   queries.push(write('customerAccount',{id:a.id,version:a.version+1,name:'Erased customer',kind:a.kind,contactIds:a.contactIds??[],payerId:a.payerId,billingContactId:a.billingContactId,driverId:null,authorizerId:null,taxStatus:a.taxStatus,mergedInto:a.mergedInto??null,history:[],notes:'',payerRevision:(a.payerRevision??1)+1,privacyErasedAt:at,at}));counts.accounts++
  }
@@ -26,10 +26,14 @@ export function personalCleanup(state:State,scope:CustomerScope,at:string){
  // Exact customer-merge consent receipts are authorization history. Their
  // historical snapshots remain with other signed decisions, not mutable data.
  queries.push({sql:'DELETE FROM mallet_portal_tokens WHERE account_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify([...scope.accountIds])]})
- const mileageReplies=rows(state,'declinedMileageReply').filter(r=>(scope.assetIds.has(r.assetId)||scope.accountIds.has(r.accountId))&&!r.erasedAt)
- const mileageItems=new Set(mileageReplies.map(r=>r.declinedWorkId))
- for(const r of rows(state,'declinedReview').filter(r=>scope.jobIds.has(r.jobId)||mileageItems.has(r.declinedWorkId)))queries.push(write('declinedReview',{...r,version:r.version+1,revisions:[],offers:[],erasedAt:at}))
+ const mileageReplies=customerMileageReplies(state,scope).filter(r=>!r.erasedAt)
+ const mileageIds=new Set(mileageReplies.map(r=>r.id))
+ for(const r of rows(state,'declinedReview')){
+  const next=scope.jobIds.has(r.jobId)?{...r,revisions:[],offers:[],erasedAt:at}:redactMileageFromPacket(r,id=>mileageIds.has(id))
+  if(next!==r)queries.push(write('declinedReview',{...next,version:r.version+1}))
+ }
  for(const r of mileageReplies)queries.push(write('declinedMileageReply',{...r,version:r.version+1,value:null,review:null,erasedAt:at}))
+ counts.mileageReplies=mileageReplies.length
  queries.push(...eraseCoverageContent(state,scope,at),...eraseReviewFeedback(state,scope,at))
  return {queries,counts}
 }
