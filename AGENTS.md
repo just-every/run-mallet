@@ -64,6 +64,17 @@ uses the same automatic sign-in. Until first-run completion is stored durably, a
 signed-out visitors sign in and return there. Once complete, `/setup` opens the
 app or settings. Development and demo mail is silently suppressed.
 
+### Shop tax policy
+
+Confirm the first owner at `/setup` with the sales tax rate blank if the owner
+has yet to decide it. The Shop Board, customers, and bookings are available.
+Report tax-priced work as **waiting on the owner** for the shop's combined sales
+tax rate and whether parts and labor are taxable. Send the owner to **Shop tax**
+(`/app/tax`) to save those three choices. Enter zero only when the owner confirms
+no sales tax applies. A missing policy holds new estimates and invoices. If an
+agent call returns `tax_not_configured`, wait for the owner's policy. Existing
+estimates and invoices keep their recorded amounts.
+
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
 instead of silently moving. Only `127.0.0.1`, `localhost` and `::1` are allowed.
