@@ -48,7 +48,14 @@ export async function returnBrowser(){
     pickup.delegateId=savedDelegate.id;pickup.identityEvidence='Counter staff checked this collector against the signed cash pickup authority; no identity document retained'
     await p.reload();assert.ok((await p.locator('main').innerText()).includes(authorization.evidence));await shot('return-11-cash-delegate-authority')
    }
-   await p.goto(h.origin+'/app/jobs/'+manual.job.id+'/return');await fill(form('payment.record'),{method,reference:'synthetic-mallet-'+(113+n),evidence:'Counter staff recorded '+method+' tender for the exact revision'},'Record tender evidence');assert.ok(p.url().endsWith('/return'));await shot('return-09-'+method+'-tender')
+   await p.goto(h.origin+'/app/jobs/'+manual.job.id+'/return')
+   const tenderFields={reference:'synthetic-mallet-'+(113+n),evidence:'Counter staff recorded '+method+' tender for the exact revision'}
+   if(method==='check'){
+    const check={number:'0042',payer:'Counter check',bank:'Example Bank',date:new Date().toISOString().slice(0,10)}
+    await fill(form('payment.record').filter({has:p.getByRole('button',{name:'Record paper check',exact:true})}),{...tenderFields,checkNumber:check.number,checkPayer:check.payer,checkBank:check.bank,checkDate:check.date},'Record paper check')
+    assert.deepEqual((await h.state()).records.payment.find(r=>r.invoiceId===manual.invoice.id).check,check)
+   }else await fill(form('payment.record').filter({has:p.getByRole('button',{name:'Record tender evidence',exact:true})}),{...tenderFields,method},'Record tender evidence')
+   assert.ok(p.url().endsWith('/return'));await shot('return-09-'+method+'-tender')
    const handoverBefore=new Date().toISOString()
    await fill(form('flow.collect'),{collectorName:pickup.collectorName,delegateId:pickup.delegateId,comparisonId:pickup.comparisonId,readingId:pickup.readingId,identityEvidence:pickup.identityEvidence,warrantyAdvice:pickup.warrantyAdvice},'Record documented handover');const handoverAfter=new Date().toISOString(),copy=await p.locator('main').innerText();assert.ok(copy.includes('Tender recorded by staff; Mallet did not verify funds'));assert.equal(copy.includes('not cleared'),method==='check');await shot('return-10-'+method+'-handover')
    if(method==='cash'){

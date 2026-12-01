@@ -1,3 +1,4 @@
+import {utcDate} from './receivables'
 import {returnedPrincipal} from './stripe/return-ledger'
 import {event,expectVersion,fail,find,integer,put,rows,text,who,choice,type Handler,type State,type Row} from './model'
 export const depositReferenceUsed=(s:State,reference:string)=>rows(s,'deposit').some(d=>d.reference===reference||(d.refunds??[]).some((r:any)=>r.reference===reference))
@@ -29,9 +30,13 @@ export const payments:Handler=(c,command,p)=>{
   const row=put(c.s,'payment',{jobId:invoice.jobId,invoiceId:invoice.id,invoiceNumber:invoice.number,invoiceRevision:invoice.revision,invoiceTotalCents:invoice.totals.totalCents,amountCents,method:'stripe',reference,verified:true,receipt,by:who(c),at:c.now});event(c,command,invoice.jobId,row.id,{amountCents,method:'stripe'});return row
  }
  const amountCents=integer(p.amountCents,'tender amount in USD cents',1),method=choice(p.method,['cash','check','other'],'manual tender'),reference=text(p.reference,'unique tender reference',200),evidence=text(p.evidence,'staff tender evidence',2000)
+ const check=method==='check'&&(p.returnTo==='return'||[p.checkNumber,p.checkPayer,p.checkBank,p.checkDate].some(value=>value!==undefined))?{
+  number:text(p.checkNumber,'check number',100),payer:text(p.checkPayer,'check payer',200),bank:text(p.checkBank,'check bank',200),date:utcDate(p.checkDate)
+ }:undefined
+ if(check&&check.date>c.now.slice(0,10))fail('INPUT','Use a check date on or before today.',null,400)
  const prior=rows(c.s,'payment').find(x=>x.reference===reference)
- if(prior){if(prior.invoiceId===invoice.id&&prior.invoiceRevision===invoice.revision&&prior.invoiceTotalCents===invoice.totals.totalCents&&prior.amountCents===amountCents&&prior.method===method&&prior.evidence===evidence)return prior;fail('PAYMENT_REPLAY','This tender reference already has different allocation or evidence.')}
+ if(prior){if(prior.invoiceId===invoice.id&&prior.invoiceRevision===invoice.revision&&prior.invoiceTotalCents===invoice.totals.totalCents&&prior.amountCents===amountCents&&prior.method===method&&prior.evidence===evidence&&JSON.stringify(prior.check)===JSON.stringify(check))return prior;fail('PAYMENT_REPLAY','This tender reference already has different allocation or evidence.')}
  if(depositReferenceUsed(c.s,reference))fail('PAYMENT_REPLAY','This reference already records a deposit operation.')
  if(amountCents>invoiceBalance(c.s,invoice).outstandingCents)fail('PAYMENT_AMOUNT','Do not allocate more than this invoice’s outstanding balance.')
- const row=put(c.s,'payment',{jobId:invoice.jobId,invoiceId:invoice.id,invoiceNumber:invoice.number,invoiceRevision:invoice.revision,invoiceTotalCents:invoice.totals.totalCents,amountCents,method,reference,evidence,verified:false,label:'Tender recorded by staff; Mallet did not verify funds'+(method==='check'?'; check not cleared':''),by:who(c),at:c.now});event(c,command,invoice.jobId,row.id,{amountCents,method});return row
+ const row=put(c.s,'payment',{jobId:invoice.jobId,invoiceId:invoice.id,invoiceNumber:invoice.number,invoiceRevision:invoice.revision,invoiceTotalCents:invoice.totals.totalCents,amountCents,method,reference,evidence,...(check?{check}:{}),verified:false,label:'Tender recorded by staff; Mallet did not verify funds'+(method==='check'?'; check not cleared':''),by:who(c),at:c.now});event(c,command,invoice.jobId,row.id,{amountCents,method});return row
 }
