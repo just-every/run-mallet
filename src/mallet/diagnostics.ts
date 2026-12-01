@@ -1,7 +1,7 @@
 import {onCrew} from './collaboration'
 import {assetType} from './asset-types'
 import type {Authority} from './auth'
-import {bump,event,expectVersion,fail,find,integer,load,put,rows,text,who,type Actor,type Context,type Handler,type Row} from './model'
+import {bump,event,expectVersion,fail,find,integer,load,put,rows,text,who,type Actor,type Context,type Handler,type Row,type State} from './model'
 import {openJob} from './workshop'
 export const diagnosisCommands=['diagnosis.record','diagnosis.share','diagnosisLink.create','diagnosisLink.revoke','diagnosis.recallAttach'] as const
 export const diagnosisMemberCommands=['diagnosis.record','diagnosis.recallAttach'] as const
@@ -24,7 +24,8 @@ export const recallYearMin=1900
 export const recallYearMax=()=>new Date().getUTCFullYear()+2
 export type RecallSearch={modelYear:number;make:string;model:string}
 type RecallCampaign={number:string;component:string;summary:string}
-export type RecallLookup={jobId:string;version:number;search:RecallSearch;source:{provider:'NHTSA';url:string;retrievedAt:string};campaigns:RecallCampaign[]}
+type RecallSource={provider:'NHTSA';url:string;retrievedAt:string}
+export type RecallLookup={jobId:string;version:number;search:RecallSearch;source:RecallSource;campaigns:RecallCampaign[]}
 const campaignNumber=/^[A-Z0-9]{1,24}$/
 
 export function canReadRecalls(job:Row,actor:Actor) {
@@ -35,9 +36,18 @@ function recallJob(c:Context,p:any) {
  if(!canReadRecalls(job,c.actor))fail('FORBIDDEN','Vehicle recall lookup is available to the owner, service advisors and this repair’s crew.',null,403)
  return openJob(c,p)
 }
-export function recallSourceUrl(search:RecallSearch) {
+function recallSearch(p:any):RecallSearch {
+ return {modelYear:integer(p.modelYear,'model year',recallYearMin,recallYearMax()),make:text(p.make,'make',100),model:text(p.model,'model',100)}
+}
+function recallSourceUrl(search:RecallSearch) {
  const {make,model,modelYear}=search
  return 'https://api.nhtsa.gov/recalls/recallsByVehicle?'+new URLSearchParams({make,model,modelYear:String(modelYear)})
+}
+function recallSource(url:string):RecallSource {
+ return {provider:'NHTSA',url,retrievedAt:new Date().toISOString()}
+}
+function savedRecall(state:State,jobId:string,url:string,number:string) {
+ return rows(state,'recallReference').find(r=>r.jobId===jobId&&r.source.url===url&&r.campaign.number===number)
 }
 async function fetchRecalls(url:string):Promise<RecallCampaign[]> {
  try {
@@ -45,8 +55,12 @@ async function fetchRecalls(url:string):Promise<RecallCampaign[]> {
   if(!response.ok&&response.status!==400)throw Error('NHTSA response status')
   const data=await response.json() as {Count?:unknown;Message?:unknown;results?:unknown}
   if(!Array.isArray(data?.results)||data.Count!==data.results.length)throw Error('NHTSA response format')
-  // The feed also returns HTTP 400 with this success message for zero matches.
-  if(response.status===400&&!(data.Count===0&&data.Message==='Results returned successfully'))throw Error('NHTSA rejected the query')
+  // The feed can use HTTP 400 even for a successful search with zero matches.
+  if(data.Count===0){
+   if(data.Message!=='Results returned successfully')throw Error('NHTSA did not confirm an empty result')
+   return []
+  }
+  if(!response.ok)throw Error('NHTSA rejected the query')
   const campaigns=new Map<string,RecallCampaign>()
   for(const record of data.results){
    const number=text(record?.NHTSACampaignNumber,'NHTSA campaign number',24).toUpperCase()
@@ -58,24 +72,32 @@ async function fetchRecalls(url:string):Promise<RecallCampaign[]> {
   fail('RECALL_LOOKUP_FAILED','The NHTSA recall lookup failed. Try again in a moment.',null,502)
  }
 }
+async function currentRecallJob(db:D1Database,actor:Actor,authority:Authority,p:any) {
+ const s=await load(db)
+ const job=recallJob({s,actor,now:new Date().toISOString()},p)
+ if(!await db.prepare(`SELECT 1 AS ok WHERE (${authority.sql})`).bind(...authority.params).first())fail('FORBIDDEN','A current staff session is required.',null,403)
+ return {job,s}
+}
 export async function lookupRecalls(db:D1Database,actor:Actor,authority:Authority,p:any):Promise<RecallLookup> {
- async function currentJob(){
-  if(!await db.prepare(`SELECT 1 AS ok WHERE (${authority.sql})`).bind(...authority.params).first())fail('FORBIDDEN','A current staff session is required.',null,403)
-  return recallJob({s:await load(db),actor,now:new Date().toISOString()},p)
- }
- const job=await currentJob()
- const search={modelYear:integer(p.modelYear,'model year',recallYearMin,recallYearMax()),make:text(p.make,'make',100),model:text(p.model,'model',100)}
+ const {job}=await currentRecallJob(db,actor,authority,p)
+ const search=recallSearch(p)
  const url=recallSourceUrl(search),campaigns=await fetchRecalls(url)
- await currentJob()
- return {jobId:job.id,version:job.version,search,source:{provider:'NHTSA',url,retrievedAt:new Date().toISOString()},campaigns}
+ const source=recallSource(url)
+ await currentRecallJob(db,actor,authority,p)
+ return {jobId:job.id,version:job.version,search,source,campaigns}
 }
 export async function recallReferenceInput(db:D1Database,actor:Actor,authority:Authority,p:any) {
  const number=text(p.campaignNumber,'NHTSA campaign number',24).toUpperCase()
  if(!campaignNumber.test(number))fail('INPUT','Enter a valid NHTSA campaign number.',null,400)
- const {jobId,version,search,source,campaigns}=await lookupRecalls(db,actor,authority,p)
+ const {job,s}=await currentRecallJob(db,actor,authority,p)
+ const search=recallSearch(p),url=recallSourceUrl(search)
+ const selection={jobId:job.id,version:job.version,search,number}
+ if(savedRecall(s,job.id,url,number))return selection
+ const campaigns=await fetchRecalls(url),source=recallSource(url)
+ await currentRecallJob(db,actor,authority,p)
  const campaign=campaigns.find(c=>c.number===number)
  if(!campaign)fail('RECALL_NOT_FOUND','That campaign was not returned by NHTSA for this search. Look up recalls again.',null,404)
- return {jobId,version,search,source,campaign}
+ return {...selection,source,campaign}
 }
 
 // Diagnostic records append revisions; sharing names one exact revision and only an owner or advisor may share.
@@ -84,8 +106,9 @@ export const diagnostics:Handler=(c,command,p)=>{
  if(c.actor.role==='agent')fail('FORBIDDEN','Diagnostics require a native staff session.',null,403)
  if(command==='diagnosis.recallAttach'){
   const job=recallJob(c,p)
-  const existing=rows(c.s,'recallReference').find(r=>r.jobId===job.id&&r.campaign.number===p.campaign.number)
+  const existing=savedRecall(c.s,job.id,recallSourceUrl(p.search),p.number)
   if(existing)return existing
+  if(!p.campaign)fail('RECALL_NOT_FOUND','This campaign reference is no longer available. Look up recalls again.',null,404)
   const row=put(c.s,'recallReference',{jobId:job.id,search:p.search,source:p.source,campaign:p.campaign,by:who(c),at:c.now})
   event(c,command,job.id,row.id,{campaignNumber:p.campaign.number});return row
  }

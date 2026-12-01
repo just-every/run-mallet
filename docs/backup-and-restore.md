@@ -6,6 +6,8 @@ A backup holds your workshop records: assets, jobs, estimates and their frozen a
 
 Keep backups private. They contain your customers' names and contact details.
 
+Vehicle recall references retain the selected NHTSA campaign, model year, make, model, source URL, retrieval time and staff attribution with the repair order.
+
 ## Download a backup
 
 The owner can download one at any time from **Data & access**: press **Download workshop backup**. You get `workshop.rer`. Your browser saves it outside the `run-mallet` folder, readable by other users. Before you can import it, move it into the folder's `exports/` directory and make it private:

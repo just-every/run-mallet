@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df62e4f32b429fc9d7f988245fb94045b0ff8db90090c50b6ad73aeae26c9d8f",
+      "sha256": "703019d46425ed79fd00d3b63b0c88df539950b45e7eda61c72c6bf04155c82a",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -1872,7 +1872,7 @@
       "executable": false
     },
     "src/mallet/diagnostics.ts": {
-      "sha256": "9e42564d83b0d74e27b04683a350395a10176c8b6ac947e8f99da7505ac35f8a",
+      "sha256": "4515702a280ea2a0e5207ba618c6d1cc0d62099b00b87caacc4fe45e210daa73",
       "executable": false
     },
     "src/mallet/enterprise/config.ts": {
@@ -2376,7 +2376,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "477e921ee0a21be0e246d556f0b1447af507fce55a48df352a8d080fd93128ab",
+      "sha256": "be602915db8d7d5fbb8fc15eb0037db7601ebd94093d23173e8b92fad802e243",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2736,7 +2736,7 @@
       "executable": false
     },
     "src/mallet/ui/diagnostics.ts": {
-      "sha256": "77be39c05ebb2320da1ab2633b69fc698f28031e7b162ab3c39a2ed88e4c3686",
+      "sha256": "2b2df44640a6c701a3cded288f33b3baec29526defe6c85529e141268484d2e0",
       "executable": false
     },
     "src/mallet/ui/enterprise.ts": {
@@ -5872,7 +5872,7 @@
       "executable": false
     },
     "tests/support/recall-journey.mjs": {
-      "sha256": "c8131f06837d67063771fd17bc35a472bd3feb11523d460b8bfc8383aac53bc6",
+      "sha256": "f9534567e8e18e94d7c439baaabd72f4fd565bb4a41cc5d910f3223868b83405",
       "executable": false
     },
     "tests/support/receivables-journey.mjs": {
