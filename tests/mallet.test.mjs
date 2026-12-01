@@ -760,6 +760,8 @@ test('PORTAL-001: known and unknown requests answer before mail; address and cli
 
 test('PORTAL-001: confirmation, separate sessions, sign-out and contact changes fence account access',async()=>{const {portalSessionJourney}=await import('./support/portal-journey.mjs');await portalSessionJourney()})
 
+test('PORTAL-001: household and fleet payers see authorized repair stages, revised pickup and two completed visits',()=>run(async h=>{const {portalRepairJourney}=await import('./support/portal-journey.mjs');await portalRepairJourney(h)}))
+
 test('PAY-005 / PAY-008 / OPS-001: reviewed original-tender refunds, exact tax credits, exchanges, account isolation and recovery',async()=>{const {refundsJourney}=await import('./support/refunds-journey.mjs');await refundsJourney()})
 test('PAY-005 / PAY-008: one approved Stripe refund, uncertain recovery and duplicate or failed provider outcomes',async()=>{const {stripeRefundJourney}=await import('./support/refunds-journey.mjs');await stripeRefundJourney()})
 

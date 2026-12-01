@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {setTimeout as delay} from 'node:timers/promises'
-import {installation} from '../harness.mjs'
+import {authorise,estimate,installation} from '../harness.mjs'
+import {shopSetup} from './diagnosis-journey.mjs'
+import {qualityReady} from './quality-ready.mjs'
 export async function portalPost(h,path,values,{as='',...options}={}){
  return h.mf.dispatchFetch(h.origin+path,{method:'POST',redirect:'manual',headers:{origin:h.origin,'content-type':'application/x-www-form-urlencoded',...(as?{cookie:as}:{}),...options.headers},body:new URLSearchParams(values).toString()})
 }
@@ -39,6 +41,7 @@ export async function payerDoorJourney(h,{account,household,driver,authorizer,pa
  const householdLogin=await portalSignIn(h,driver.email,household.name),own=await read(householdLogin.cookie)
  assert.equal(own.account.id,household.id);assert.equal(own.invoices.length,0,'Another account invoice IDs grant no billing access')
  await db.prepare("UPDATE mallet_portal_tokens SET expires_at=0 WHERE kind='session' AND account_id=?").bind(household.id).run();await read(householdLogin.cookie,403)
+ await h.api('/api/mallet/portal/repairs',undefined,{as:householdLogin.cookie,status:403})
  const beforeExpiry=h.messages.length
  await portalPost(h,'/portal/signin',{email:payer.email,consent:'yes'})
  const expired=(await portalMail(h,payer.email,account.name,beforeExpiry)).text.match(/https?:\/\/[^\s<>]+\/portal\/confirm\/[A-Za-z0-9_-]+/)[0]
@@ -53,6 +56,90 @@ export async function payerDoorJourney(h,{account,household,driver,authorizer,pa
  const badOrigin=await portalPost(h,'/portal/signin',{email:payer.email,consent:'yes'},{headers:{origin:'https://elsewhere.test'}});assert.equal(badOrigin.status,403)
  assert.equal((await portalPost(h,'/portal/signin',{email:payer.email})).status,400);assert.equal(h.messages.length,before)
  return {account:returned,payerCookie:payerLogin.cookie}
+}
+
+export async function portalRepairJourney(h){
+ await shopSetup(h)
+ const api='/api/mallet/portal/repairs',page='/portal/repairs',zone='America/Chicago'
+ const secret='Internal counter, work, completion and promise notes'
+ const read=(cookie,path=api)=>h.api(path,undefined,{as:cookie})
+ const html=async(cookie,path=page)=>{
+  const response=await h.request(path,{as:cookie});assert.equal(response.status,200)
+  assert.equal(response.headers.get('cache-control'),'no-store')
+  return response.text()
+ }
+ const contact=async name=>h.command('contact.save',{name,email:`${name.toLowerCase()}@example.test`,communication:'none',notes:secret})
+ const householdPayer=await contact('HouseholdPayer'),fleetPayer=await contact('FleetPayer')
+ const account=async(kind,name,payer,driver=payer)=>h.command('customer.save',{kind,name,contactIds:[...new Set([payer.id,driver.id])],payerId:payer.id,billingContactId:payer.id,driverId:driver.id,authorizerId:payer.id,taxStatus:'unknown',notes:secret})
+ const household=await account('household','Maple Household',householdPayer),fleet=await account('fleet','Cedar Fleet',fleetPayer,householdPayer)
+ const link=(asset,customer)=>h.command('customer.linkAsset',{assetId:asset.id,version:asset.version,customerId:customer.id,customerVersion:customer.version,reason:'Payer and vehicle relationship reviewed'})
+ const asset=async(label,identifier,payer)=>h.command('asset.create',{label,identifier,customerName:payer.name,customerEmail:payer.email})
+ const car=await link(await asset('Maple Car','MAPLE-PORTAL',householdPayer),household)
+ const van=await link(await asset('Cedar Van','CEDAR-PORTAL',fleetPayer),fleet)
+ const current=async(kind,id)=>(await h.state()).records[kind].find(row=>row.id===id)
+ const technicianId=(await h.state()).actor.id,now=Date.now(),at=hours=>new Date(now+hours*3_600_000).toISOString()
+ const book=async(vehicle,title,hour)=>h.command('job.book',{assetId:vehicle.id,version:(await current('asset',vehicle.id)).version,title,technicianId,bayId:'Portal bay',startAt:at(hour),endAt:at(hour+1),notes:secret})
+ const finish=async job=>{
+  const quote=await authorise(h,await estimate(h,job)),latest=await current('job',job.id)
+  const worked=await h.command('work.record',{jobId:job.id,version:latest.version,lineId:quote.revisions[0].lines[1].id,quantity:1,note:secret})
+  await qualityReady(h,worked)
+  return h.command('job.complete',{jobId:job.id,version:worked.version,note:secret})
+ }
+ const oldCar=await finish(await book(car,'Maple brake service',-80))
+ const recentCar=await finish(await book(car,'Maple wheel alignment',-40))
+ const oldVan=await finish(await book(van,'Cedar tire rotation',-70))
+ const recentVan=await finish(await book(van,'Cedar oil service',-24))
+ const openCar=await book(car,'Maple lights & brakes',2),openVan=await book(van,'Cedar private current service',5)
+ const legacyAsset=await asset('Previously unlinked car','LEGACY-PORTAL',householdPayer)
+ const legacy=await book(legacyAsset,'Visit without a booking account',-5)
+ await link(await current('asset',legacyAsset.id),household)
+ await h.command('promise.timeZone',{timeZone:zone,settingsVersion:0,reason:'Show Central time to customers'})
+ const original=await h.command('promise.set',{jobId:openCar.id,version:openCar.version,pickupAt:at(8),reason:secret})
+ await h.command('promise.set',{jobId:openVan.id,version:openVan.version,pickupAt:at(10),reason:secret})
+
+ const carLogin=await portalSignIn(h,householdPayer.email,household.name),vanLogin=await portalSignIn(h,fleetPayer.email,fleet.name)
+ const driverLogin=await portalSignIn(h,householdPayer.email,fleet.name)
+ for(const as of ['',h.owner,driverLogin.cookie,carLogin.cookie+'; '+carLogin.cookie]){
+  await h.api(api,undefined,{as,status:403})
+  assert.equal((await h.request(page,{as})).status,403)
+ }
+ const home=await html(carLogin.cookie,'/portal/billing')
+ assert.match(home,/href="\/portal\/repairs">Repairs and service history/)
+ const forCar=async()=>(await read(carLogin.cookie)).vehicles.find(v=>v.id===car.id)
+ assert.deepEqual((await forCar()).currentRepairs.map(r=>[r.id,r.stage,r.pickup]),[[openCar.id,'intake',{at:at(8),timeZone:zone}]])
+ await authorise(h,await estimate(h,openCar))
+ const job=await current('job',openCar.id)
+ const plan=await h.command('promise.partETA',{jobId:job.id,version:job.version,planVersion:0,partId:'LIGHT',name:'Internal parts description',eta:at(6),sourceNote:secret,reason:secret})
+ const revised=await h.command('promise.propose',{jobId:job.id,version:job.version,promiseVersion:original.version,planVersion:plan.version,pickupAt:at(12),reason:secret})
+ assert.equal((await forCar()).currentRepairs[0].pickup.at,at(8),'A pending proposal leaves the approved pickup in place')
+ await h.command('promise.approveAndNotify',{proposalId:revised.id,proposalVersion:revised.version})
+ const upgraded=await forCar()
+ assert.deepEqual(upgraded.currentRepairs.map(r=>[r.id,r.stage,r.pickup]),[[openCar.id,'parts',{at:at(12),timeZone:zone}]])
+ assert.deepEqual(upgraded.completedVisits.map(v=>[v.id,v.completedAt]),[[recentCar.id,recentCar.completedAt],[oldCar.id,oldCar.completedAt]])
+ const carPage=await html(carLogin.cookie),carView=await read(carLogin.cookie)
+ for(const value of ['Maple Car','Current repairs','Completed visits','Maple lights &amp; brakes','Waiting for parts','Ready for pickup','Maple brake service','Maple wheel alignment',`datetime="${at(12)}"`,zone])assert.ok(carPage.includes(value),value)
+ assert.ok(!carPage.includes(at(8)))
+ assert.deepEqual(carView.vehicles.find(v=>v.id===legacyAsset.id).currentRepairs,[])
+ const vanView=await read(vanLogin.cookie),vanPage=await html(vanLogin.cookie)
+ assert.equal(vanView.account.id,fleet.id)
+ assert.deepEqual(vanView.vehicles.map(v=>v.id),[van.id])
+ assert.deepEqual(vanView.vehicles[0].completedVisits.map(v=>v.id),[recentVan.id,oldVan.id])
+ for(const value of ['Cedar Van',openVan.title,oldVan.title,recentVan.title])assert.ok(vanPage.includes(value),value)
+ for(const body of [carPage,JSON.stringify(carView)])for(const value of [van.identifier,openVan.title,openVan.id,oldVan.title,recentVan.title,secret,legacy.title,'Internal parts description'])assert.ok(!body.includes(value),value)
+ for(const body of [vanPage,JSON.stringify(vanView)])for(const value of [car.identifier,openCar.id,openCar.title,oldCar.title,recentCar.title,secret])assert.ok(!body.includes(value),value)
+ assert.deepEqual(await read(carLogin.cookie,`${api}?accountId=${fleet.id}&assetId=${van.id}&jobId=${openVan.id}`),carView)
+ for(const path of [`${page}/${openVan.id}`,`${api}/${openVan.id}`])assert.equal((await h.request(path,{as:carLogin.cookie})).status,404)
+
+ await link(await current('asset',car.id),fleet)
+ assert.equal(await forCar(),undefined,'An existing session immediately loses the reassigned vehicle')
+ assert.ok(!(await html(carLogin.cookie)).includes(car.identifier))
+ const transferred=(await read(vanLogin.cookie)).vehicles.find(v=>v.id===car.id)
+ assert.deepEqual([transferred.currentRepairs,transferred.completedVisits],[[],[]],'The new account sees the vehicle with no prior account visits')
+ const newJob=await book(car,'Cedar service after transfer',16)
+ assert.deepEqual((await read(vanLogin.cookie)).vehicles.find(v=>v.id===car.id).currentRepairs.map(r=>r.id),[newJob.id])
+ assert.ok(!(await html(carLogin.cookie)).includes(newJob.title))
+ const signedOut=await portalPost(h,'/portal/signout',{},{as:vanLogin.cookie});assert.equal(signedOut.status,303)
+ await h.api(api,undefined,{as:vanLogin.cookie,status:403})
 }
 
 // A held mail edge makes enumeration latency deterministic: both HTTP responses
@@ -115,6 +202,8 @@ export async function portalSessionJourney(){
   const db=await h.mf.getD1Database('DB'),serverSession=await db.prepare("SELECT created_at,expires_at FROM mallet_portal_tokens WHERE kind='session' AND contact_id=?").bind(contact.id).first()
   assert.equal(serverSession.expires_at-serverSession.created_at,24*60*60*1000,'Server session expiry is exactly 24 hours')
   const first=setCookie.split(';')[0];assert.equal((await read(first)).account.id,account.id)
+  const repairs=(cookie,status=200)=>h.api('/api/mallet/portal/repairs',undefined,{as:cookie,status})
+  assert.deepEqual((await repairs(first)).vehicles,[])
   const second=await portalSignIn(h,contact.email,account.name);assert.notEqual(first,second.cookie,'Each confirmed request starts a separate session')
   const signedOut=await portalPost(h,'/portal/signout',{}, {as:first});assert.equal(signedOut.status,303);assert.match(signedOut.headers.get('set-cookie'),/Max-Age=0/)
   await read(first,403);assert.equal((await read(second.cookie)).account.id,account.id,'Signing out revokes only that session')
@@ -127,7 +216,7 @@ export async function portalSessionJourney(){
   const fourth=await portalSignIn(h,reverted.email,account.name);assert.equal((await read(fourth.cookie)).account.id,account.id)
   const replacement=await h.command('contact.save',{name:'New payer',email:'new-payer@example.test',phone:'',communication:'none',notes:''})
   await h.command('customer.save',{...account,customerId:account.id,version:account.version,contactIds:[replacement.id],payerId:replacement.id,billingContactId:replacement.id,driverId:replacement.id})
-  await read(fourth.cookie,403)
+  await read(fourth.cookie,403);await repairs(fourth.cookie,403)
   assert.equal((await h.request('/portal/billing',{as:fourth.cookie})).status,403,'Removing the signed-in payer ends the browser session')
   // Isolate membership from payer epoch and contact-version fences in persisted state.
   // customer.save also changes the payer; retain its old role/epoch in this edge probe.

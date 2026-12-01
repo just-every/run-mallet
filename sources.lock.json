@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95b16e275283e02bb6156ea7a68f56aaecdaf39e9a2f8f9dee786119e54e9e51",
+      "sha256": "09b7ac001ae8e01ed0294f1c51c91448327ba07ac8e802cbc467eeeb972c0b3b",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "107fa2fe0a49f2cd3ecc46e4c8ac2a2ae8670e7e136a6f265fb4b23efcefd8ff",
+      "sha256": "a0c2696e04437274f75a9353180cfef1d387ec70055f5a67b5041718459f7054",
       "executable": false
     },
     "deploy-demo.json": {
@@ -2180,11 +2180,11 @@
       "executable": false
     },
     "src/mallet/portal-door.ts": {
-      "sha256": "c8445a28609af5656da93c926e0707e2096c4ed6a684bd25b866b94b8f3b173a",
+      "sha256": "d77cb4a522cc9da1d535959ee4dc606ff38e5aef39f340ee7ff9a2bef3268f87",
       "executable": false
     },
     "src/mallet/portal-session.ts": {
-      "sha256": "3b4ce41a4b1868dbf1066d1c4ff23e111cbe92354fbf366220587051785b1278",
+      "sha256": "139c3e68dd8d35a0bd2e6fd84c933b32c4a0c7687c5a910ed3d5ec9af0230756",
       "executable": false
     },
     "src/mallet/pricing.ts": {
@@ -2804,7 +2804,7 @@
       "executable": false
     },
     "src/mallet/ui/portal.ts": {
-      "sha256": "fa1d494ad7442948395ab1807d6c43b0a7e542988c7fa6eea598e878d843f278",
+      "sha256": "a8ae50bca9068aeb0829e90dcce0db750ad453daaeb1b5c73f1439a23889686c",
       "executable": false
     },
     "src/mallet/ui/pricing.ts": {
@@ -5364,7 +5364,7 @@
       "executable": false
     },
     "tests/customers-browser.mjs": {
-      "sha256": "cb0c8cbedcb5b8dcd1a2f0707ba3c1669f23a3fe7a5e057a237a35d3ee92f226",
+      "sha256": "1d85abc005f0fb46d53827c655909bbc6a53884769f26654ef373fbfb3a03946",
       "executable": false
     },
     "tests/declined-work-review-browser.mjs": {
@@ -5476,7 +5476,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "8b4f19b8279fd8e412b49375cad5d0d1bb866e04cedeeaaf3d64fd90a4da56bf",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5820,7 +5820,7 @@
       "executable": false
     },
     "tests/support/portal-journey.mjs": {
-      "sha256": "6b03d08f5f76784d56b605c0232ee59a0e523b8b6d39821734727d83e3045e83",
+      "sha256": "9bbebcc5f4f1ce3b9d48ef5e6000105d81c59603ce500297f2404e2ffe4d7e9a",
       "executable": false
     },
     "tests/support/preparation-worker.ts": {
