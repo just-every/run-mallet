@@ -36,6 +36,7 @@ import {timeJourney} from './support/time-journey.mjs'
 import {pricingBrowser} from './pricing-browser.mjs'
 import {pricingJourney} from './support/pricing-journey.mjs'
 import {inspectionJourney} from './support/inspection-journey.mjs'
+import {findingEstimateJourney} from './support/finding-estimate-journey.mjs'
 import {inspectionBrowser} from './inspection-browser.mjs'
 import {supplementJourney} from './support/supplement-journey.mjs'
 import {qualityReady} from './support/quality-ready.mjs'
@@ -695,6 +696,7 @@ test('QUALITY-001: counter/technician failed test, corrective work and independe
 
 test('EST-004: separate incremental decisions, prospective price changes, exact actuals/invoice and recovery',supplementJourney)
 
+test('ADV-001: advisor and scoped agent price selected current findings with citations and review flags',()=>run(findingEstimateJourney))
 test('DVI-001 / DVI-004: exact assigned template, measured/photo outcomes, not-inspected state, canned-job estimate and archive',()=>run(inspectionJourney))
 test('DVI-001: native template/recipe/assignment and technician inspection at 1440/390',inspectionBrowser)
 

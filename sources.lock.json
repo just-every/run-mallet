@@ -572,11 +572,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "61fb8fa129c4c04e3eab7e34082629afd6a57c571860bdbebb0add0b8360b2a6",
+      "sha256": "89958aff9353d8d68e997ff4aef75e31717d36bfcce0ed33bca3368d8a583bbf",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "d1faa91397ec25e6099f9661a9a2d55a33aa7b0c7dcdbfb7cc2083976ec99fcc",
+      "sha256": "e950a72afc1f75ed4c7d0f4cb89b9beffd4c694c980cc0a1e9f59b8d5ae49a40",
       "executable": false
     },
     "AGENTS.md": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8d37b40217905e77fa643b350a4f7571104f7486bf2c923431c54810fb49df97",
+      "sha256": "d9a54acbd83bde273ecebb2bdee98c9688a96d15c048786964b3fdac3ed93013",
       "executable": false
     },
     "deploy-demo.json": {
@@ -612,7 +612,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "0f6d2d66a608014592871cca0cf7b3288bf28c56433d92ab81533761691a9388",
+      "sha256": "8bc8401942284b0204e67cc9f8d6c5e62a7782085e3686b79cb118d57da1cc76",
       "executable": false
     },
     "docs/background-jobs.md": {
@@ -676,7 +676,7 @@
       "executable": false
     },
     "docs/inspections.md": {
-      "sha256": "9de73897b04751b67e6c6602240aa73216a8dde93517dc0fc33522ce6509f50c",
+      "sha256": "c750e3218ddb26562aed7a2cf067e54d94209130608f65d4d593c9b3ad4bb326",
       "executable": false
     },
     "docs/invoices-and-tax.md": {
@@ -1676,11 +1676,11 @@
       "executable": false
     },
     "src/mallet/agent-door/people.ts": {
-      "sha256": "15ead1ad4443f303ba1877a50c640999b3da4a53bc30225ee5a3840182a04f25",
+      "sha256": "44d4cc5b48bd3017bf198888a3a4e087e81b2dd1555c5b3d52fcc1a99f4c41ef",
       "executable": false
     },
     "src/mallet/agent-door/prompts.ts": {
-      "sha256": "662f55b372cf3def36537f26e82838396ccc0599520842e5c5bc348d2d9843a6",
+      "sha256": "a1d7f47a8051987f952412598cfafec9dede242841afcfc6159ecb7d4fd6ce6e",
       "executable": false
     },
     "src/mallet/agent-door/records.ts": {
@@ -1688,7 +1688,7 @@
       "executable": false
     },
     "src/mallet/agent-door/tools.ts": {
-      "sha256": "04970186c33a2c1ca901e168b612b139ec1efcf301ed1fe57c692f353a86cf6e",
+      "sha256": "2a3fa2c395416b7fe13ddf736a615c6376ecfc4dea3e1082fba47182d295427b",
       "executable": false
     },
     "src/mallet/api/clients.ts": {
@@ -1944,7 +1944,7 @@
       "executable": false
     },
     "src/mallet/estimates.ts": {
-      "sha256": "509312380662767aa89b4db92677aaaa421e65345e4f46b14c04360f17698603",
+      "sha256": "6e9dddb1ba84b2ec774d55dac3de3d0f48187da19e28456d2911693679366ece",
       "executable": false
     },
     "src/mallet/filing-tax.ts": {
@@ -2060,7 +2060,7 @@
       "executable": false
     },
     "src/mallet/inspections.ts": {
-      "sha256": "dd970419debfab5f707084d4191dbcf3714a4b074a18e4da3bda869d01dde78a",
+      "sha256": "f01d968558da01b384a3b8a45769002aaad1f58d78f400718d62db6a83147e2b",
       "executable": false
     },
     "src/mallet/intake-form-copy.ts": {
@@ -2184,7 +2184,7 @@
       "executable": false
     },
     "src/mallet/model.ts": {
-      "sha256": "94196a3437f7b7a3fb44f8ecbf3dcbf8ad7b127a53bbf682bdb247e4fd790c2f",
+      "sha256": "b15473e15ada50b470ea1bfd77b4fff216886f625513dc18a8a1a2be975bc6e2",
       "executable": false
     },
     "src/mallet/money.ts": {
@@ -2228,7 +2228,7 @@
       "executable": false
     },
     "src/mallet/pricing.ts": {
-      "sha256": "418ad282118a13015c5250b7aced800d4808e643e7b9320cc4e9f0db1773ea22",
+      "sha256": "96e894d76abfa6d1b004c7c5c0dc7f3d1e587f0875a2801931513317065d7e58",
       "executable": false
     },
     "src/mallet/promise-door.ts": {
@@ -2332,7 +2332,7 @@
       "executable": false
     },
     "src/mallet/reports/profitability.ts": {
-      "sha256": "1b926ea78307b49ca8d0d850f5eb3387970f2e61f67300e839dab11f1da4f2d4",
+      "sha256": "873a56b68da2065281a07c2ead3070627c6e72638168f9cb31b1c15f29514ca4",
       "executable": false
     },
     "src/mallet/reports/sales.ts": {
@@ -2796,7 +2796,7 @@
       "executable": false
     },
     "src/mallet/ui/estimates.ts": {
-      "sha256": "07dee33f06ed310081d64ff55b79b569571761d59ee0249ef949ec93fc06c7a7",
+      "sha256": "41deaa6a3f7da001146733945f088e57be217f5c5b951928adc3d2ec07ec3524",
       "executable": false
     },
     "src/mallet/ui/flow.ts": {
@@ -2812,7 +2812,7 @@
       "executable": false
     },
     "src/mallet/ui/inspections.ts": {
-      "sha256": "76b087ea68ba970c56d1bd5eec8de56c7a822a76e89b0e04d2911ce9f56e1476",
+      "sha256": "cc074436ca09ebafe779da183906219858f3e68e163427d44e49d63460c12410",
       "executable": false
     },
     "src/mallet/ui/intake-forms.ts": {
@@ -5308,7 +5308,7 @@
       "executable": false
     },
     "tests/agent-door/fixtures.mjs": {
-      "sha256": "8fe7231f50f3e420b51d7143c52ae60a7d3d665e64708d10d8b44db6c11d204c",
+      "sha256": "d6a8ac2b89e2860d4b36343834098dbfa06433c368ce04bc780f1dfd6339eb48",
       "executable": false
     },
     "tests/agent-door/native-attribution.mjs": {
@@ -5316,7 +5316,7 @@
       "executable": false
     },
     "tests/agent-door/owner.mjs": {
-      "sha256": "3ef18ccac79ab452fda36299a95dccc57fbca050bd0d4ed1ffd19b382d78c219",
+      "sha256": "0e18f9c46c431134e98a7c10937149f4f9c0c6f661c7c57cae03014f9e8b950c",
       "executable": false
     },
     "tests/agent-door/peer-worker.ts": {
@@ -5324,7 +5324,7 @@
       "executable": false
     },
     "tests/agent-door/preparation-fixtures.mjs": {
-      "sha256": "5f62e91362e1e4f9b440a15f2b8932b427e7971afc05dbc0740d126fa5a3e6cb",
+      "sha256": "83cfcce46d7ddab49433207fabfe26f49bf77be5169e05f72a6ce0c77cc6dcee",
       "executable": false
     },
     "tests/agent-door/preparation-journey.mjs": {
@@ -5336,7 +5336,7 @@
       "executable": false
     },
     "tests/agent-door/prompts.mjs": {
-      "sha256": "7081bc5cbfd2837776840c1afdefac6cd7cbd89b95716c4df1a5d024fe3b5a40",
+      "sha256": "43110c9732910345e48a15e820cbe56c9a58cfaa8b10904d9101b48644412199",
       "executable": false
     },
     "tests/agent-door/refused-classification.mjs": {
@@ -5552,7 +5552,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "ed3ad6ff135ac2768c52842c00d1916b36b520f35a1d63191d00467e2fd455e4",
+      "sha256": "63b2372da989cfb499a30624b25d86d214ebb98e0797715c3112ae2b2d92354a",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5833,6 +5833,10 @@
     },
     "tests/support/filing-tax-journey.mjs": {
       "sha256": "cb84cd08eba19c1412f792317d95b29cfcb196623ae19c123d43627dc3bea363",
+      "executable": false
+    },
+    "tests/support/finding-estimate-journey.mjs": {
+      "sha256": "3c469f13e14ee5466c79c0c813e78fb6dfd19e5cdbeb0f3abfe40bdd4e7a97ec",
       "executable": false
     },
     "tests/support/flow-journey.mjs": {

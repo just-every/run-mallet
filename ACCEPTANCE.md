@@ -1841,8 +1841,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BAS
 **Acceptance.**
 1. Under the held company policy, give a real inspection with a contradictory DTC and two part choices to the agent; inspect citations, fitment, labor overlap and totals, reject a proposal and prove no customer message/order/work occurs.
 
-**Evidence.** `src/mallet/estimates.ts`; `src/mallet/model.ts`; `tests/mallet.test.mjs`
-**Gap.** Scoped agents can prepare estimate revisions; no evidence interpretation, guide/supplier data, compatible stock pricing or integrated review packet.
+**Evidence.** `src/mallet/inspections.ts`; `src/mallet/pricing.ts`; `src/mallet/agent-door/tools.ts`; `tests/support/finding-estimate-journey.mjs`
+**Gap.** Advisors and policy-scoped agents can price selected current findings in one draft with measurement and photo citations, service packages, matrix pricing and review flags for unmapped findings and possible labor overlap. Licensed guide and supplier data, compatible stock alternatives and diagnostic contradiction review remain open.
 
 #### ADV-002 — Policy-directed customer conversations
 

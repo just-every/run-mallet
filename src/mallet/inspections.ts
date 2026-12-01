@@ -1,13 +1,14 @@
 import {onCrew} from './collaboration'
-import {priceRecipe} from './pricing'
-import {bump,choice,event,expectVersion,fail,find,integer,object,put,text,who,type Context,type Handler,type Row} from './model'
+import {overlappingRecipeLabor,priceRecipe} from './pricing'
+import {bump,choice,event,expectVersion,fail,find,integer,object,put,rows,text,who,type Context,type Handler,type Row,type State} from './model'
 import {quantity} from './money'
-import {estimates} from './estimates'
+import {estimates,prepareEstimate} from './estimates'
 import {openJob} from './workshop'
 
-export type InspectionRecipeLine = {kind:'part'|'labor';description:string;quantity:number;unitCents:number;costCents?:number;matrixId?:string}
+export type InspectionRecipeLine = {kind:'part'|'labor';description:string;quantity:number;unitCents:number;costCents?:number;matrixId?:string;laborOperation?:string}
 export type InspectionItem = {id:string;label:string;measurement:null|{name:string;unit:string;grades?:string[]};recipe:null|{id:string;revision:number;snapshot:any}}
-export const inspectionCommands = ['inspectionJob.save','inspectionTemplate.save','inspection.assign','inspection.record','inspection.estimate','recipe.prepare'] as const
+export const findingEstimateCommand = 'inspection.estimateFindings'
+export const inspectionCommands = ['inspectionJob.save','inspectionTemplate.save','inspection.assign','inspection.record','inspection.estimate',findingEstimateCommand,'recipe.prepare'] as const
 export const inspectionMemberCommands = ['inspection.record'] as const
 export const latestInspectionRevision = (row:Row) => row.revisions.at(-1)
 const manager = (c:Context) => {
@@ -18,7 +19,10 @@ function recipeLines(value:unknown):InspectionRecipeLine[] {
  return value.map(raw=>{
   const line=object(raw,'service recipe line')
   if((line.matrixId!=null)!==(line.costCents!=null))fail('INPUT','Provide both base cost and pricing matrix.',null,400)
-  return {kind:choice(line.kind,['part','labor'],'line kind'),description:text(line.description,'line description',500),quantity:quantity(line.quantity)/1000,unitCents:integer(line.unitCents,'unitCents'),...(line.matrixId?{matrixId:text(line.matrixId,'matrixId'),costCents:integer(line.costCents,'costCents')}:{})}
+  const kind=choice(line.kind,['part','labor'],'line kind')
+  const laborOperation=text(line.laborOperation,'labor operation',100,true)
+  if(laborOperation&&kind!=='labor')fail('INPUT','Only labor lines can name a labor operation.',null,400)
+  return {kind,description:text(line.description,'line description',500),quantity:quantity(line.quantity)/1000,unitCents:integer(line.unitCents,'unitCents'),...(line.matrixId?{matrixId:text(line.matrixId,'matrixId'),costCents:integer(line.costCents,'costCents')}:{}),...(laborOperation?{laborOperation}:{})}
  })
 }
 function templateItems(c:Context,value:unknown):InspectionItem[] {
@@ -50,9 +54,59 @@ function saveRevision(c:Context,kind:'inspectionJob'|'inspectionTemplate',p:any,
  return saved
 }
 export function inspectionStatus(inspection:Row) {
- const items=inspection.template.snapshot.items.map((item:InspectionItem)=>({item,result:[...inspection.results].reverse().find((r:any)=>r.itemId===item.id)??null}))
+ const results=new Map(inspection.results.map((r:any)=>[r.itemId,r])) as Map<string,any>
+ const items:{item:InspectionItem;result:any}[]=inspection.template.snapshot.items.map((item:InspectionItem)=>({item,result:results.get(item.id)??null}))
  const incomplete=items.filter(({result}:any)=>!result||result.outcome==='not-inspected')
  return {items,incomplete,complete:incomplete.length===0,inspected:items.length-incomplete.length,total:items.length}
+}
+const actionable=(result:any)=>['yellow','red'].includes(result?.outcome)
+
+/** The repair page and policy-gated tool use the same current finding references. */
+export function estimateFindings(s:State,jobId:string) {
+ const recipes=new Map(rows(s,'inspectionJob').map(recipe=>[recipe.id,recipe]))
+ return rows(s,'inspection').filter(inspection=>inspection.jobId===jobId).flatMap(inspection=>
+  inspectionStatus(inspection).items.filter(({result})=>actionable(result)).map(({item,result})=>{
+   const recipe=item.recipe?recipes.get(item.recipe.id):undefined
+   const current=recipe?latestInspectionRevision(recipe):null
+   return {
+    selection:{inspectionId:inspection.id,inspectionVersion:inspection.version,resultId:String(result.id),...(recipe?{recipeVersion:recipe.version}:{})},
+    label:item.label,outcome:result.outcome,measurement:result.measurement,reason:result.reason,observedBy:result.by,observedAt:result.at,
+    photoId:result.photo?.id??null,recipe:current?{name:current.name,revision:current.n}:null,
+   }
+  }))
+}
+
+function prepareFindingEstimate(c:Context,p:any) {
+ const job=openJob(c,p)
+ if(!Array.isArray(p.findings)||!p.findings.length||p.findings.length>100)fail('INPUT','Select 1–100 current inspection findings.',null,400)
+ const selections:unknown[]=p.findings
+ const seen=new Set<string>()
+ const findings=selections.map(raw=>{
+  const selected=object(raw,'inspection finding'),resultId=text(selected.resultId,'resultId')
+  if(seen.has(resultId))fail('INPUT','Select each finding only once.',null,400)
+  seen.add(resultId)
+  const inspection=find(c.s,'inspection',selected.inspectionId)
+  if(inspection.jobId!==job.id)fail('NOT_FOUND','That inspection does not belong to this repair.',null,404)
+  expectVersion(inspection,selected.inspectionVersion)
+  const result=inspection.results.findLast((observation:any)=>observation.id===resultId)
+  if(!actionable(result))fail('INSPECTION_FINDING','Choose a recorded yellow or red inspection finding.')
+  if(inspection.results.findLast((observation:any)=>observation.itemId===result.itemId)?.id!==resultId)fail('INSPECTION_FINDING','This finding has a newer observation. Review the current result.')
+  if(!result.measurement||!result.photo)fail('INSPECTION_EVIDENCE','Record the measurement and photo before preparing this finding.')
+  const item:InspectionItem=result.item
+  const citation={inspectionId:inspection.id,inspectionVersion:inspection.version,itemId:item.id,result,template:{id:inspection.template.id,revision:inspection.template.revision}}
+  if(!item.recipe)return {citation:{...citation,pricedRecipe:null,lineIds:[],pricing:[]},lines:[]}
+  const recipe=find(c.s,'inspectionJob',item.recipe.id)
+  expectVersion(recipe,selected.recipeVersion)
+  const priced=latestInspectionRevision(recipe),calculation=priceRecipe(c,priced.lines)
+  const lines=calculation.lines.map(line=>({...line as InspectionRecipeLine,id:crypto.randomUUID()}))
+  return {lines,citation:{...citation,pricedRecipe:{id:recipe.id,revision:priced.n,snapshot:priced},lineIds:lines.map(line=>line.id),pricing:calculation.provenance}}
+ })
+ const lines=findings.flatMap(finding=>finding.lines)
+ const unmapped=findings.filter(({citation})=>!citation.pricedRecipe).map(({citation})=>({resultId:citation.result.id,label:citation.result.item.label}))
+ if(!lines.length)fail('INSPECTION_RECIPE','The selected findings have no mapped service recipes.',{unmapped})
+ return prepareEstimate(c,{
+  lines,notes:p.notes,...(job.estimateId?{supplement:true,reason:'Additional work from selected inspection findings'}:{}),
+ },job,structuredClone({findings:findings.map(finding=>finding.citation),unmapped,overlappingLabor:overlappingRecipeLabor(findings)}))
 }
 function assignment(c:Context,p:any) {
  const job=openJob(c,p),inspection=find(c.s,'inspection',p.inspectionId)
@@ -62,6 +116,10 @@ function assignment(c:Context,p:any) {
 }
 export const inspections:Handler=(c,command,p)=>{
  if(!(inspectionCommands as readonly string[]).includes(command))return
+ if(command===findingEstimateCommand){
+  if(c.actor.role!=='agent')manager(c)
+  return prepareFindingEstimate(c,p)
+ }
  if(c.actor.role==='agent')fail('FORBIDDEN','Inspection records require a native staff session.',null,403)
  if(command!=='inspection.record')manager(c)
  if(command==='inspectionJob.save') {

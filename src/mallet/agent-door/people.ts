@@ -44,7 +44,7 @@ export function nativePeople(env: Bindings) {
     businessRole: (person: Person) => policyRoles.get(person.id) ?? null }
 }
 
-const preparationScopes = ['estimate:prepare', 'estimate:revise', 'dispatch:prepare', 'invoice:prepare', 'workshop:read']
+const preparationScopes = ['estimate:prepare', 'estimate:revise', 'dispatch:prepare', 'invoice:prepare', 'workshop:read', 'inspection:estimate']
 
 /** Only the original preparation keys enter this adapter; SDK and assistant keys retain their own scopes. */
 export async function localPreparation(request: Request, env: Bindings) {

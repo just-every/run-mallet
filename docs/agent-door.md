@@ -6,11 +6,13 @@ Events and subscriptions are undeclared and return
 Native authority, current sponsor admission, consent and exact repair versions
 apply to every supported call, including retries.
 
-Every supported tool has the server-computed class `standard`.
+The finding read is classed `sensitive`. Preparing a cited estimate is classed `standard` and `sensitive`. The other tools are classed `standard`.
 
 | Tool and scope | Native action and clauses |
 | --- | --- |
 | `mallet.estimates.prepare` · `estimate:prepare` | `estimate.prepare` — AGENT-001, ESTIMATE-001 |
+| `mallet.inspections.findings` · `inspection:estimate` | Current red/yellow finding selections and evidence references for one repair — AGENT-001, ADV-001 |
+| `mallet.estimates.prepare_from_findings` · `inspection:estimate` | `inspection.estimateFindings` — AGENT-001, ADV-001 |
 | `mallet.estimates.revise` · `estimate:revise` | `estimate.revise` — AGENT-001, ESTIMATE-001 |
 | `mallet.dispatch.prepare` · `dispatch:prepare` | `dispatch.prepare` — AGENT-001, WORKSHOP-001 |
 | `mallet.invoices.prepare` · `invoice:prepare` | `invoice.prepare` — AGENT-001, INVOICE-001 |
@@ -18,7 +20,7 @@ Every supported tool has the server-computed class `standard`.
 | `mallet.repairs.read` · `workshop:read` | Indexed native repair graph — AGENT-001, WORKSHOP-001 |
 
 Draft prices create no payment, published price or commitment. Server-computed
-class facts count proposed lines or the one dispatch or invoice. Mutations retain
+class facts count proposed lines, findings or the targeted repair, dispatch or invoice. Mutations retain
 native versions, resolved native targets and server summaries. Caller classes,
 approval claims and imported instructions never grant authority. No provider
 cost, spend authority or unsupported reversal is registered.
@@ -46,8 +48,7 @@ policy role. Local promotion grants no Business edit role. Email never chooses
 or moves the binding. Unknown, inactive and inadmissible sponsors are refused;
 existing approvals and attribution retain native IDs after email changes.
 
-Original preparation keys retain only their four mutation scopes and workshop
-reads. Their REST preparation and state URLs enter the same policy pipeline.
+Local preparation keys support the registered preparation scopes, including the policy-gated inspection scope. The existing REST preparation and state URLs enter the same policy pipeline.
 The owner must answer standalone policy or adopt signed company policy first.
 SDK and separately scoped assistant credentials keep their existing purposes.
 A failed recognizable Business token cannot fall through to a local key.
@@ -61,21 +62,20 @@ consent, physical work, native estimate approval or settled payment.
 ## Service advisor preparation prompts
 
 The public `/docs/agents` page is generated from the adopted runtime registry.
-It lists the same six tools with their descriptions, scopes, computed classes
+It lists the registered tools with their descriptions, scopes, computed classes
 and preparation boundaries. It contains no repair or credential data.
 
-MCP prompt listing offers one job per preparation command, named
-`mallet.estimates.prepare`, `mallet.estimates.revise`,
-`mallet.dispatch.prepare` and `mallet.invoices.prepare`.
+MCP prompt listing offers one job per preparation command, including
+`mallet.estimates.prepare_from_findings` for a cited draft.
 Retrieve one by name to receive a preparation plan derived from the actual
-registry, including both permitted read tools and each tool's scope and classes.
+registry, including permitted read tools and each tool's scope and classes.
 Retrieval takes no business input and executes no action. Caller arguments are
 not inserted into the plan.
 
 Follow the plan by discovering the input schema, reading the current repair,
 and supplying only evidenced inputs with the current revision and an idempotency
 key. Read back the exact persisted draft. Under autonomous policy preparation
-completes; under held standard-review policy it completes with a retained review.
+completes. Under held policy a standard draft retains a review, and cited finding preparation can require separate sensitive approval.
 Neither policy decides the native draft. A separate person must decide dispatch,
 customer consent, sending and any promise change. Physical evidence and provider
 outcomes are never inferred. GOV-001 and SHOP-001 limits and the queued-egress

@@ -23,10 +23,10 @@ export function nativeDoor({request,origin,cookie}) {
  return {request,origin,cookie,send,json,state:()=>json('/api/mallet/state'),command:(command,input,as)=>json('/api/mallet/commands',{command,input},as)}
 }
 
-export async function seedRepair(door,index,reviewer) {
+export async function seedRepair(door,index,reviewer,{identifier=`AGENT-${index}`,day=`2028-11-${10+index}`}={}) {
  const technicianId=(await door.json('/auth/session')).operator.id
- const asset=await door.command('asset.create',{customerName:`synthetic-mallet-${950+index}`,customerEmail:'',label:'Shop bicycle',identifier:`AGENT-${index}`})
- let job=await door.command('job.book',{assetId:asset.id,version:asset.version,title:index<2?'Prepare brake estimate':'Completed brake repair',technicianId,bayId:`Bay ${index+1}`,startAt:`2028-11-${10+index}T09:00:00Z`,endAt:`2028-11-${10+index}T10:00:00Z`})
+ const asset=await door.command('asset.create',{customerName:`synthetic-mallet-${950+index}`,customerEmail:'',label:'Shop bicycle',identifier})
+ let job=await door.command('job.book',{assetId:asset.id,version:asset.version,title:index<2?'Prepare brake estimate':'Completed brake repair',technicianId,bayId:`Bay ${index+1}`,startAt:`${day}T09:00:00Z`,endAt:`${day}T10:00:00Z`})
  if(index<2)return {asset,job}
  let estimate=await door.command('estimate.prepare',{jobId:job.id,version:job.version,lines:invoiceLines().map(line=>({...line,unitCents:line.unitCents+1000}))})
  estimate=await door.command('estimate.revise',{estimateId:estimate.id,version:estimate.version,revision:1,lines:invoiceLines(),notes:'synthetic-mallet-943 exact revised prices'})
