@@ -2091,8 +2091,8 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 1 | 8 | 0 | 9 |
-| Target and push further | 22 | 83 | 56 | 161 |
-| All | 23 | 91 | 56 | 170 |
+| Target and push further | 22 | 84 | 55 | 161 |
+| All | 23 | 92 | 55 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2106,7 +2106,7 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | `DATA-001` | Custody and erasure | published | partial | `src/mallet/archive-policy.mjs`; `src/mallet/imports/portability.ts`; `src/mallet/imports/erasure.ts`; `tests/mallet.test.mjs`; `src/mallet/restore/notice.mjs`; `src/mallet/ui/restore.ts`; `tests/restore.test.mjs` | Not asserted in the old cited evidence: Populated repair history compares after empty-destination recovery; Populated restore has no effect; Unauthorized erasure has no effect. Asserted: Known pre-erasure archive leaves destination unpopulated; Current post-erasure archive excludes erased asset. Matching repair-history and populated-restore assertions exist in uncited tests/support/portable-repair.mjs; they cannot be added to this carried evidence set. |
 | `PIER-001` | Read only | published | done | `src/mallet/pier.ts`; `src/mallet/http.ts`; `tests/pier-journey.mjs`; `tests/support/real-pier.mjs` |  |
 | `CUS-001` | Customer and fleet accounts | target | partial | `tests/mallet.test.mjs`; `tests/support/customers-journey.mjs`; `tests/support/portal-journey.mjs`; `tests/customers-browser.mjs` | GOV-001 finer roles are still to come. SMS sign-in links (MSG-001) and portal payment initiation are not built. CUS-001 and PORTAL-001 stay PARTIAL per ct batch-11 D. The per-address and per-client request limits are disclosed implementation values, not contract policy. Session membership revocation and exact 24-hour server expiry gaps from ct 22 Oct 2026 are now asserted; status remains PARTIAL. |
-| `VEH-001` | Vehicle identity and VIN decode | target | missing |  | No structured vehicle fields, camera VIN/plate scan or decode provider connection. |
+| `VEH-001` | Vehicle identity and VIN decode | target | partial | `tests/media.test.mjs`; `tests/vin-check-in-browser.mjs` — an advisor explicitly decodes a queued VIN through a vPIC fixture, compares the source response, keeps staff corrections, matches an existing vehicle and saves manual details when lookup fails. An empty installation restores the vehicle specifications and original lookup response. | Phone VIN/plate scanning, structured plate/state fields, licensed plate lookup and vehicle-specific fitment remain open. |
 | `VEH-002` | Mileage and service intervals | target | done | `src/mallet/mileage.ts`; `src/mallet/ui/mileage.ts`; `tests/mallet.test.mjs` |  |
 | `VEH-003` | CARFAX service history exchange | target | missing |  | No CARFAX history or service reporting integration; account/program approval is required engineering work. |
 | `INTAKE-001` | Condition media and custody | target | partial | `tests/media.test.mjs`; `tests/intake-browser.mjs` | Not asserted in the old cited evidence: Vehicle damage condition is read back; Signed custody receipt fields are read back. Asserted: Vehicle key checklist is visible; Device charger checklist is visible; Photos remain attached; Actual returned checklist is compared. Additional signed-checklist and condition assertions live in uncited tests/support/intake-journey.mjs. |

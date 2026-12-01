@@ -4,6 +4,8 @@ Your workshop lives with you, so the backups are yours too. Mallet makes one fil
 
 A backup holds your workshop records: assets, jobs, estimates and their frozen approvals, authorizations, recorded work, invoices and their saved CSVs, the original files from any move-in, and private inspection findings, original/shared photo and video bytes, provenance and resumable upload chunks. It leaves out sign-in identities, sessions, agent keys and private settings: the installation you restore into has its own owner and its own keys.
 
+Each saved VIN lookup travels with its vehicle, including the staff-reviewed specifications, original NHTSA vPIC response and lookup time. A lookup still awaiting review exists only in the registration form.
+
 Keep backups private. They contain your customers' names and contact details.
 
 ## Download a backup

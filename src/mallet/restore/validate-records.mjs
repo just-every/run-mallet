@@ -103,6 +103,14 @@ export async function validateRecords({ table, rejectIf, index }) {
  await check('invoiceDocument','invoice_document_shape',requiredText(['number','contentHash','pdfHash'])+` OR ${type('snapshot')} IS NOT 'object' OR ${type('content')} IS NOT 'text' OR ${type('pdfBase64')} IS NOT 'text'`)
  await check('asset', 'asset_shape', requiredText(['customerName', 'label', 'identifier']) + ` OR ${type('visits')} IS NOT 'array'`)
  await check('asset', 'asset_type', `${j('assetType')} IS NOT NULL AND (${type('assetType')} IS NOT 'text' OR ${j('assetType')} NOT IN ('vehicle','bicycle','equipment','device') OR ${type('specifications')} IS NOT 'object')`)
+ const decodedVin = j('vinDecode.vin')
+ await check('asset', 'asset_vin_decode', `${type('vinDecode')} IS NOT NULL AND (
+  ${type('vinDecode')} IS NOT 'object' OR ${j('assetType')} IS NOT 'vehicle' OR ${j('vinDecode.provider')} IS NOT 'NHTSA vPIC' OR
+  ${type('vinDecode.vin')} IS NOT 'text' OR length(${decodedVin})<>17 OR ${decodedVin} GLOB '*[^0-9A-HJ-NPR-Z]*' OR
+  upper(trim(${j('identifier')})) IS NOT ${decodedVin} OR julianday(${j('vinDecode.at')}) IS NULL OR
+  ${type('vinDecode.response.Results')} IS NOT 'array' OR json_array_length(r.value,'$.vinDecode.response.Results')<>1 OR
+  upper(trim(${j('vinDecode.response.Results[0].VIN')})) IS NOT ${decodedVin}
+ )`)
  await rejectIf('asset_identifier', `SELECT 1 FROM ${records} WHERE kind='asset' GROUP BY lower(json_extract(value,'$.identifier')) HAVING count(*)>1`)
  await check('asset', 'asset_visits', `EXISTS(SELECT 1 FROM json_each(r.value,'$.visits') visit WHERE visit.type<>'text' OR NOT ${exists('job', 'visit.value', `AND ${j('assetId','target')}=r.id`)}) OR EXISTS(SELECT 1 FROM json_each(r.value,'$.visits') GROUP BY value HAVING count(*)>1)`)
  await reference('asset', 'customerAccountId', 'customerAccount')

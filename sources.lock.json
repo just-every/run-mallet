@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95677e486a433dae591b4c469d02e793ede5650b64f7abaa0a7ec1f5104e8993",
+      "sha256": "467ae3f180cbdbc0319f387a5977736d401e69b4c3da80f55e1d03b3f6903fa9",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d8c0bd96a86626ca025d3fe3fdb3c6dff683246e08c6f90552a2c26aa60b94ef",
+      "sha256": "d9d59c2f29669cf930ae0ea6007eca17f0bf178deafe78d09a23ee4ad57f7856",
       "executable": false
     },
     "deploy-demo.json": {
@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df62e4f32b429fc9d7f988245fb94045b0ff8db90090c50b6ad73aeae26c9d8f",
+      "sha256": "4f47098514aaa54978e070d10ce73e1756659e9c3f0e5519f682cb66052a79ed",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -628,7 +628,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "cfc0421c650b7e4f955486cceea6923cbf56cac1db1d04e1f793f81c02fd3cab",
+      "sha256": "81b90f7968ca9147ed28b49de3ddce798fbacd41eff1488634d1c7fb9577ff81",
       "executable": false
     },
     "docs/complete-a-repair.md": {
@@ -1724,7 +1724,7 @@
       "executable": false
     },
     "src/mallet/asset-types.ts": {
-      "sha256": "263c606df448df3ca26621d57653305a1302011cd82e2794471578b7f10e5f65",
+      "sha256": "d5ed82f2528c359bb2b617d5e1146e141a7884ad115988159843f45ed70f9df5",
       "executable": false
     },
     "src/mallet/assistant-door.ts": {
@@ -1788,7 +1788,7 @@
       "executable": false
     },
     "src/mallet/check-in.ts": {
-      "sha256": "cc980ebbcd45b5dc7175684d1f5117a042a55bfd5461843cbb6edd734b108659",
+      "sha256": "43f54ad61a5a94466d022645e2cf7cf099e6079de459583ede5db9a692721835",
       "executable": false
     },
     "src/mallet/collaboration.ts": {
@@ -1956,7 +1956,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "c8e5576b7cac2dc23e2dfc903f86f53605763f1ba90b19878353b3e6e2ff5144",
+      "sha256": "834ecd1809e64d81c3d0d491224c1b79802411fa2e309187b179a07c4e26e975",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2408,7 +2408,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "ece15b4b125521a66779074a4d9ff5f1356b269ae55dab65fb2e8d9227e9d20f",
+      "sha256": "0dcc40c148242fb7999e5b2279610cb8e3abab89f99b4b33713c61162c8e9a69",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2684,7 +2684,7 @@
       "executable": false
     },
     "src/mallet/ui/asset-types.ts": {
-      "sha256": "787cf63ba01308cec7e088e45cf05fe5041eeff577a2ab99c3027efc56bce3e8",
+      "sha256": "1b599cc7a35404e48dab7f262453054b62312d4ab48ea34e02160e9bcb3c01b9",
       "executable": false
     },
     "src/mallet/ui/assistants.ts": {
@@ -2712,7 +2712,7 @@
       "executable": false
     },
     "src/mallet/ui/check-in.ts": {
-      "sha256": "f93cb07b537fe6e33a480c6d17073c1d774374356a73bd8659404207d2e81ed8",
+      "sha256": "cb3f1a629ae1cb9247f2f91b79dacef325e259d42139e6d1797d387137175dcb",
       "executable": false
     },
     "src/mallet/ui/collaboration.ts": {
@@ -2984,7 +2984,7 @@
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
-      "sha256": "f3bf99db7f39e9aff3323f9739ec07799883294cded63521628d695bc2dfccc8",
+      "sha256": "3cb2a7c487621c1f8e9bd927097656814b82c2333c90fe9f9c4415fef31da5f4",
       "executable": false
     },
     "src/mallet/waitlist-door.ts": {
@@ -3020,7 +3020,7 @@
       "executable": false
     },
     "src/mallet/workshop.ts": {
-      "sha256": "9f45d10d65338170d260f287fcccf8094d14eb971183f7968cb773f411be1e2e",
+      "sha256": "1e37ffe1a0ee464c59555206c948fa1f1094b4bcf2d72822ba643a5ada5da427",
       "executable": false
     },
     "src/modules/agent-door/admission.ts": {
@@ -5360,7 +5360,7 @@
       "executable": false
     },
     "tests/asset-browser.mjs": {
-      "sha256": "f756f922ae6e57da847f5ac98292115628ded7cb3f78bacd0c2f4882f2d69ce8",
+      "sha256": "91367c8ef413ac0c96a985fc761b6ecf3cac04bca2306df1ef66286566edb591",
       "executable": false
     },
     "tests/assistants-browser.mjs": {
@@ -5483,6 +5483,10 @@
       "sha256": "800bb9cba21aebcdf0c7b78b8cdabd03331436560ff1d0e48e6642817660170a",
       "executable": false
     },
+    "tests/fixtures/vpic/cr-v.json": {
+      "sha256": "52c0a92dd87b7c03c861dae74134ef04f7e76f0a27564b0ad12b6a09dafbfd58",
+      "executable": false
+    },
     "tests/flow-browser.mjs": {
       "sha256": "d94795455d637ee1b674de7f37b79ff9a087cd59f18a93128512ddd523569c6f",
       "executable": false
@@ -5536,7 +5540,7 @@
       "executable": false
     },
     "tests/media.test.mjs": {
-      "sha256": "309e6516c39012998b1f0b63192f68e0453ba9e9626b8315bcc0e6e747d3d18c",
+      "sha256": "77b08c9b7a11da7eb80117f33373fbdee8cd91e01b8f58f5507a10e0b495a66a",
       "executable": false
     },
     "tests/mitchell1-import.test.mjs": {
@@ -6109,6 +6113,10 @@
     },
     "tests/transfers-browser.mjs": {
       "sha256": "a021aa701a0f226477f721802c7113009e3de0a08d2d4129e745774d2d3058eb",
+      "executable": false
+    },
+    "tests/vin-check-in-browser.mjs": {
+      "sha256": "1e8c2c03b879bda6a14ef23d9d84b55f2bdbfd4396d95924137f09d2dfaba906",
       "executable": false
     },
     "tests/warranty-browser.mjs": {

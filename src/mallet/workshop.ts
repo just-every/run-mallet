@@ -1,5 +1,5 @@
 import {stockTrace} from './stock-trace'
-import {typedAssetFields,assetSnapshot} from './asset-types'
+import {assetType,typedAssetFields,assetSnapshot,normalizedVin,assetByIdentifier} from './asset-types'
 import {capacityConflicts,resourceFields} from './calendar-capacity'
 import {appointmentConflicts} from './bookings'
 import {customerBillingSnapshot} from './customers'
@@ -42,11 +42,17 @@ function assetFields(p: any, previous?: Row) {
   if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) fail('INPUT', 'Provide a valid customer email.', null, 400)
   return { customerName: text(p.customerName, 'customerName'), customerEmail, label: text(p.label, 'label'), identifier: text(p.identifier, 'identifier', 100), ...typedAssetFields(p,previous) }
 }
+function requireUniqueAsset(c:Context,fields:ReturnType<typeof assetFields>,exceptId?:string){
+  const match=assetByIdentifier(c.s,fields.identifier,exceptId)
+  if(!match)return
+  if(fields.assetType==='vehicle'&&assetType(match)==='vehicle'&&normalizedVin(fields.identifier))fail('DUPLICATE_VIN','This VIN is already on file.',{assetId:match.id})
+  fail('DUPLICATE','An asset with that identifier is already on file.')
+}
 export const workshop: Handler = (c, command, p) => {
   switch (command) {
     case 'asset.create': {
       const fields = assetFields(p)
-      if (rows(c.s, 'asset').some(a => a.identifier.toLowerCase() === fields.identifier.toLowerCase())) fail('DUPLICATE', 'An asset with that identifier is already on file.')
+      requireUniqueAsset(c,fields)
       const row = put(c.s, 'asset', { ...fields, visits: [], createdAt: c.now })
       event(c, command, null, row.id, fields)
       return row
@@ -55,7 +61,8 @@ export const workshop: Handler = (c, command, p) => {
       const asset = find(c.s, 'asset', p.assetId)
       expectVersion(asset, p.version)
       const fields = assetFields(p,asset)
-      if (rows(c.s, 'asset').some(a => a.id !== asset.id && a.identifier.toLowerCase() === fields.identifier.toLowerCase())) fail('DUPLICATE', 'An asset with that identifier is already on file.')
+      if(asset.vinDecode&&(fields.assetType!=='vehicle'||normalizedVin(fields.identifier)!==asset.vinDecode.vin))fail('VIN_IDENTITY','A decoded vehicle keeps its VIN. Register a separate vehicle for a different VIN.')
+      requireUniqueAsset(c,fields,asset.id)
       const row = bump(c.s, 'asset', asset, fields)
       event(c, command, null, row.id, { before: assetFields(asset), after: fields })
       return row
