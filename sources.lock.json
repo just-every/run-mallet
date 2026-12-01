@@ -576,7 +576,7 @@
       "executable": false
     },
     "ADAPTING.md": {
-      "sha256": "3ed7f9129490ae9dd687686014bb3398ad32c354847db4f8c8946b1ebf5e41c8",
+      "sha256": "62dadeacb09ea35b0070670edda0ec2b4c53a687fe2a5584041b184bfe7f3559",
       "executable": false
     },
     "agent-surface.json": {
@@ -1084,7 +1084,7 @@
       "executable": false
     },
     "public/app/shell.css": {
-      "sha256": "22f159374c73f5bff1b29667dbe6b809b3d443be8cfad1b7510814fabd0eb6ac",
+      "sha256": "dd40468677ddcc4f710facb889f40f489957fc301b751096036322cf34efd6d0",
       "executable": false
     },
     "public/apple-touch-icon.png": {

@@ -30,7 +30,7 @@ signed-in operator can already see. The separate account search at
 
 Open a record to see its category and download its existing history CSV.
 The CSV reports the current category in a column named by the profile.
-Each new booking preserves the category at booking in the booking detail
+Each new register booking preserves the category in the booking detail
 and in the CSV's Details column for that event. Use the native `.rer` backup
 to move records between installations. It restores both saved categories,
 even when the destination uses different options. The history CSV is a report
