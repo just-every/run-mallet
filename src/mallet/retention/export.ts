@@ -5,6 +5,7 @@ import {commit,customerScope,write,type Snapshot} from './store'
 import {mediaInventory} from './plans'
 import {customerCsvRows,importJournals} from './import-custody'
 import {customerJobHistory} from './job-history'
+import type {CloseSource} from '../reports/daily-close-sources'
 import type {Sql} from '../media/types'
 import {redactDeclinedOutreachLinks} from '../outreach-links.mjs'
 
@@ -18,6 +19,15 @@ export async function customerExport(env:Bindings,actor:Actor,authority:Authorit
   if(owned.has(row.id)||['customerId','accountId','assetId','jobId','invoiceId','estimateId','subjectId','declinedWorkId','declinedConsentId','reportId','intakeId','linkId','refundId','creditNoteId'].some(k=>owned.has(row[k]))){owned.add(row.id);(records[kind]??=[]);if(!records[kind].some(r=>r.id===row.id))records[kind].push(row)}
  }
  if(records.outreach)records.outreach=records.outreach.map(row=>row.kind==='declined'&&typeof row.content==='string'?{...row,content:redactDeclinedOutreachLinks(row.content)}:row)
+ const relatedCloseSource=(source:CloseSource)=>[source.recordId,source.accountId,source.jobId,source.invoiceId]
+  .some(id=>id!==undefined&&owned.has(id))
+ for(const {sources,totals:_shopTotals,...close} of rows(snap.state,'dailyClose')){
+  const related=sources.filter(relatedCloseSource)
+  if(related.length)(records.dailyClose??=[]).push({...close,sources:related})
+ }
+ for(const correction of rows(snap.state,'dailyCloseCorrection')){
+  if(relatedCloseSource(correction.source))(records.dailyCloseCorrection??=[]).push(correction)
+ }
  const uploadIds=JSON.stringify(media.uploads.map(u=>u.id)),chunks=(await env.DB.prepare('SELECT * FROM mallet_media_chunks WHERE upload_id IN (SELECT value FROM json_each(?)) ORDER BY upload_id,ordinal').bind(uploadIds).all()).results
  const background=await customerJobHistory(env.DB,scope.jobIds,new Set((records.invoice??[]).map(i=>i.id)))
  const receipt={id:crypto.randomUUID(),version:1,action:'customer.export',customerId:scope.customerId,at:new Date().toISOString(),by:actor,counts:{records:Object.values(records).reduce((n,r)=>n+r.length,0),findings:media.findings.length,uploads:media.uploads.length,chunks:chunks.length,importJournals:imports.length,jobs:background.jobs.length,jobRecoveries:background.recoveries.length}}

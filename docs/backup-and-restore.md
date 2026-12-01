@@ -10,6 +10,8 @@ Retail backups preserve receipts, original tender and credit references, traced 
 
 The backup also holds every saved repair-status template version, exact approved status emails, permission and withdrawal evidence, provider outcomes and pickup tasks. Declined-work emails retain their wording and outcome with private booking and withdrawal links replaced by `[private link]`. Repair-status and declined-work sending authority belongs to the originating installation. Restored pending approvals and incomplete claims remain historical records. They generate no email, provider outcome or pickup task.
 
+Workshop backups include issued daily close snapshots and their separately recorded corrections. The restored owner can download the original snapshot from **Repair orders → Daily shop close**. Customer data packages include the relevant close entries and corrections for that account. The complete daily close and workshop totals are available in the owner’s workshop backup.
+
 Keep backups private. They contain your customers' names and contact details.
 
 ## Download a backup

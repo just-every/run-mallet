@@ -19,6 +19,8 @@ import {statusNoticePage} from './ui/status-notices'
 import {repairMessages} from './read-model/repair-messages'
 import {storagePage,storageRulesPage,storageFormInput} from './ui/storage'
 import {profitabilityReport} from './reports/profitability'
+import {dailyCloseApiPath,dailyCloseCommands,dailyCloseHref,dailyClosePagePath,dailyCloseReport,dailyCloseSnapshot} from './reports/daily-close'
+import {dailyClosePage} from './reports/daily-close-page'
 import {profitabilityPage,profitabilitySettings} from './ui/profitability'
 import {reviewCommand,reviewState} from './review-door'
 import {declinedCustomerResponse} from './declined-customer-door'
@@ -222,7 +224,7 @@ export function visible(s:State,actor:Actor):State {
  if(actor.role==='owner')s={...s,records:{...s.records,deposit:rows(s,'deposit').map(d=>({...d,balance:depositBalance(s,d)}))}}
  if(actor.role!=='owner')s={...s,records:{...s.records,storageCase:[],storageRule:[],event:rows(s,'event').filter(r=>!r.kind.startsWith('storage.')),handover:rows(s,'handover').map(r=>{const {accountTerms,...settlement}=r.settlement;return {...r,settlement}})}}
  if(actor.role!=='owner')s={...s,records:{...Object.fromEntries(Object.entries(s.records).filter(([kind])=>!kind.startsWith('woo'))),event:rows(s,'event').filter(x=>!x.kind.startsWith('woo.'))}}
- if(actor.role!=='owner'){const {audit:_audit,...records}=s.records;s={...s,records}}
+ if(actor.role!=='owner'){const {audit:_audit,dailyClose:_close,dailyCloseCorrection:_closeCorrections,...records}=s.records;s={...s,records}}
  if(actor.role!=='owner')s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!['taxCreditBasis','tenderClearance','arTerms','arInvoice','arDispute','arPromise','arReminder','arFleetStatement','balanceReminderResolution','balanceReminderTask','balanceReminderStep','balanceReviewPolicy','balanceReviewPlan','deposit','retentionPolicy','retentionHold','retentionReceipt','diagnosticResult'].includes(kind)))}
  if(actor.role!=='owner')s={...s,records:{...s.records,event:rows(s,'event').filter(row=>!row.kind.startsWith('tax.creditBasis')&&!row.kind.startsWith('tender.')&&!row.kind.startsWith('ar.')&&!row.kind.startsWith('deposit.')&&!row.kind.startsWith('diagnosticResult.'))}}
  if(!human(actor))s={...s,records:Object.fromEntries(Object.entries(s.records).map(([k,v])=>[k,(k.startsWith('calendar')||k==='bookingWaitlist'||k==='waitlistOffer'||k==='appointment'||k==='bookingService'||k==='counterIntake'||k.startsWith('intake')||['warranty','warrantyTerms','payment','handover','returnDelegate','returnOverride'].includes(k))?[]:k==='event'?v.filter(x=>!x.kind.startsWith('calendar.')&&!x.kind.startsWith('waitlist.')&&!x.kind.startsWith('booking.')&&!x.kind.startsWith('checkin.')&&!x.kind.startsWith('intake.')&&!x.kind.startsWith('warranty.')&&!x.kind.startsWith('payment.')&&!x.kind.startsWith('return.')):v]))}
@@ -268,6 +270,7 @@ async function operators(db:D1Database) {
 const bookingFields=['title','bayId','technicianId','startAt','endAt']
 function formInput(data:FormData) {
  const input:any=Object.fromEntries(data)
+ if(input.command==='dailyClose.issue')input.version=Number(input.version)
  if(input.command?.startsWith('assistant.')){input.confirm=data.has('confirm');if(input.version!==undefined)input.version=Number(input.version);if(input.assistantSubject){const subject=JSON.parse(input.assistantSubject);input.kind=subject.kind;input.subjectId=subject.subjectId;input.channel=subject.kind==='send'?'email':'none';input.spendCents=0}}
 
  if(input.command==='statusNotice.consent')input.consent=data.has('consent')
@@ -596,6 +599,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command==='counter.sale'||command==='counter.return')return redirect(counterReceiptUrl(result.id))
    if(command==='drawer.close'||command==='drawer.move')return redirect(drawerCloseUrl(input.drawerId))
    if(command.startsWith('drawer.')||command.startsWith('counter.'))return redirect('/app/counter')
+   if(dailyCloseCommands.includes(command))return redirect(dailyCloseHref(result.day)+(command==='dailyClose.correct'?'#close-corrections':''))
    if(command.startsWith('deposit.'))return redirect('/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}))
    if(command==='customer.mergePreview')return page('Review duplicate merge',mergePreviewPage(result,input),actor,200,{section:'customers'})
    if(command==='inspectionReport.send')return page('Inspection report email',`<section class="card"><p>${e(result.status==='accepted'?'Handed to the mail provider; delivery is not confirmed.':result.status==='development'?'Saved to the development outbox; not sent.':'Send failed or is uncertain. Contact the customer; no automatic retry will occur.')}</p><a href="${e(result.url)}">Open reviewed customer report</a><p><a href="/app/jobs/${e(result.jobId)}#inspection-reports">Return to repair</a></p></section>`,actor,200,{section:'jobs'})
@@ -692,6 +696,16 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(historyMatch)return csv(assetHistoryCsv(state,historyMatch[1]),'mallet-service-history')
   const counts:Counts={board:waiting(state).total,jobs:rows(state,'job').filter(j=>repair(state,j).column!=='closed').length},frame=(section:Section,more={})=>({section,counts,...more})
   if(path==='/app'){const board=shopBoard(state,actor,(await operators(env.DB)).names,url.searchParams.get('ro'),boardFilter(url.searchParams));return page('Shop Board',taxNotice(state,actor)+board.body.replace('id="board"',`id="board" data-board-version="${state.version}"`).replace('class="empty-board"',`class="empty-board" data-board-version="${state.version}"`),actor,200,frame('board',{subtitle:board.subtitle,aside:board.aside,liveBoard:true}))}
+  if([dailyClosePagePath,dailyCloseApiPath,dailyCloseApiPath+'/snapshot'].includes(path)) {
+   if(actor.role!=='owner')throw new HttpError(403,'owner_required')
+   if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'owner_required')
+   if(path===dailyCloseApiPath+'/snapshot'){
+    const snapshot=dailyCloseSnapshot(state,url.searchParams)
+    return new Response(JSON.stringify(snapshot,null,2)+'\n',{headers:{...headers,'content-type':'application/json; charset=utf-8','content-disposition':`attachment; filename="mallet-daily-close-${snapshot.day}.json"`}})
+   }
+   const report=dailyCloseReport(state,url.searchParams)
+   return path===dailyClosePagePath?page('Daily shop close',dailyClosePage(report),actor,200,frame('jobs')):json(report)
+  }
   if(['/api/mallet/reports/profitability','/app/reports/profitability','/app/settings/profitability'].includes(path)) {
    if(actor.role!=='owner')throw new HttpError(403,'owner_required')
    if(request.method!=='GET')throw new HttpError(405,'get_required')
@@ -808,7 +822,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(requestId&&!checkIn)throw new HttpError(404,'not_found')
    return page('Register a vehicle',vehicleRegistrationPage(checkIn?checkInVehicle(checkIn):{},requestId),actor,200,frame('jobs'))
   }
-  if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
+  if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a> · <a href="/app/reports/daily-close">Daily shop close</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
   if(path==='/app/customers')return page('Customers',customers(state,actor,url.searchParams.get('type')??'vehicle'),actor,200,frame('customers',{subtitle:'Every customer’s asset and its visits.'}))
   if(path==='/app/approvals')return page('Approvals',(human(actor)?chasePage(state):'')+approvals(state),actor,200,frame('approvals',{subtitle:'Every price, dispatch plan and invoice a person approved, at its exact revision.'}))
   if(path==='/app/tax/custody'||path==='/api/mallet/tax/report'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return path.startsWith('/api/')?json(jurisdictionReport(state)):page('Tax certificates & invoice report',taxCustodyPage(state),actor,200,frame('tax'))}
@@ -890,6 +904,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(error instanceof MalletError&&['SUBLET_CUSTODY','SUBLET_BILL','SUBLET_WORK'].includes(error.code)&&submitted?.input?.jobId) {
    const jobId=String(submitted.input.jobId)
    return page('Sublet work needs review',`<section class="card"><p>${e(error.message)}</p><p><a href="/app/jobs/${encodeURIComponent(jobId)}#sublets">Return to this repair’s sublet work</a></p></section>`,actor,status,{section:'jobs'})
+  }
+  if(submitted&&dailyCloseCommands.includes(submitted.command)&&typeof submitted.input.day==='string') {
+   const back=dailyCloseHref(submitted.input.day)+(submitted.command==='dailyClose.correct'?'#close-corrections':'')
+   return page('Could not complete the daily close',`<section class="card"><p role="alert">${e(known?errorMessage(code,error.message):'The action could not be completed. Try again from the daily close.')}</p><p><a href="${e(back)}">Return to the daily close</a></p></section>`,actor,status,{section:'jobs'})
   }
   const details=error instanceof MalletError&&error.details?`<pre>${e(JSON.stringify(error.details,null,2))}</pre>`:''
   return page('Could not complete that action',refused(known?errorMessage(code,error.message):'The action could not be completed. Check what you entered and try again.',details,path.startsWith('/app/move-in')),actor,status,{section:path.startsWith('/app/move-in')?'move-in':path==='/app/data'?'data':path==='/app/tax'?'tax':path.startsWith('/app/actions')?'board':null})
