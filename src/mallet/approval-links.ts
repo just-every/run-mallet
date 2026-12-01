@@ -25,7 +25,11 @@ export function reviewedDecisionEstimate(s:State,report:Row){
  if(!report.entries.every((entry:Row)=>entry.proposal.estimateId===estimate.id&&entry.proposal.revision===rev.n))return
  const reviewed=new Set(report.entries.flatMap((entry:Row)=>entry.proposal.lines.map((line:Row)=>line.id)))
  if(reviewed.size!==rev.lines.length||!rev.lines.every((line:Row)=>reviewed.has(line.id)))return
- return {estimate,rev,to:asset.customerEmail}
+ return {estimate,rev,to:asset.customerEmail,customerEmailRevision:asset.customerEmailRevision??0}
+}
+
+export function inspectionDecisionExpiry(parent:Row){
+ return new Date(Math.min(Date.parse(parent.expiresAt),Date.parse(parent.createdAt)+7*86_400_000)).toISOString()
 }
 
 function recordShare(c:Context,estimate:Row,link:Row,note:string){
@@ -36,13 +40,15 @@ function recordShare(c:Context,estimate:Row,link:Row,note:string){
 
 export function openInspectionDecision(c:Context,report:Row,parent:Row,delivery:Row){
  const reviewed=reviewedDecisionEstimate(c.s,report)
- if(!reviewed||reviewed.to.toLowerCase()!==delivery.to.toLowerCase()||!linkActive(parent,c.now))return
+ const expiresAt=inspectionDecisionExpiry(parent)
+ if(!reviewed||reviewed.to.toLowerCase()!==delivery.to.toLowerCase()||reviewed.customerEmailRevision!==(delivery.customerEmailRevision??0)||!linkActive(parent,c.now)||expiresAt<=c.now)return
  const {estimate,rev}=reviewed
  const link=put(c.s,'approvalLink',{estimateId:estimate.id,jobId:report.jobId,revision:rev.n,totalCents:rev.totals.totalCents,to:delivery.to,
-  inspectionLinkId:parent.id,createdBy:who(c),createdAt:c.now,expiresAt:new Date(Math.min(Date.parse(parent.expiresAt),Date.parse(parent.createdAt)+7*86_400_000)).toISOString(),
+  inspectionLinkId:parent.id,customerEmailRevision:reviewed.customerEmailRevision,createdBy:who(c),createdAt:c.now,expiresAt,
   delivery:{status:delivery.status,provider:delivery.provider,providerMessageId:delivery.providerMessageId,at:c.now},revokedAt:null,revokedBy:null,decision:null})
  event(c,'approvalLink.create',link.jobId,link.id,{estimateId:estimate.id,revision:rev.n,expiresAt:link.expiresAt,inspectionLinkId:parent.id})
  recordShare(c,estimate,link,delivery.status==='accepted'?`Reviewed inspection handed to ${delivery.provider}; delivery not confirmed`:'Reviewed inspection written to the development mail outbox; not sent')
+ return link
 }
 
 /** A link is live only while unrevoked, unexpired, undecided and still naming the estimate's current, undecided revision and total. */
@@ -52,7 +58,7 @@ export function linkState(s:State,link:Row,now:string):'active'|'decided'|'unava
   const parent=rows(s,'diagnosisLink').find(row=>row.id===link.inspectionLinkId&&row.jobId===link.jobId)
   const assetId=rows(s,'job').find(job=>job.id===link.jobId)?.assetId
   const asset=rows(s,'asset').find(row=>row.id===assetId)
-  if(!parent||!linkActive(parent,now)||asset?.customerEmail?.toLowerCase()!==link.to.toLowerCase())return 'unavailable'
+  if(!parent||!linkActive(parent,now)||asset?.customerEmail?.toLowerCase()!==link.to.toLowerCase()||(asset?.customerEmailRevision??0)!==(link.customerEmailRevision??0))return 'unavailable'
  }
  if(link.decision)return 'decided'
  const estimate=(s.records.estimate??[]).find((q:Row)=>q.id===link.estimateId),job=(s.records.job??[]).find((j:Row)=>j.id===link.jobId),rev=estimate&&current(estimate)

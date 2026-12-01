@@ -38,7 +38,7 @@ export async function inspectionDecisionBrowser(){
  const h=await installation({network:true,secureNetwork:true,assets:true});let browser
  try{
   const ready=await prepareReport(h,undefined,{includeFilter:true})
-  const otherAsset=await h.command('asset.create',assetInput('inspection-decision-2'))
+  const otherAsset=await h.command('asset.create',{...assetInput('inspection-decision-2'),customerEmail:'other-customer@example.test'})
   const pending=await prepareReport(h,{asset:otherAsset,startAt:'2026-10-27T09:00:00Z',endAt:'2026-10-27T10:00:00Z'},{includeFilter:true})
   const partial=await h.command('inspectionReport.review',ready.input)
   await h.command('inspectionReport.send',{reportId:partial.id,operationId:randomUUID(),to:ready.asset.customerEmail,consent:true,consentEvidence:'Requested at the shop.',collectDecision:true},{status:409})
@@ -57,17 +57,27 @@ export async function inspectionDecisionBrowser(){
    await form.getByLabel(/front-brake|Front brake pads.*shared/).check()
    await form.getByRole('button',{name:'Save reviewed report'}).click()
   }
-  async function email(ready){
+  async function email(ready,days=7){
    await openJob(ready)
    const form=panel.locator('form:has(input[name="collectDecision"])')
    await form.getByLabel('Customer email',{exact:true}).fill(ready.asset.customerEmail)
    await form.getByLabel('Customer permission evidence').fill('Requested inspection and signing by email at the shop.')
+   await form.getByLabel('Link lifetime in days').fill(String(days))
    await form.getByLabel(/I verified the recipient/).check()
    await form.getByLabel(/Let the customer approve or decline/).check()
+   const mailCount=h.messages.length
    await form.getByRole('button',{name:'Email reviewed report'}).click()
    const url=await owner.getByRole('link',{name:'Open reviewed customer report'}).getAttribute('href')
+   assert.equal(h.messages.length,mailCount+1)
    const mail=h.messages.at(-1)
+   assert.deepEqual(mail.to,[ready.asset.customerEmail])
    assert.ok(mail.text.includes(url)&&mail.text.includes('sign your line-by-line choices'),'One report email carries the signing route')
+   const state=await h.state()
+   const reportLinks=state.records.diagnosisLink.filter(link=>link.jobId===ready.job.id&&link.reportId)
+   const reportLink=reportLinks.find(link=>Date.parse(link.expiresAt)-Date.parse(link.createdAt)===days*86_400_000&&mail.text.includes(`Link expires ${link.expiresAt}.`))
+   assert.ok(reportLink)
+   const signingExpiry=new Date(Date.parse(reportLink.createdAt)+Math.min(days,7)*86_400_000).toISOString()
+   assert.ok(mail.text.includes(`sign your line-by-line choices from the report until ${signingExpiry}`),'The email states the signing deadline separately from the evidence deadline')
    return url
   }
   async function fillDecision(){
@@ -90,7 +100,7 @@ export async function inspectionDecisionBrowser(){
   await h.command('inspectionReport.send',{reportId:reviewed.id,operationId:randomUUID(),to:'unrelated@example.test',consent:true,consentEvidence:'Requested at the shop.',collectDecision:true},{status:422})
   const readOnly=await h.command('diagnosisLink.create',{jobId:ready.job.id,reportId:reviewed.id})
   assert.equal((await h.request(new URL(readOnly.url).pathname+'/decision',{as:'',method:'POST'})).status,404)
-  const url=await email(ready)
+  const url=await email(ready,14)
   assert.equal((await h.request(new URL(url).pathname+'/decision',{as:'',method:'POST',headers:{origin:'https://another-shop.example.test'}})).status,403)
   await phone.goto(url)
   assert.match(await phone.locator('main').innerText(),/Pad thickness: 2.5 mm/)
@@ -121,6 +131,17 @@ export async function inspectionDecisionBrowser(){
   await openJob(pending)
   await panel.getByRole('button',{name:'Revoke report link'}).click()
   await submit(404)
+
+  const oldRecipientUrl=await email(pending)
+  await phone.goto(oldRecipientUrl)
+  await fillDecision()
+  const asset=(await h.state()).records.asset.find(row=>row.id===pending.asset.id)
+  const changed=await h.command('asset.update',{...asset,assetId:asset.id,customerEmail:'corrected-customer@example.test'})
+  const decisionPath=new URL(oldRecipientUrl).pathname+'/decision'
+  assert.equal((await h.request(decisionPath,{as:''})).status,404)
+  await h.command('asset.update',{...changed,assetId:asset.id,customerEmail:asset.customerEmail})
+  await submit(404)
+
   const revisedUrl=await email(pending)
   await phone.goto(revisedUrl)
   await fillDecision()
@@ -138,7 +159,13 @@ export async function inspectionDecisionBrowser(){
   try{
    await restore(fresh,backup)
    assert.deepEqual(await fresh.api(receiptPath),receipt,'The signed repair-order receipt survives recovery')
+   const recovered=await fresh.state()
+   for(const kind of ['approvalLink','diagnosisLink','inspectionReport','inspectionReportDelivery','asset'])assert.deepEqual(recovered.records[kind],after.records[kind],`${kind} survives recovery field for field`)
    assert.equal((await fresh.request(new URL(url).pathname+'/decision',{as:'',method:'POST'})).status,404)
   }finally{await fresh.close()}
+  const signedLink=after.records.approvalLink.find(link=>link.decision)
+  await h.setClock(signedLink.expiresAt)
+  assert.equal((await h.request(new URL(url).pathname,{as:''})).status,200,'Reviewed evidence remains available at the signing deadline')
+  assert.equal((await h.request(new URL(url).pathname+'/decision',{as:''})).status,404,'Signing access ends at the seven-day deadline')
  }finally{await browser?.close();await h.close()}
 }

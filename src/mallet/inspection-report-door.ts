@@ -8,7 +8,7 @@ import {streamMedia} from './media/http'
 import {byteURL,authorizedBytes} from './media/scoped-bytes'
 import {createLink} from './diagnosis-links'
 import {approvalDecisionResponse} from './approval-door'
-import {linkState} from './approval-links'
+import {inspectionDecisionExpiry,linkState} from './approval-links'
 import {operatorMail} from '../mail.server.mjs'
 import {page} from './ui/shell'
 import {customerInspectionReport,proposalPage} from './ui/inspection-reports'
@@ -34,7 +34,7 @@ export async function sendInspectionReport(env:Bindings,actor:Actor,authority:Au
  const claim=await execute(env.DB,actor as any,'inspectionReport.claim',input,authority)
  const link=await createLink(env.DB,actor,authority,{jobId:claim.jobId,days:input.days??7,reportId:claim.reportId},env.AUTH_ORIGIN)
  const report=rows(await load(env.DB),'inspectionReport').find(r=>r.id===claim.reportId)!
- const signing=claim.collectDecision?' If the estimate is still open, you can sign your line-by-line choices from the report. Anyone holding this link can make those choices.':''
+ const signing=claim.collectDecision?` If signing is still available, you can sign your line-by-line choices from the report until ${inspectionDecisionExpiry(link)} (UTC). Anyone holding this link can make those choices.`:''
  const text=`Mallet · ${report.title}\n${report.vehicle} · ${report.repair}\nYour advisor reviewed this private inspection report.\n${link.url}\nLink expires ${link.expiresAt}. Anyone holding it can read this report and prepared evidence; keep it private.${signing} Viewing does not approve or decline work. Contact the shop with questions.`
  let outcome:any
  try{outcome=await mail.send({deliveryId:claim.id,from:String(env.MAIL_FROM??''),to:[claim.to],subject:'Your reviewed inspection report',text,html:'<p>'+e(text).replaceAll('\n','<br>')+'</p><p><a href="'+e(link.url)+'">Open your reviewed inspection report</a></p>',headers:{}})}catch{outcome={status:'uncertain',provider:'mail'}}

@@ -261,11 +261,16 @@ export async function inspectionReportFailureJourney(){
  let providerStatus=422,calls=0
  const h=await installation({outboundService:async request=>{assert.equal(new URL(request.url).hostname,'api.sendgrid.com');calls++;return new Response(null,{status:providerStatus})}})
  try{
-  const {input}=await prepareReport(h),report=await h.command('inspectionReport.review',input);await h.configure({MAIL_PROVIDER:'sendgrid'})
+  const {input,entry,asset,quote}=await prepareReport(h),report=await h.command('inspectionReport.review',input);await h.configure({MAIL_PROVIDER:'sendgrid'})
+  const signable=await h.command('inspectionReport.review',{...input,entries:[{...entry,lineIds:quote.revisions[0].lines.map(line=>line.id)}]})
   for(const [status,expected]of [[422,'failed'],[429,'rate_limited'],[503,'uncertain']]){
    providerStatus=status;const before=calls,send={reportId:report.id,operationId:randomUUID(),to:'synthetic-mallet-12@example.test',consentEvidence:'Customer explicitly requested this reviewed email.',consent:true}
    const outcome=await h.command('inspectionReport.send',send);assert.equal(outcome.status,expected);assert.equal(calls,before+1)
    await h.command('inspectionReport.send',send,{status:409});assert.equal(calls,before+1,'A provider failure has one send attempt and no automatic replay')
+   const signing={...send,reportId:signable.id,to:asset.customerEmail,operationId:randomUUID(),collectDecision:true}
+   const refused=await h.command('inspectionReport.send',signing);assert.equal(refused.status,expected);assert.equal(refused.signingEnabled,false)
+   assert.equal((await h.request(new URL(refused.url).pathname+'/decision',{as:''})).status,404)
+   await h.command('inspectionReport.send',signing,{status:409});assert.equal(calls,before+2,'A failed signing send is also claimed only once')
    assert.ok(!(await (await h.request('/app/jobs/'+input.jobId)).text()).includes('Handed to the mail provider; delivery not confirmed'))
   }
  }finally{await h.close()}
@@ -273,7 +278,11 @@ export async function inspectionReportFailureJourney(){
 
 export async function inspectionReportDevelopmentJourney(){
  const h=await installation({bindings:{AUTH_LOCAL:'true'}})
- try{const {input}=await prepareReport(h),report=await h.command('inspectionReport.review',input),count=h.messages.length,send={reportId:report.id,operationId:randomUUID(),to:'synthetic-mallet-24@example.test',consentEvidence:'Customer requested this report by email.',consent:true}
+ try{const {input,entry,asset,quote}=await prepareReport(h),report=await h.command('inspectionReport.review',input),count=h.messages.length,send={reportId:report.id,operationId:randomUUID(),to:'synthetic-mallet-24@example.test',consentEvidence:'Customer requested this report by email.',consent:true}
  const receipt=await h.command('inspectionReport.send',send);assert.equal(receipt.status,'development');assert.equal(receipt.providerMessageId,null);assert.equal(h.messages.length,count,'Suppression never contacts a mail provider');await h.command('inspectionReport.send',send,{status:409})
+ const signable=await h.command('inspectionReport.review',{...input,entries:[{...entry,lineIds:quote.revisions[0].lines.map(line=>line.id)}]})
+ const signing=await h.command('inspectionReport.send',{...send,reportId:signable.id,operationId:randomUUID(),to:asset.customerEmail,collectDecision:true})
+ assert.equal(signing.status,'development');assert.equal(signing.signingEnabled,true);assert.equal(h.messages.length,count)
+ assert.equal((await h.request(new URL(signing.url).pathname+'/decision',{as:''})).status,200)
  }finally{await h.close()}
 }
