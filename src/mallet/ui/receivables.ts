@@ -1,3 +1,4 @@
+import {serviceAgreementsPanel} from './service-agreements'
 import {balanceReviewPolicy} from '../balance-review-plans'
 import {balanceReminderReviews} from '../balance-reminder-recovery'
 import {outreachPanel} from './outreach'
@@ -31,6 +32,7 @@ export function receivablesPage(s:any,accountId:string,asOf:string,reviewBalance
  if(reviewBalanceEmails)body+=balanceRecoveryPanel(s,accountId)
  if(!account)return '<div class="narrow">'+body+'</div>'
  body+='<p><a href="/app/settings/balance-reviews">Balance review settings</a></p>'
+ body+=serviceAgreementsPanel(s,account,new Date().toISOString())
  const statement=accountStatement(s,account.id,asOf),terms=latestLedger(s,'arTerms',t=>t.accountId===account.id)
  body+=box('Commercial terms for '+account.name,(terms?`<p>Net ${e(terms.days)} days · limit ${money(terms.limitCents)} · ${terms.active?'Active':'Suspended'} · approved ${when(terms.at)}</p>`:'<p>No approved commercial terms.</p>')+form('ar.terms',field('Net days','days','number',terms?.days??30,'required min="1" max="365" step="1"')+field('Credit limit (USD)','limitUsd','number',(terms?.limitCents??100000)/100,'required min="0.01" step="0.01"')+`<label><input name="active" type="checkbox" value="yes"${!terms||terms.active?' checked':''}> Terms are active</label><label><input name="consent" type="checkbox" value="yes" required> Account explicitly consented to these terms</label>`+evidence(),'Save reviewed terms',{accountId:account.id,version:account.version}))
  body+=box('Current account statement',`<p>${e(statement.basis)}</p><p>Outstanding ${money(statement.outstandingCents)} USD</p><ul>${Object.entries(statement.ageing).map(([label,value])=>`<li>${e(label)}: ${money(value as number)}</li>`).join('')}</ul><p><a href="/api/mallet/receivables?${e(new URLSearchParams({accountId:account.id,asOf}).toString())}">Read statement JSON</a></p>`)

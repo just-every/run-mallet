@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95b16e275283e02bb6156ea7a68f56aaecdaf39e9a2f8f9dee786119e54e9e51",
+      "sha256": "086c6f0eae433c4d15034071f27fea529e2ea7e87b9c28ccbff158b39feb28bb",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "107fa2fe0a49f2cd3ecc46e4c8ac2a2ae8670e7e136a6f265fb4b23efcefd8ff",
+      "sha256": "e1c766d74548ace5827f9304fb370f62056e9bf40de942802d1a76e3b9418068",
       "executable": false
     },
     "deploy-demo.json": {
@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "e63afcdbe62d463b999d8505df30e11ef4dd8532559e174fc18749ca2c9578f0",
+      "sha256": "564b4a154201ea31ae50758a10b4a16ea9971218592eeed90ed55cab51852a05",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2144,7 +2144,7 @@
       "executable": false
     },
     "src/mallet/model.ts": {
-      "sha256": "236247395bbf1b46606db98f69ac9c09595293b2b26a0d3802f11633feb3dc3e",
+      "sha256": "13e371bd6ede1974e7379bad9e0117d6ef496c526e5217c2d9aae26010e9ed0d",
       "executable": false
     },
     "src/mallet/money.ts": {
@@ -2376,7 +2376,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "ece15b4b125521a66779074a4d9ff5f1356b269ae55dab65fb2e8d9227e9d20f",
+      "sha256": "e05a5e6d08d9215d35e6fba019d311dd0e80891bbfc0a942dafd0be3e7d28f06",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2477,6 +2477,10 @@
     },
     "src/mallet/scheduled.ts": {
       "sha256": "699a371d35a1bf0a77283a6da93c04e142fe860001d615b120bf7b9d46d12881",
+      "executable": false
+    },
+    "src/mallet/service-agreements.ts": {
+      "sha256": "afd7235572787b4e2bf8d10f2ec1778786dec86284244014921dfffa3113bfcf",
       "executable": false
     },
     "src/mallet/setup.ts": {
@@ -2784,7 +2788,7 @@
       "executable": false
     },
     "src/mallet/ui/job.ts": {
-      "sha256": "3b70d4e558e5dde68dd04cddf196f0d8b81ed9a8ab1e2582b21899bc5f856123",
+      "sha256": "c0476ddffb7c943bb99971dd893169ddea6cb7e06dcf253ff7f78371fe44a3f3",
       "executable": false
     },
     "src/mallet/ui/jobs.ts": {
@@ -2832,7 +2836,7 @@
       "executable": false
     },
     "src/mallet/ui/receivables.ts": {
-      "sha256": "13f72f6b8f15d1859f35b919eabc096eb74d200f5dacfa85ddc4c89f4c3a315b",
+      "sha256": "696b39beeb60cf68ecad3fc6266d35dec4f25831506aa3dd2aac67e7fdf1872f",
       "executable": false
     },
     "src/mallet/ui/repair-blockers.ts": {
@@ -2840,7 +2844,7 @@
       "executable": false
     },
     "src/mallet/ui/repair.ts": {
-      "sha256": "7c2b63b142e76c7cf60c5435431f3700d7902d4f72565ae08b8f6bf96a509377",
+      "sha256": "35d98d229399d9cc9c52bc102d5635c517be28897e8386fc1bd053233ddb3bc3",
       "executable": false
     },
     "src/mallet/ui/replenishment.ts": {
@@ -2877,6 +2881,10 @@
     },
     "src/mallet/ui/security.ts": {
       "sha256": "9edad1c2161ca376da3a3ab202ecafde0ab99496b5ea54669f7578aa05bfc042",
+      "executable": false
+    },
+    "src/mallet/ui/service-agreements.ts": {
+      "sha256": "6dd83f1b3092704b32bc830f58031ede5bafbc8710dde08af5e00432b568d655",
       "executable": false
     },
     "src/mallet/ui/shell.ts": {
@@ -5476,7 +5484,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "a4cf5fe51fa53af8f8fe60841ccbca0a5c8da16ee4f78e741254ee3885190ca6",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5929,6 +5937,10 @@
     },
     "tests/support/second-factor.mjs": {
       "sha256": "0fe69150bf79dc6a972c0681a70e60f6b7d4138360e8b4ad06c5bb803220fc17",
+      "executable": false
+    },
+    "tests/support/service-agreements-journey.mjs": {
+      "sha256": "7455bc218c8802c979ad3a4394c0371717d2cca43e2315f07a3e30cea56370b9",
       "executable": false
     },
     "tests/support/shop-api-journey.mjs": {

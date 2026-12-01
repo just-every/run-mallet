@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1019,15 +1019,15 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-MAIL-001, BASE-DATA-0
 
 #### BILL-001 — Recurring service agreements
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Manage maintenance/service agreements with covered assets, recurring approved invoices through merchant processor, visit entitlements, renewal notices and cancellation terms; keep actual repair and extra-work authorization distinct from subscription charges.
 
 **Acceptance.**
 1. Enrol a fleet maintenance agreement, invoice its next period once, consume a covered visit and approve extra work separately; cancel and verify no later charge.
 
-**Evidence.** None.
-**Gap.** No recurring agreements, scheduled invoices, entitlements or renewal/cancellation workflow.
+**Evidence.** `src/mallet/service-agreements.ts`; `tests/mallet.test.mjs`; `tests/support/service-agreements-journey.mjs`
+**Gap.** The owner can enroll fleet vehicles in a fixed monthly fee and visit allowance, prepare the next due UTC month once as a billing draft, redeem a covered visit on one repair order, and cancel immediately. Repair authorization uses the normal estimate flow. Approval and issue of recurring invoices, merchant charges and renewal notices remain gaps.
 
 #### BOOKS-001 — QuickBooks Online two-way sync
 
