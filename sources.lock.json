@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "134166f3fce6494568b6d238f5afbbbc04754a763015091f3a3bc5f65f5c8152",
+      "sha256": "fafdd2bd92177e9f5862468ba0f2abb1ae8aa3392a863ca5d323d95aa7462fe9",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2152,7 +2152,7 @@
       "executable": false
     },
     "src/mallet/outreach-door.ts": {
-      "sha256": "109bab8561f63699474180259345dfc1e60be90cf5e3083b9ec186ca93a078f0",
+      "sha256": "7fff41e819478097ad40df9663ea86447180c60f382d0dd39fd5d8ee51c8c3d0",
       "executable": false
     },
     "src/mallet/outreach-links.d.mts": {
@@ -2728,7 +2728,7 @@
       "executable": false
     },
     "src/mallet/ui/declined-outreach.ts": {
-      "sha256": "eb897b4082e5ed8ee635416fb40605dc4d56d285925e1b833bfd94843164bf36",
+      "sha256": "88ac5edca7929ba73b6122882d3f43a2a39e4f397aaec59b804e4601aaafa517",
       "executable": false
     },
     "src/mallet/ui/declined-work-review.ts": {
@@ -2900,7 +2900,7 @@
       "executable": false
     },
     "src/mallet/ui/status-notices.ts": {
-      "sha256": "2aadf036752825079cb5cdf55796ac450b989f9d13925ec7f1f87d67e4706ba1",
+      "sha256": "eacdb4658b43b45f90ca0a043d0abc2a6534089a131e1a5d44c7a07d7b58ae82",
       "executable": false
     },
     "src/mallet/ui/stock-trace.ts": {
@@ -5504,7 +5504,7 @@
       "executable": false
     },
     "tests/outreach-browser.mjs": {
-      "sha256": "21fd3e73f7f5850b4cefe23ef354f1ab78d3003e68f8095e65dbfb1935898e69",
+      "sha256": "376ad0b16d62e09cbf559c529b5d56ce64da41a612af7be8705f988410e6268e",
       "executable": false
     },
     "tests/pier-journey.mjs": {
@@ -5888,7 +5888,7 @@
       "executable": false
     },
     "tests/support/repair-messages-journey.mjs": {
-      "sha256": "6f06e6a348815420ee06cd79adf7943cef45969ca252238df0a583dc5a1a1854",
+      "sha256": "10eefca2e6f7fd6f45b2063e3692f5d673c3a2e5a4da2b8e1b6e38fefe77060f",
       "executable": false
     },
     "tests/support/repair-read-journey.mjs": {

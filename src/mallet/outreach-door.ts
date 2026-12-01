@@ -6,14 +6,13 @@ import {declinedOutreachSubject,outreachDue,outreachStop} from './outreach'
 import {shopTime} from './promise-zone'
 import {e} from './ui/common'
 const scheduler={id:'mallet-scheduler',name:'Scheduled reminders',role:'system' as const}
-export async function declinedOutreachState(env:Bindings,state:State){
- const candidates=rows(state,'outreach').filter(r=>r.kind==='declined'&&['pending','claimed'].includes(r.status))
- if(!candidates.length)return state
- const ids=JSON.stringify(candidates.map(r=>r.id))
- const {results}=await env.DB.prepare('SELECT outreach_id FROM mallet_outreach_authority WHERE outreach_id IN (SELECT value FROM json_each(?))').bind(ids).all<{outreach_id:string}>()
- const local=new Set(results.map(r=>r.outreach_id))
- const historical=new Set(candidates.filter(r=>!local.has(r.id)).map(r=>r.id))
- return {...state,records:{...state.records,outreach:rows(state,'outreach').map(r=>historical.has(r.id)?{...r,historical:true}:r)}}
+export async function declinedOutreachState(env:Bindings,state:State,assetId:string):Promise<State>{
+ const outreach=rows(state,'outreach')
+ const pending=outreach.filter(r=>r.kind==='declined'&&r.assetId===assetId&&['pending','claimed'].includes(r.status))
+ if(!pending.length)return state
+ const {results}=await env.DB.prepare('SELECT outreach_id FROM mallet_outreach_authority WHERE outreach_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(pending.map(r=>r.id))).all<{outreach_id:string}>()
+ const localIds=new Set(results.map(r=>r.outreach_id))
+ return {...state,records:{...state.records,outreach:outreach.map(r=>r.kind==='declined'&&r.assetId===assetId?{...r,localAuthority:localIds.has(r.id)}:r)}}
 }
 export async function outreachCommand(env:Bindings,actor:Actor,authority:Authority,command:string,input:any){
  let checked=authority

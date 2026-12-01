@@ -131,11 +131,12 @@ export async function statusClaimRecoveryJourney(){
    await h.command('statusNotice.withdraw',{jobId:f.job.id,consentId:f.consent.id,version:f.consent.version,reason:'Customer withdrew while the provider handoff was in flight'})
   }finally{
    reply.resolve(Response.json({id:'synthetic-mallet-ready-accepted'}))
-   const outcome=await sending
-   assert.equal(outcome.status,'accepted')
-   assert.equal(outcome.providerReference,'synthetic-mallet-ready-accepted')
-   assert.equal(outcome.withdrawalConsentId,f.consent.id,'An in-flight provider result keeps the recorded withdrawal')
+   await sending.catch(()=>{})
   }
+  const outcome=await sending
+  assert.equal(outcome.status,'accepted')
+  assert.equal(outcome.providerReference,'synthetic-mallet-ready-accepted')
+  assert.equal(outcome.withdrawalConsentId,f.consent.id,'An in-flight provider result keeps the recorded withdrawal')
   const fresh=await installation()
   try{
    await restore(fresh,backup)
