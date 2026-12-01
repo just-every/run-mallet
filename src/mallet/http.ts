@@ -106,6 +106,8 @@ import {inventoryPage,countPage,inventoryFormInput} from './ui/inventory'
 import {stockReport} from './inventory'
 import {subletFormInput} from './ui/sublet'
 import {configureReportSchedule,reportFilterView} from './reports/schedules'
+import {completedShopWeek,weeklyShopReport} from './reports/weekly'
+import {weeklyShopReportPage} from './ui/weekly-report'
 import {reportXlsx} from './reports/xlsx'
 import {reportFormat,technicianCsv,turnaroundCsv} from './reports/csv'
 import {turnaroundPage} from './ui/turnaround'
@@ -319,7 +321,8 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
  const env=runtimeBindings(original),isApi=path.startsWith('/api/')
  let actor:Actor|undefined,submitted:any
  try {
-  const auth=await identity(request,env);actor=auth.actor;originGuard(request,env,auth.bearer)
+  const auth=await identity(request,env);actor=auth.actor
+  originGuard(request,env,auth.bearer,path==='/app/reports/weekly'||/^\/app\/jobs\/[^/]+$/.test(path))
   if(actor.assistantGrantId){
    if(path==='/api/mallet/assistant'&&['GET','HEAD'].includes(request.method))return json(await scopedAssistantView(env,auth))
    if(path!=='/api/mallet/commands'||request.method!=='POST')throw new HttpError(403,'assistant_scope_required')
@@ -502,7 +505,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command==='promise.timeZone')return redirect('/app/jobs#promise-plan')
    if(command.startsWith('time.')&&!input.jobId)return redirect('/app/time')
    // The saved rate is shown in the period the owner was reviewing, not silently today's.
-   if(command.startsWith('reportFilter.'))return redirect('/app/reports/'+(result.report==='technicians'?'technicians':'turnaround')+'?'+new URLSearchParams({from:result.from,to:result.to}))
+   if(command.startsWith('reportFilter.'))return result.report==='weekly'?redirect('/app/reports/weekly'):redirect('/app/reports/'+(result.report==='technicians'?'technicians':'turnaround')+'?'+new URLSearchParams({from:result.from,to:result.to}))
    if(command==='costRate.set')return redirect('/app/settings/profitability#cost-'+encodeURIComponent(input.technicianId))
    if(command==='payRate.set')return redirect('/app/reports/technicians?'+new URLSearchParams({from:String(input.from??''),to:String(input.to??'')})+'#tech-'+encodeURIComponent(input.technicianId))
    if(command==='rateProfile.save')return redirect('/app/jobs#rate-profiles')
@@ -566,6 +569,15 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'owner_required')
    return path.startsWith('/api/')?json(report):page('Repair profitability',profitabilityPage(report,names),actor,200,frame('jobs'))
   }
+  if(path==='/api/mallet/reports/weekly'||path==='/app/reports/weekly') {
+   if(actor.role!=='owner')throw new HttpError(403,'owner_required')
+   const now=new Date().toISOString(),week=completedShopWeek(state,url.searchParams,now)
+   const report=weeklyShopReport(state,actor,week,now,(await operators(env.DB)).names)
+   if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'owner_required')
+   if(path.startsWith('/api/'))return json(report)
+   const [schedule]=await reportFilterView(env,actor,rows(state,'reportFilter').filter(f=>f.report==='weekly'))
+   return page('Weekly shop report',weeklyShopReportPage(report,schedule),actor,200,frame('jobs'))
+  }
   if(path==='/api/mallet/reports/turnaround'||path==='/app/reports/turnaround') {
    if(actor.role==='agent')throw new HttpError(403,'staff_required')
    const format=reportFormat(url.searchParams),now=new Date().toISOString()
@@ -612,7 +624,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(['/app/inventory','/app/inventory/count','/api/mallet/inventory'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');if(path.startsWith('/api/'))return json(stockReport(state));return page(path.endsWith('/count')?'Blind stock count':'Stock & receiving',path.endsWith('/count')?countPage():inventoryPage(state),actor,200,frame('inventory'))}
   if(path==='/app/time'){if(actor.role==='agent')throw new HttpError(403,'staff_required');return page('Time & attendance',`<div class="narrow">${timePanel(state,actor,(await operators(env.DB)).names)}</div>`,actor,200,frame('jobs'))}
   if(path==='/app/check-ins'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Counter & after-hours check-ins',checkInQueuePage(state,(await operators(env.DB)).list,actor),actor,200,frame('jobs'))}
-  if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
+  if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a> · <a href="/app/reports/weekly">Weekly shop report</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
   if(path==='/app/customers')return page('Customers',customers(state,actor,url.searchParams.get('type')??'vehicle'),actor,200,frame('customers',{subtitle:'Every customer’s asset and its visits.'}))
   if(path==='/app/approvals')return page('Approvals',(human(actor)?chasePage(state):'')+approvals(state),actor,200,frame('approvals',{subtitle:'Every price, dispatch plan and invoice a person approved, at its exact revision.'}))
   if(path==='/app/tax/custody'||path==='/api/mallet/tax/report'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return path.startsWith('/api/')?json(jurisdictionReport(state)):page('Tax certificates & invoice report',taxCustodyPage(state),actor,200,frame('tax'))}
@@ -658,10 +670,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(isApi)return json({error:code,message:known?error.message:'The operation failed.',details:error instanceof MalletError?error.details:undefined},status)
   if(code==='second_factor_required'||code==='step_up_required') {
    // A person is taken to confirm, then returns to the page they were on to repeat the action.
-   const input=submitted?.input??{},back=request.method==='GET'?path+url.search:String(submitted?.command).startsWith('ar.')?'/app/receivables?'+new URLSearchParams({accountId:String(input.accountId??'')}):submitted?.command==='tender.clearance'?'/app/tax/filing':String(submitted?.command).startsWith('deposit.')?'/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}):typeof input.jobId==='string'?'/app/jobs/'+encodeURIComponent(input.jobId):retentionCommands.includes(String(submitted?.command))?'/app/retention':String(submitted?.command).startsWith('agent.')?'/app/data':submitted?.command==='asset.erase'?'/app/customers':'/app'
+   const input=submitted?.input??{},back=request.method==='GET'?path+url.search:submitted?.command==='reportFilter.schedule'&&input.report==='weekly'?'/app/reports/weekly':String(submitted?.command).startsWith('ar.')?'/app/receivables?'+new URLSearchParams({accountId:String(input.accountId??'')}):submitted?.command==='tender.clearance'?'/app/tax/filing':String(submitted?.command).startsWith('deposit.')?'/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}):typeof input.jobId==='string'?'/app/jobs/'+encodeURIComponent(input.jobId):retentionCommands.includes(String(submitted?.command))?'/app/retention':String(submitted?.command).startsWith('agent.')?'/app/data':submitted?.command==='asset.erase'?'/app/customers':'/app'
    return redirect('/app/security?'+(code==='step_up_required'?'stepUp=1&':'')+'returnTo='+encodeURIComponent(back))
   }
-  if(status===401)return redirect('/signin?returnTo='+encodeURIComponent(path))
+  if(status===401)return redirect('/signin?returnTo='+encodeURIComponent(path+(path==='/app/reports/weekly'?url.search:'')))
   if(code==='TAX_NOT_CONFIGURED')return page('Set your tax policy',`<section class="card"><p role="alert">${e(error.message)}</p><p>${taxPolicyLink}</p></section>`,actor,status,{section:'tax'})
   const clashes=error instanceof MalletError&&error.code==='DISPATCH_CONFLICT'?error.details?.conflicts:null
   if(Array.isArray(clashes)&&submitted) {

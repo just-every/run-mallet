@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict'
+import {archive,assetInput,authorise,booking,installation,restore} from '../harness.mjs'
+import {shopSetup} from './diagnosis-journey.mjs'
+import {qualityReady} from './quality-ready.mjs'
+import {csvRecords} from './report-csv.mjs'
+import {totpCode} from './second-factor.mjs'
+
+const page='/app/reports/weekly',api='/api/mallet/reports/weekly'
+export const weeklyReportClock='2026-10-25T20:00:00Z'
+
+export async function weeklyReportJourney(harness){
+ let ownerSession=harness.owner
+ const call=(path,body,options)=>harness.api(path,body,{as:ownerSession,...options})
+ const h={...harness,get mf(){return harness.mf},get owner(){return ownerSession},api:call,
+  command:(command,input,options)=>call('/api/mallet/commands',{command,input},options),state:()=>call('/api/mallet/state'),
+  request:(path,options)=>harness.request(path,{as:ownerSession,...options})}
+ await shopSetup(h)
+ const owner=(await h.state()).actor,reviewer=await h.person('weekly-advisor@example.test','admin'),tech=await h.person('weekly-tech@example.test')
+ const ownerTech={id:owner.id,cookie:h.owner}
+ const book=async(n,technicianId,startAt,endAt)=>{
+  const asset=await h.command('asset.create',assetInput(`WEEK-${n}`))
+  return (await booking(h,{asset,technicianId,startAt,endAt,bayId:`Bay ${n}`})).job
+ }
+ const job=async id=>(await h.state()).records.job.find(row=>row.id===id)
+ const promise=async(ro,pickupAt)=>h.command('promise.set',{jobId:ro.id,version:(await job(ro.id)).version,pickupAt,reason:'Pickup agreed at the counter'})
+ const quote=async(ro,quantity,unitCents)=>authorise(h,await h.command('estimate.prepare',{jobId:ro.id,version:(await job(ro.id)).version,lines:[{kind:'labor',description:'Brake service',quantity,unitCents}]}))
+ const finish=async(ro,q,technician)=>{
+  const line=q.revisions[0].lines[0]
+  await h.command('work.record',{jobId:ro.id,version:(await job(ro.id)).version,estimateId:q.id,revision:1,lineId:line.id,quantity:line.quantity},{as:technician.cookie})
+  const current=await job(ro.id)
+  await qualityReady(h,current,{technician,reviewer})
+  const completed=await h.command('job.complete',{jobId:ro.id,version:current.version})
+  const invoice=await h.command('invoice.prepare',{jobId:ro.id,version:completed.version})
+  await h.command('invoice.approve',{invoiceId:invoice.id,version:invoice.version})
+ }
+ const startTimer=async(ro,technician)=>{
+  await h.command('time.clockIn',{},{as:technician.cookie})
+  await h.command('time.start',{jobId:ro.id,version:(await job(ro.id)).version,category:'billable'},{as:technician.cookie})
+ }
+ const stopTimer=async(ro,technician)=>{
+  await h.command('time.pause',{jobId:ro.id},{as:technician.cookie})
+  await h.command('time.clockOut',{},{as:technician.cookie})
+ }
+
+ const early=await book(1,owner.id,'2026-10-26T03:00:00Z','2026-10-26T07:00:00Z')
+ await promise(early,'2026-10-26T07:00:00Z')
+ await h.setClock('2026-10-26T03:00:00Z')
+ await startTimer(early,ownerTech)
+ await h.setClock('2026-10-26T06:00:00Z')
+ await stopTimer(early,ownerTech)
+ await finish(early,await quote(early,1.5,10000),ownerTech)
+ const late=await book(2,tech.id,'2026-11-01T19:00:00Z','2026-11-01T22:00:00Z')
+ await promise(late,'2026-11-01T22:00:00Z')
+ const lateQuote=await quote(late,0.5,20000)
+ const next=await book(3,tech.id,'2026-11-02T04:30:00Z','2026-11-02T06:00:00Z')
+
+ assert.match(await (await h.request('/app/jobs')).text(),/href="\/app\/reports\/weekly"/)
+ await h.api(api,undefined,{as:'',status:401})
+ for(const operator of [reviewer,tech]){
+  await h.api(api,undefined,{as:operator.cookie,status:403})
+  assert.equal((await h.request(page,{as:operator.cookie})).status,403)
+ }
+ const consent={report:'weekly',active:true,consent:true,evidence:'Owner consents to one weekly report to their account email.'}
+ await h.command('reportFilter.schedule',consent,{as:reviewer.cookie,status:403})
+ await h.command('reportFilter.schedule',consent,{status:403})
+ await h.command('reportFilter.schedule',{...consent,consent:false},{status:409})
+ const {secret}=await h.stepUp()
+ const form=async fields=>h.mf.dispatchFetch(h.origin+'/app/actions',{method:'POST',redirect:'manual',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields)})
+ const enabled=await form({command:'reportFilter.schedule',report:'weekly',active:'yes',consent:'yes',evidence:consent.evidence})
+ assert.equal(enabled.status,303)
+ assert.equal(enabled.headers.get('location'),page)
+ const schedule=(await h.state()).records.reportFilter.find(f=>f.report==='weekly')
+ assert.equal(schedule.schedule.nextAt,'2026-11-02T05:00:00.000Z','The first due time crosses the end of daylight saving')
+
+ const advanceClock=async at=>{
+  await h.setClock(at)
+  ownerSession=ownerTech.cookie=await h.signInAs('owner@example.test')
+  await h.api('/api/mallet/security/verify/totp',{code:totpCode(secret,Date.parse(at))})
+  reviewer.cookie=await h.signInAs('weekly-advisor@example.test')
+  tech.cookie=await h.signInAs('weekly-tech@example.test')
+ }
+ await advanceClock('2026-11-02T04:30:00Z')
+ await finish(late,lateQuote,tech)
+ await startTimer(next,tech)
+ const emails=()=>h.messages.filter(message=>message.subject.startsWith('Weekly shop report'))
+ await h.cron('2026-11-02T04:59:59Z')
+ assert.equal(emails().length,0,'Sunday UTC rollover does not close the New York shop week')
+ await h.api(api+'?week=2026-10-26',undefined,{status:400})
+ await h.setClock('2026-11-02T05:15:00Z')
+ await Promise.all([h.cron('2026-11-02T05:15:00Z'),h.cron('2026-11-02T05:15:00Z')])
+ assert.equal(emails().length,1,'Concurrent ticks and a delayed first tick hand off the completed week once')
+ const first=await h.api(api)
+ assert.deepEqual(first.period,{from:'2026-10-26',to:'2026-11-01',timeZone:'America/New_York'})
+ assert.deepEqual(first.sales,{completedVehicleCount:2,invoicedRepairCount:2,completedWithoutApprovedInvoice:0,netSalesCents:25000,salesTaxCents:0,grossSalesCents:25000,averageRepairOrderCents:12500})
+ assert.deepEqual(first.promises,{onTime:1,total:2,rateTenths:500})
+ assert.deepEqual(first.technicianTotals,{soldMilliHours:2000,billableMs:9000000,jobMs:9000000,efficiencyTenths:800})
+ assert.equal(first.completedRepairs.find(row=>row.jobId===early.id).promise.completionVarianceMs,-3600000)
+ assert.equal(first.completedRepairs.find(row=>row.jobId===late.id).promise.completionVarianceMs,23400000)
+ assert.deepEqual(new Set(first.technicians.flatMap(row=>row.repairs.map(repair=>repair.jobId))),new Set([early.id,late.id,next.id]))
+ assert.doesNotMatch(JSON.stringify(first),/payCents|centsPerHour/)
+ const html=await (await h.request(page)).text()
+ for(const label of ['Car count','Average repair order','Net sales','On-time pickup promises','Technician hours','Turn off weekly email','Handed to the mail provider'])assert.ok(html.includes(label),label)
+ assert.match(html,/\$125\.00/)
+ assert.match(html,/datetime="2026-11-02T05:15:00.000Z"/)
+ for(const ro of [early,late,next]){
+  const url='/app/jobs/'+ro.id
+  assert.ok(html.includes(`href="${url}"`))
+  assert.equal((await h.request(url)).status,200)
+ }
+ const [email]=emails()
+ assert.deepEqual(email.to,['owner@example.test'])
+ assert.match(email.text,/On-time pickup promises: 1 of 2 \(50\.0%\)/)
+ const linkedWeek=page+'?week=2026-10-26',navigation={'sec-fetch-site':'cross-site','sec-fetch-mode':'navigate','sec-fetch-dest':'document'}
+ assert.ok(email.html.includes(h.origin+linkedWeek))
+ assert.equal((await h.request(linkedWeek,{headers:navigation})).status,200)
+ assert.equal((await h.request('/app/jobs/'+early.id,{headers:navigation})).status,200)
+ assert.equal((await h.request(linkedWeek,{headers:{...navigation,'sec-fetch-dest':'iframe'}})).status,403)
+ assert.equal(new URL((await h.request(linkedWeek,{as:'',headers:navigation})).headers.get('location'),h.origin).searchParams.get('returnTo'),linkedWeek)
+ assert.equal(email.attachments[0].filename,'mallet-weekly-2026-10-26.csv')
+ const csv=csvRecords(Buffer.from(email.attachments[0].content,'base64').toString('utf8'))
+ const metric=(record,key)=>csv.find(row=>row.Record===record&&row.Metric===key)?.Value
+ assert.equal(metric('summary','netSalesCents'),'25000')
+ assert.equal(metric('summary','averageRepairOrderCents'),'12500')
+ assert.equal(metric('summary','billableMs'),'9000000')
+ for(const ro of [early,late,next])assert.ok(csv.some(row=>row.JobURL===h.origin+'/app/jobs/'+ro.id))
+ await h.restart()
+ await h.cron('2026-11-02T05:30:00Z')
+ assert.equal(emails().length,1,'Restart does not replay a claimed week')
+ await advanceClock('2026-11-02T05:30:00Z')
+ await stopTimer(next,tech)
+ await finish(next,await quote(next,1,6000),tech)
+
+ await h.cron('2026-11-09T04:59:59Z')
+ assert.equal(emails().length,1)
+ await advanceClock('2026-11-09T05:00:00Z')
+ await h.cron('2026-11-09T05:00:00Z')
+ await h.cron('2026-11-09T05:15:00Z')
+ assert.equal(emails().length,2,'The second local Monday is due at midnight, independent of last week’s delayed tick')
+ assert.match(emails()[1].subject,/2026-11-02 to 2026-11-08/)
+ assert.match(emails()[1].text,/Net sales: \$60\.00/)
+ const second=await h.api(api)
+ assert.deepEqual(second.completedRepairs.map(row=>row.jobId),[next.id])
+ assert.deepEqual(second.promises,{onTime:0,total:0,rateTenths:null})
+ assert.deepEqual(second.technicianTotals,{soldMilliHours:1000,billableMs:1800000,jobMs:1800000,efficiencyTenths:2000})
+ const receipts=(await h.state()).records.reportDelivery.sort((a,b)=>a.weekFrom.localeCompare(b.weekFrom))
+ assert.deepEqual(receipts.map(r=>[r.weekFrom,r.status]),[['2026-10-26','accepted'],['2026-11-02','accepted']])
+ for(const receipt of receipts){assert.match(receipt.contentHash,/^[a-f0-9]{64}$/);assert.equal(receipt.content,undefined)}
+
+ const backup=await archive(h),restored=await installation({clock:'2026-11-09T05:00:00Z'})
+ try{
+  await restore(restored,backup)
+  await restored.cron('2026-11-16T05:00:00Z')
+  assert.equal(restored.messages.length,0,'Archived weekly consent does not grant delivery authority')
+  assert.deepEqual((await restored.api(api)).sales,second.sales)
+ }finally{await restored.close()}
+ const disabled=await form({command:'reportFilter.schedule',filterId:schedule.id,version:String(schedule.version),evidence:'Owner turns weekly email off.'})
+ assert.equal(disabled.headers.get('location'),page)
+ await h.cron('2026-11-16T05:00:00Z')
+ assert.equal(emails().length,2)
+ assert.match(await (await h.request(page)).text(),/Enable weekly email/)
+}

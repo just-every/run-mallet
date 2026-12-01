@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95b16e275283e02bb6156ea7a68f56aaecdaf39e9a2f8f9dee786119e54e9e51",
+      "sha256": "3eb84572b65ba8032dc1a3f7506d627c85087f6366c0cec6384ee3bd1f8c2323",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "107fa2fe0a49f2cd3ecc46e4c8ac2a2ae8670e7e136a6f265fb4b23efcefd8ff",
+      "sha256": "29a56d180479bc52fcdb57b07fdefd1c6998c2c8c417ca695d68588867f23854",
       "executable": false
     },
     "deploy-demo.json": {
@@ -720,7 +720,7 @@
       "executable": false
     },
     "docs/report-exports.md": {
-      "sha256": "42b4b3728fd3b9dea3a36e8da3fc38c734f238bc338566a739a3a96764964a16",
+      "sha256": "a94b38601c5ae65303600acccde71c083ffc0c7d4a71af8038e2bb55eeaa7e85",
       "executable": false
     },
     "docs/retention.md": {
@@ -1736,7 +1736,7 @@
       "executable": false
     },
     "src/mallet/auth.ts": {
-      "sha256": "2c212ed0f279efe7c62c2136e649824e2fec11fa882d2c4cffad5e891175d0fb",
+      "sha256": "462af615106e6b693a049d2e4cf04e706e46b4d3a12e45c04a082ef2d773ba18",
       "executable": false
     },
     "src/mallet/balance-reminder-policy.ts": {
@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "e63afcdbe62d463b999d8505df30e11ef4dd8532559e174fc18749ca2c9578f0",
+      "sha256": "59918684810bf689203d26e33536dc7d7198deaa4886ae5657a0633cdce4dd83",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2196,7 +2196,7 @@
       "executable": false
     },
     "src/mallet/promise-zone.ts": {
-      "sha256": "df344af911face2e38ba72b8140740cefc6950cc82bf189f346028328a97ddbf",
+      "sha256": "3080d409e0a5a910e83cd52ab34b0f823656500fd66f735db607b455f0b883a8",
       "executable": false
     },
     "src/mallet/promises.ts": {
@@ -2276,11 +2276,11 @@
       "executable": false
     },
     "src/mallet/reports/csv.ts": {
-      "sha256": "f5b299327df24d961b5843dd2461bcaa81cd94d630ebfd946cff56f5873c6b68",
+      "sha256": "155726513361343e80c5c80c1c068cfeeb5a0eabe3dd3894278c021b662d5824",
       "executable": false
     },
     "src/mallet/reports/filters.ts": {
-      "sha256": "9f4ce8f0d372420cedacae2929b0560cd7fc6079f36867d229452e8f859487f3",
+      "sha256": "c6cc67f660bbcebeaff6340cb4266f230c151605692cbe321a3042b388df0cb5",
       "executable": false
     },
     "src/mallet/reports/profit-money.ts": {
@@ -2296,19 +2296,27 @@
       "executable": false
     },
     "src/mallet/reports/sales.ts": {
-      "sha256": "665c30cf6db421f764f37232c0a6aff60883e5166285768e51728e50656e9b74",
+      "sha256": "9eeca29d206c134afab38621b468c2a8ba3ba4913f4df409a8ca49dd500eb91e",
       "executable": false
     },
     "src/mallet/reports/schedules.ts": {
-      "sha256": "0ce944958cf68bd983e7577f65c34c044f0b7bca7b36659323b650aa8c3ac655",
+      "sha256": "dff4511509c84d06ef5d0b3f7eb3451875572223fff6f6ac6dc24529125825ff",
+      "executable": false
+    },
+    "src/mallet/reports/shop-week.ts": {
+      "sha256": "a506158643ad774e2e60c8a857a9b593515d212a7d7e3a6ca31dfcafb1810386",
       "executable": false
     },
     "src/mallet/reports/technicians.ts": {
-      "sha256": "32b3859b12f0716e2f42b56e82f7cc8d91d45e9e5e20455218630c90b7ff264e",
+      "sha256": "9ea3c4f00d8718d458340828bf559c376772bd6dc7b6d2a52931042c62027196",
       "executable": false
     },
     "src/mallet/reports/turnaround.ts": {
-      "sha256": "07ba875eeb0e5578bde42659364e71389fe29fceac5c30eec7c73a56926ef481",
+      "sha256": "7a3a27a8c0f755aacd6f070e122f19335d215ffeb84cdc933c3e9a2ca1bed6e0",
+      "executable": false
+    },
+    "src/mallet/reports/weekly.ts": {
+      "sha256": "94aee6be96a65f065350a76bc84b2335752edc5087e15502e805c1f1c442693a",
       "executable": false
     },
     "src/mallet/reports/xlsx.ts": {
@@ -2376,7 +2384,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "ece15b4b125521a66779074a4d9ff5f1356b269ae55dab65fb2e8d9227e9d20f",
+      "sha256": "ec281b1629f9d374fcff2fc76a5e1fafbf193fbd3a232c96ff86f0991c1bea1b",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2848,7 +2856,7 @@
       "executable": false
     },
     "src/mallet/ui/report-filters.ts": {
-      "sha256": "1560a67266f5ddeb2eefc5a3ac8d6e3b4bb9d5caa86374220f3e038d2a85e5ea",
+      "sha256": "fefdf0700951a6364658c64d4b20760fba0f8eeb236ed4b26023b2bbeb261608",
       "executable": false
     },
     "src/mallet/ui/reports.ts": {
@@ -2941,6 +2949,10 @@
     },
     "src/mallet/ui/warranty.ts": {
       "sha256": "34d533ced54a9aa17b7af11552640155df15ac9d3f6ceea7ef306908ec88c9da",
+      "executable": false
+    },
+    "src/mallet/ui/weekly-report.ts": {
+      "sha256": "d8588d8b9b312b54f5d77b9df7ba8e60278dc6ad39db399db7583e23fcbb2db0",
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
@@ -5476,7 +5488,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "6d063f1858279b9c77f77ace73ec6b78cc814cda357fb04ed313dbc552b322cb",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -6025,6 +6037,10 @@
     },
     "tests/support/webhook-journey.mjs": {
       "sha256": "ab9916335492b85c81dc134ead29dbb5d4cf19e084ffec944fd69bfb9a3e17b0",
+      "executable": false
+    },
+    "tests/support/weekly-report-journey.mjs": {
+      "sha256": "76a2d799d6d0be0443501e28e72047ae948304adc70d625fe3067626fb7cf2d4",
       "executable": false
     },
     "tests/support/woocommerce-journey.mjs": {
