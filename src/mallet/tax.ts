@@ -85,6 +85,7 @@ export const tax: Handler = (c, command, p) => {
   }
   if(command==='tax.adjustEstimate'){
    const estimate=find(c.s,'estimate',p.estimateId);expectVersion(estimate,p.version)
+   if(estimate.substituteFor)fail('ALTERNATIVE_ESTIMATE','Prepare a new substitute draft from a staff-recorded quote to change this estimate.')
    if(estimate.status!=='draft'||estimate.authorisation)fail('TAX_FROZEN','Only an unapproved draft can receive an explicit tax adjustment.')
    const old=estimate.revisions.at(-1),job=find(c.s,'job',estimate.jobId)
    if(!['booked','working'].includes(job.status)||old.taxAdjustment)fail('TAX_FROZEN','Use a fresh draft revision for a new tax review.')

@@ -1,3 +1,4 @@
+import {assertAlternativeDecision} from './part-alternatives'
 import {fleetApproval} from './fleet-authority'
 import {resolveRateProfile} from './rate-profiles'
 import { approval, bump, choice, event, expectVersion, fail, find, integer, put, selfApproval, text, who, type Context, type Handler, type Row } from './model'
@@ -38,6 +39,7 @@ export const estimates: Handler = (c, command, p) => {
     case 'estimate.prepare': return prepareEstimate(c, p, openJob(c, p))
     case 'estimate.revise': {
       const { estimate, rev } = exact(c, p)
+      if (estimate.substituteFor) fail('ALTERNATIVE_ESTIMATE','Prepare a new substitute draft from a staff-recorded quote to change this estimate.')
       if (estimate.authorisation) fail('ESTIMATE_FROZEN', 'A customer authorized estimate is immutable. Prepare a separate supplement on this repair for additional work or a prospective price change.')
       const job = find(c.s, 'job', estimate.jobId)
       if (!['booked', 'working'].includes(job.status)) fail('JOB_STATE', 'Completed jobs cannot have new estimates.')
@@ -48,6 +50,7 @@ export const estimates: Handler = (c, command, p) => {
     }
     case 'estimate.approve': {
       const { estimate, rev } = exact(c, p)
+      assertAlternativeDecision(c.s,estimate)
       if (estimate.status !== 'draft') fail('ESTIMATE_STATE', 'Only a draft estimate can be approved.')
       selfApproval(c, rev.preparedBy)
       const row = bump(c.s, 'estimate', estimate, { status: 'approved', revisions: [...estimate.revisions.slice(0, -1), { ...rev, approval: { by: who(c), at: c.now } }] })
@@ -57,6 +60,7 @@ export const estimates: Handler = (c, command, p) => {
     }
     case 'estimate.markSent': {
       const { estimate, rev } = exact(c, p)
+      assertAlternativeDecision(c.s,estimate)
       if (!rev.approval || !['approved', 'sent'].includes(estimate.status)) fail('NOT_APPROVED', 'A person must approve this exact estimate revision before it is shared.')
       selfApproval(c, rev.preparedBy)
       const share = { revision: rev.n, method: choice(p.method, ['email', 'printed', 'phone', 'in person', 'manual share'] as const, 'share method'), note: text(p.note, 'note', 1000, true), recordedBy: who(c), at: c.now, deliveryConfirmed: false }
@@ -73,6 +77,7 @@ export const estimates: Handler = (c, command, p) => {
       if (new Set(lineIds).size !== lineIds.length || lineIds.some((id: string) => !rev.lines.some((l: Row) => l.id === id))) fail('INPUT', 'Authorized lines must be unique lines on this exact revision.', null, 400)
       const job = find(c.s, 'job', estimate.jobId)
       if (!['booked', 'working'].includes(job.status)) fail('JOB_STATE', 'A completed repair cannot acquire new work authority.')
+      if(lineIds.length)assertAlternativeDecision(c.s,estimate)
       validateReplacements(c, job, rev.lines.filter((l: Row) => lineIds.includes(l.id)), estimate.id)
       const fleet=fleetApproval(c,job,p)
       const authorisation = { ...(fleet?{fleet}:{}),revision: rev.n, lineIds, customerName: text(p.customerName, 'customerName'), method: choice(p.method, ['signed', 'email reply', 'phone', 'in person', 'other'] as const, 'authorization method'), evidence: text(p.evidence, 'evidence', 4000), recordedBy: who(c), at: c.now, totals: totals(rev.lines.filter((l: Row) => lineIds.includes(l.id))) }

@@ -18,6 +18,8 @@ The finding read is classed `sensitive`. Preparing a cited estimate is classed `
 | `mallet.invoices.prepare` · `invoice:prepare` | `invoice.prepare` — AGENT-001, INVOICE-001 |
 | `mallet.repairs.list` · `workshop:read` | Current native preparation view — AGENT-001, WORKSHOP-001 |
 | `mallet.repairs.read` · `workshop:read` | Indexed native repair graph — AGENT-001, WORKSHOP-001 |
+| `mallet.advisor.compare_parts` · `parts:read` | Staff-recorded quotes, fitment, landed cost and pickup projections for a repair — ADV-004 |
+| `mallet.advisor.source` · `parts:prepare` | `specialPart.prepareAlternative` saves a draft PO and any replacement estimate — ADV-004 |
 
 Draft prices create no payment, published price or commitment. Server-computed
 class facts count proposed lines, findings or the targeted repair, dispatch or invoice. Mutations retain
@@ -49,6 +51,9 @@ or moves the binding. Unknown, inactive and inadmissible sponsors are refused;
 existing approvals and attribution retain native IDs after email changes.
 
 Local preparation keys support the registered preparation scopes, including the policy-gated inspection scope. The existing REST preparation and state URLs enter the same policy pipeline.
+To use backorder sourcing locally, select **Allow backorder quote comparison and
+substitute drafts** when creating a key on the Agent access page. A Business
+agent needs the corresponding parts scopes.
 The owner must answer standalone policy or adopt signed company policy first.
 SDK and separately scoped assistant credentials keep their existing purposes.
 A failed recognizable Business token cannot fall through to a local key.
@@ -66,9 +71,9 @@ It lists the registered tools with their descriptions, scopes, computed classes
 and preparation boundaries. It contains no repair or credential data.
 
 MCP prompt listing offers one job per preparation command, including
-`mallet.estimates.prepare_from_findings` for a cited draft.
+`mallet.estimates.prepare_from_findings` for a cited draft and `mallet.advisor.source` for a substitute purchase draft.
 Retrieve one by name to receive a preparation plan derived from the actual
-registry, including permitted read tools and each tool's scope and classes.
+registry, including the applicable read tools and each tool's scope and classes.
 Retrieval takes no business input and executes no action. Caller arguments are
 not inserted into the plan.
 
@@ -100,6 +105,25 @@ sales tax rate and the tax treatment of parts and labor. The owner can save
 those choices in **Shop tax** (`/app/tax`). An explicit zero rate is valid when
 the owner confirms that no tax applies.
 
+## Backorder sourcing
+
+On the repair page, link the authorized part as a special order and record
+supplier quotes under **Backorder alternatives**. Include the catalog fitment
+and warranty evidence, available quantity, quote cutoff and ETA. The comparison
+shows the total supplier cost with tax and freight and projects the finish
+against the booked bay and technician slot.
+
+Use `mallet.advisor.compare_parts` with the repair ID to find its backorders.
+Pass the special-part ID to read the quotes and current versions. Then call
+`mallet.advisor.source` with one eligible quote, a PO reference and ship-to
+address. A blank customer price keeps the existing authorized price. A new price
+creates a replacement estimate for fresh customer approval before PO approval.
+Record the supplier acknowledgment and any pickup change through their native
+review workflows. Only physical goods receipts for the full substitute quantity
+clear the parts blocker. If the supplier short-closes the order, record a fresh
+quote for the outstanding quantity. Units already received stay linked to the
+repair, and the replacement order must match their SKU and the authorized price.
+
 ## Scope and verification
 
 Runtime source is recorded at Base
@@ -118,7 +142,7 @@ transaction. Base now provides authenticated continuation hooks; integrating
 Mallet's queued work remains a seed adoption gap, not a missing Base API.
 
 The import, installation, device, screen and licensed connector doors retain
-their native purposes. Payments, ordering, communications, access changes,
+their native purposes. Payments, supplier submission, communications, access changes,
 erasure, physical safety clearance and the wider planned advisor jobs are
 outside this adopted registry. Native API clients and the separately scoped
 assistant do not acquire company-agent authority through this adoption.

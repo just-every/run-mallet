@@ -35,7 +35,7 @@ export function Hero() {
           </li>
           <li className="hc hc-parts">
             <span className="hc-icon">{icons.box}</span>
-            <span className="hc-text"><strong>Pads backordered at Worldpac</strong><span>→ PartsTech {ro.padsDelta}</span><span>Dana re-approved 10:05</span></span>
+            <span className="hc-text"><strong>Pads backordered at Worldpac</strong><span>→ Local supplier {ro.padsDelta}</span><span>Dana re-approved 10:05</span></span>
           </li>
           <li className="hc hc-bay">
             <span className="hc-icon">{icons.wrench}</span>

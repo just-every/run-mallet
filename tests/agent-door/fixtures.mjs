@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { preparePrompts } from './prompts.mjs'
+import { seedBackorder } from '../support/part-alternatives-journey.mjs'
 import { randomUUID } from 'node:crypto'
 import { authorise } from '../harness.mjs'
 import { seedFindingEstimate } from '../support/finding-estimate-journey.mjs'
@@ -44,6 +45,7 @@ export async function revisionFixtures(context) {
 export default async function prepare(context) {
  const { phase, request, origin, cookie } = context
  try { if (phase === 'autonomous') await preparePrompts(context) } catch (error) { console.error('Prompt preparation assertion:', error.message); throw error }
+ const values = {}
  if (['autonomous','held','blocked:sensitive'].includes(phase)) {
   const json=personDoor(context)
   if(phase==='blocked:sensitive'){
@@ -68,9 +70,17 @@ export default async function prepare(context) {
   await authorise(h,original)
   job=(await h.state()).records.job.find(row=>row.id===job.id)
   await seedFindingEstimate(h,job,technician)
-  return {values:{findingRepair:{id:job.id}}}
+  values.findingRepair = {id:job.id}
  }
- if (phase !== 'replay') return { values: {} }
+ if (['autonomous','held'].includes(phase)) {
+  const json = personDoor(context)
+  const { refs, reference, shipTo } = await seedBackorder({
+   command: (command,input) => json('/api/mallet/commands',{command,input}),
+   state: () => json('/api/mallet/state'),
+  },phase==='held'?72:48)
+  values.backorder = { ...refs, reference, shipTo }
+ }
+ if (phase !== 'replay') return { values }
  const json = async (path, body) => {
   const response = await request(origin + path, { method: body === undefined ? 'GET' : 'POST', redirect: 'manual',
    headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })

@@ -39,8 +39,8 @@ export function promiseLabor(s:State,job:Row){
  return {soldHours:soldMilli/1000,performedHours:performedMilli/1000,remainingHours:Math.max(0,soldMilli-performedMilli)/1000}
 }
 /** A transparent planning warning, never a supplier confirmation or automatic dispatch/clearance. */
-export function promiseProjection(s:State,job:Row,now=new Date().toISOString(),seen=new Set<string>()):any {
- const labor=promiseLabor(s,job),promise=currentPromise(s,job.id),plan=currentPromisePlan(s,job.id),r=plan&&current(plan),parts=r?.parts??[],dependencies=r?.dependencies??[]
+export function promiseProjection(s:State,job:Row,now=new Date().toISOString(),seen=new Set<string>(),alternative?:{specialPartId:string;eta:string}):any {
+ const labor=promiseLabor(s,job),promise=currentPromise(s,job.id),plan=currentPromisePlan(s,job.id),r=plan&&current(plan),parts=(r?.parts??[]).map((part:any)=>alternative&&part.specialPartId===alternative.specialPartId?{...part,eta:alternative.eta}:part),dependencies=r?.dependencies??[]
  const reasons:string[]=[],starts=[Date.parse(now),Date.parse(job.startAt)]
  if(seen.has(job.id))return {...labor,status:'at-risk',reasons:['Resource dependency needs review'],earliestFinishAt:job.endAt,parts,dependencies}
  const visited=new Set([...seen,job.id])

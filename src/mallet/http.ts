@@ -264,6 +264,7 @@ const bookingFields=['title','bayId','technicianId','startAt','endAt']
 function formInput(data:FormData) {
  const input:any=Object.fromEntries(data)
  if(input.command==='dailyClose.issue')input.version=Number(input.version)
+ if(input.command==='agent.create')input.partsSourcing=data.get('partsSourcing')==='yes'
  if(input.command?.startsWith('assistant.')){input.confirm=data.has('confirm');if(input.version!==undefined)input.version=Number(input.version);if(input.assistantSubject){const subject=JSON.parse(input.assistantSubject);input.kind=subject.kind;input.subjectId=subject.subjectId;input.channel=subject.kind==='send'?'email':'none';input.spendCents=0}}
 
  if(input.command==='statusNotice.consent')input.consent=data.has('consent')
@@ -304,6 +305,10 @@ function formInput(data:FormData) {
  if(input.command==='handoff.propose')input.keepHelper=data.get('keepHelper')==='yes'
  if(input.command==='chasePolicy.save'){input.linkDays=Number(input.linkDays);input.reminderDays=String(input.reminderDays??'').split(',').map(d=>d.trim()).filter(Boolean).map(Number)}
  if(input.command.startsWith('specialPart.')){if(input.partVersion!==undefined)input.partVersion=Number(input.partVersion);if(input.source){let source:any;try{source=JSON.parse(input.source)}catch{throw new HttpError(400,'invalid_source')};input.estimateId=source.estimateId;input.revision=source.revision;input.lineId=source.lineId}}
+ if(input.command==='specialPart.quote'){
+  input.availableQuantity=Number(input.availableQuantity)
+  for(const key of ['unit','tax','freight','customerUnit'])input[key+'Cents']=input[key+'Usd']===''?null:Math.round(Number(input[key+'Usd'])*100)
+ }
  if(['payRate.set','costRate.set'].includes(input.command)){input.centsPerHour=Math.round(Number(input.rate)*100);delete input.rate}
  reportFormInput(data,input)
  calendarFormInput(data,input);waitlistFormInput(data,input)
@@ -634,6 +639,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(['chasePolicy.save','chaseOptOut.record','chaseOptOut.lift'].includes(command)||command==='chaseTask.resolve'&&!input.jobId)return redirect('/app/approvals#'+(command==='chasePolicy.save'?'chase-policy':command==='chaseTask.resolve'?'chase-tasks':'chase-opt-outs'))
    if(command==='approvalChase.recordReply'||command==='chaseTask.resolve')return redirect(`/app/jobs/${encodeURIComponent(String(input.jobId))}#approval-links`)
    if(command==='specialPart.review')return redirect('/app/jobs#special-part-notices')
+   if(command.startsWith('specialPart.'))return redirect('/app/jobs/'+encodeURIComponent(String(input.jobId))+'#special-parts')
    if(command==='promise.timeZone')return redirect('/app/jobs#promise-plan')
    if(command.startsWith('time.')&&!input.jobId)return redirect('/app/time')
    // The saved rate is shown in the period the owner was reviewing, not silently today's.
@@ -824,7 +830,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(path==='/app/tax/custody'||path==='/api/mallet/tax/report'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return path.startsWith('/api/')?json(jurisdictionReport(state)):page('Tax certificates & invoice report',taxCustodyPage(state),actor,200,frame('tax'))}
   if(path==='/app/tax'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Shop sales tax',`<div class="narrow">${taxPage(state,url.searchParams.has('saved'))}</div>`,actor,200,frame('tax',{subtitle:'The sales tax rate Mallet applies to new estimates, in USD.'}))}
   if(path==='/app/move-in')return page('Move into Mallet',moveIn(actor)+(human(actor)?shopmonkeyImportForm():''),actor,200,frame('move-in'))
-  if(path==='/app/data'){if(!human(actor))throw new HttpError(403,'manager_required');const keys=await env.DB.prepare('SELECT id,label,expires_at,revoked_at FROM mallet_agent_keys ORDER BY created_at DESC').all();return page('Data & access',dataPage(actor,keys.results),actor,200,frame('data'))}
+  if(path==='/app/data'){if(!human(actor))throw new HttpError(403,'manager_required');const keys=await env.DB.prepare('SELECT id,label,expires_at,revoked_at,parts_sourcing FROM mallet_agent_keys ORDER BY created_at DESC').all();return page('Data & access',dataPage(actor,keys.results),actor,200,frame('data'))}
   if(path==='/app/backup')throw new HttpError(405,'post_required')
   if(path==='/app/intake-templates'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Intake templates',intakeTemplatesPage(state),actor,200,frame('jobs'))}
   const signedFormMatch=path.match(/^\/app\/intake-forms\/([^/]+)\/print$/)

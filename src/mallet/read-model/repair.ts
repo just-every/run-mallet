@@ -26,8 +26,13 @@ export async function loadRepairState(db:D1Database,actor:Actor,authority:Author
  scan.push(...await reader.read("r.kind IN ('taxSettings','promiseSettings','chasePolicy')"))
  scan.push(...await reader.read("r.kind IN ('reading','serviceInterval','declinedWork','warranty') AND json_extract(r.value,'$.assetId')=?",[root.assetId]))
  // Snapshot relationship data such as original warranty and declined-work decisions remains inert.
+ const mayReadPurchasing=actor.role==='owner'||actor.role==='admin'
  for(;;){
-  for(const {row} of scan){const found=repairReferences(row);found.jobs.forEach(id=>wantedJobs.add(id));found.records.forEach(pair=>references.set(pair.join('\x00'),pair))}
+  for(const {kind,row} of scan){
+   const source=mayReadPurchasing&&(kind==='specialPart'||kind==='purchaseReceipt'&&references.has('purchaseReceipt\x00'+row.id))?kind:undefined
+   const found=repairReferences(row,source)
+   found.jobs.forEach(id=>wantedJobs.add(id));found.records.forEach(pair=>references.set(pair.join('\x00'),pair))
+  }
   scan=[]
   const nextJobs=[...wantedJobs].filter(id=>!jobs.has(id))
   if(jobs.size+nextJobs.length>128)throw new HttpError(413,'repair_graph_too_large')

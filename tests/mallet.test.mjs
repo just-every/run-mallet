@@ -61,6 +61,10 @@ test('BASE-AGENT-005: native admin sponsor changes revoke preparation and cached
 test('BASE-AGENT-008: exact agent preparation and distinct native owner approval at 1440',agentAttributionBrowser)
 test('BASE-AGENT-011: native Pause fences all six tools and legacy routes, owner work and bearer resume at 1440 and 390',agentPauseBrowser)
 
+test('ADV-004: advisor compares backorder quotes and prepares exact drafts, with separate consent and physical receiving',async()=>{
+ const {partAlternativesJourney}=await import('./support/part-alternatives-journey.mjs')
+ await run(partAlternativesJourney)
+})
 test('ADV-003: source-cited blockers require actual evidence, exact consent and physical receipt, preserve handlers and recover privately',()=>run(blockerJourney))
 test('ADV-003: native blocker packet, handlers and proposal review at 1440 and 390',blockerBrowser)
 

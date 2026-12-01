@@ -7,8 +7,8 @@ import { totpCode } from '../support/second-factor.mjs'
 import preparationParity, { beforeStep as parityBefore, afterStep as parityAfter } from './preparation-parity.mjs'
 
 const installations = new Map()
-const writes = ['mallet.dispatch.prepare', 'mallet.estimates.prepare', 'mallet.estimates.prepare_from_findings', 'mallet.estimates.revise', 'mallet.invoices.prepare']
-const reads = ['mallet.inspections.findings', 'mallet.repairs.list', 'mallet.repairs.read']
+const writes = ['mallet.advisor.source', 'mallet.dispatch.prepare', 'mallet.estimates.prepare', 'mallet.estimates.prepare_from_findings', 'mallet.estimates.revise', 'mallet.invoices.prepare']
+const reads = ['mallet.advisor.compare_parts', 'mallet.inspections.findings', 'mallet.repairs.list', 'mallet.repairs.read']
 const stateOf = state => ({ version: state.version, records: state.records, events: state.events })
 
 const personJson = async (c, path, body) => {
@@ -42,7 +42,7 @@ export async function preparePrompts(c) {
   if (!installations.has(c.origin)) {
     const factor = await personJson(c, '/api/mallet/security/totp/begin', {})
     await personJson(c, '/api/mallet/security/totp/confirm', { code: totpCode(factor.secret) })
-    const key = await personJson(c, '/api/mallet/commands', { command: 'agent.create', input: { label: 'Synthetic Mallet prompt reader' } })
+    const key = await personJson(c, '/api/mallet/commands', { command: 'agent.create', input: { label: 'Synthetic Mallet prompt reader', partsSourcing: true } })
     installations.set(c.origin, { token: key.token, keyId: key.id, phases: new Set() })
   }
   const before = stateOf(await personJson(c, '/api/mallet/state'))

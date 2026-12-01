@@ -2,7 +2,7 @@ import {handover} from './returns'
 import {assertSubletsReady,jobSublets} from './sublet'
 import {bump,choice,event,expectVersion,fail,find,integer,put,rows,text,who,type Context,type Handler,type Row,type State} from './model'
 import {openJob} from './workshop'
-import {jobEstimates} from './supplement-scope'
+import {jobEstimates,supersededSubstitute} from './supplement-scope'
 import {qualityStatus} from './quality'
 import {currentPromisePlan,promiseProjection} from './promises'
 import {timeRange} from './time'
@@ -23,7 +23,7 @@ export function flowStage(s:State,job:Row):Stage {
  if(job.status==='canceled'||job.status==='lost')return 'closed'
  if(flowRecord(s,job.id)?.collection)return job.status==='invoiced'?'closed':'collected'
  if(job.status==='completed'||job.status==='invoiced')return 'ready'
- const quality=qualityStatus(s,job),quotes=jobEstimates(s,job)
+ const quality=qualityStatus(s,job),quotes=jobEstimates(s,job).filter(q=>!supersededSubstitute(s,q))
  if(job.actuals.length&&(quality.technicianSignoff||quality.items.some((i:any)=>i.item.stage==='post'&&i.result)))return 'quality'
  const authorised=quotes.some(q=>q.status==='authorised')
  if(quotes.some(q=>['draft','approved','sent'].includes(q.status))||quotes.length&&!authorised)return 'approval'
@@ -34,7 +34,7 @@ export function flowStage(s:State,job:Row):Stage {
 
 /** What holds a repair back, each from a retained record; nothing here is inferred or sent. */
 export function flowBlockers(s:State,job:Row,stage:Stage,projection:any):string[] {
- const blockers:string[]=[],quotes=jobEstimates(s,job),invoice=list(s,'invoice').find(i=>i.jobId===job.id),flow=flowRecord(s,job.id)
+ const blockers:string[]=[],quotes=jobEstimates(s,job).filter(q=>!supersededSubstitute(s,q)),invoice=list(s,'invoice').find(i=>i.jobId===job.id),flow=flowRecord(s,job.id)
  if(stage==='closed')return blockers
  for(const r of jobSublets(s,job.id))if(!r.receipt)blockers.push(`Outside custody: ${r.item} at ${r.supplier}; ETA ${r.etaHistory.at(-1).eta}`)
  for(const q of quotes){
