@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "33a6afbdb6aa201e82b0956d5c41a4abf557aa7c71f2d4d3fa1b70da696409d1",
+      "sha256": "c2e779a39f9e849272dc8e854be9b7c11dffb18ce3d1f24c6196823c4f8e09d6",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5edf0d51c8b36fbd301a7e4b9d86db626fcce27221fb7d1ab93ce2ce84bf1463",
+      "sha256": "1c85266c02898c46d8d64af662fc3f28e64deecc1e322839416d9328643d0194",
       "executable": false
     },
     "deploy-demo.json": {
@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df62e4f32b429fc9d7f988245fb94045b0ff8db90090c50b6ad73aeae26c9d8f",
+      "sha256": "4d28b386165a0f9c5b3066d8c33dc541f49b7f5c1bad1cfb4c53b5f3bfdb913d",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -708,7 +708,7 @@
       "executable": false
     },
     "docs/profitability.md": {
-      "sha256": "7cd7dad8532cb1fcf27b4275d30f5069d7caff91e4113e34cd53c7f4dedbf272",
+      "sha256": "7a99bc0e618753dee0e2b59a1a16c59624b8e157251147d80cf96edfd7303d59",
       "executable": false
     },
     "docs/receivables.md": {
@@ -2292,7 +2292,7 @@
       "executable": false
     },
     "src/mallet/reports/profitability.ts": {
-      "sha256": "dd8323f6b34a002be1f5eb210fdd24509a91b080e64f80328255c0a25afc5fa0",
+      "sha256": "30ade08ff1fff515a4b777e81550913f21f12cceef714243b33d9451345bdd01",
       "executable": false
     },
     "src/mallet/reports/sales.ts": {
@@ -2940,7 +2940,7 @@
       "executable": false
     },
     "src/mallet/ui/warranty.ts": {
-      "sha256": "8559133bb469269f9ad2d6eb6c0ffe76b11a169f5572951aa993e5424f6924a1",
+      "sha256": "44505355dd04138856611f58c652a0d31b19d785b83e191f3d25990b3c84d712",
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
@@ -2956,7 +2956,7 @@
       "executable": false
     },
     "src/mallet/warranty.ts": {
-      "sha256": "7e86306e16b106dd9efc5d8d2bc00a3cce10fcf5b8dd51850e7d6539be22bb17",
+      "sha256": "a5a18f57189c4ad3c36f84c1dde13ca6f0fe600d8adf4787c75295de244dedc0",
       "executable": false
     },
     "src/mallet/webhook-door.ts": {
@@ -6020,7 +6020,7 @@
       "executable": false
     },
     "tests/support/warranty-labor-journey.mjs": {
-      "sha256": "65952f31647c0063bd15c789584187b4a43229598595def009e88dcb8964afb9",
+      "sha256": "d76414dfbb3ef46c3e5a5e13aaa70dc8db833cbb22c1698d1eab587cd2e50301",
       "executable": false
     },
     "tests/support/warranty-pattern-journey.mjs": {

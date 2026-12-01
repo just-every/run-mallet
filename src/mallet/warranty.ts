@@ -99,11 +99,17 @@ export const warranty:Handler=(c,command,p)=>{
    other.claimant.toLowerCase()===claim.claimant.toLowerCase()&&
    other.laborRemittances?.some(remit=>remit.reference.toLowerCase()===reference.toLowerCase())))
   if(duplicate)fail('WARRANTY_REMITTANCE_REPLAY','This supplier remittance line is already recorded.')
+  const payments=claim.laborRemittances??[]
+  const amountCents=integer(p.amountCents,'labor remittance or adjustment in USD cents',-1_000_000_000)
+  if(!amountCents)fail('INPUT','Enter a nonzero labor remittance or adjustment.',null,400)
+  const netCents=payments.reduce((total,payment)=>total+payment.amountCents,0)+amountCents
+  if(!Number.isSafeInteger(netCents))fail('MONEY','The total labor remittance is too large.',null,400)
+  if(netCents<0)fail('WARRANTY_LABOR','A supplier deduction cannot exceed the labor payments recorded for this claim.')
   const remittance={
-   id:crypto.randomUUID(),reference,amountCents:integer(p.amountCents,'received labor payment in USD cents',1),
+   id:crypto.randomUUID(),reference,amountCents,
    evidence:text(p.evidence,'supplier remittance evidence',2000),by:who(c),at:c.now
   }
-  return saveClaim({laborRemittances:[...(claim.laborRemittances??[]),remittance]},remittance)
+  return saveClaim({laborRemittances:[...payments,remittance]},remittance)
  }
  const status=choice(p.status,['submitted','accepted','rejected','credited'],'claim outcome'),previous=claim.history.at(-1)?.status??'prepared'
  if(!({prepared:['submitted'],submitted:['accepted','rejected'],accepted:['credited'],rejected:[],credited:[]} as Record<string,string[]>)[previous].includes(status))fail('WARRANTY_CLAIM_STATE','Retain the ordered claim outcome history; no automatic submission or credit is inferred.')

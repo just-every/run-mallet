@@ -9,7 +9,7 @@ export function warrantyFormInput(input:any){
  if(['warranty.laborApprove','warranty.laborRemit'].includes(input.command)){
   const approval=input.command==='warranty.laborApprove'
   const usd=approval?input.rateUsd:input.amountUsd
-  if(!/^\d+(?:\.\d{1,2})?$/.test(usd??''))fail('INPUT','Enter USD with at most two decimal places.',null,400)
+  if(!/^-?\d+(?:\.\d{1,2})?$/.test(usd??''))fail('INPUT','Enter USD with at most two decimal places.',null,400)
   input[approval?'rateCents':'amountCents']=Math.round(Number(usd)*100)
   if(approval)input.approvedHours=Number(input.approvedHours)
   return
@@ -31,13 +31,14 @@ function laborPanel(claim:WarrantyClaim,values:Record<string,unknown>,hasLaborCo
  const received=payments.reduce((sum,payment)=>sum+payment.amountCents,0)
  const balance=approval.allowedCents-received
  const status=balance>0?`Labor shortfall ${money(balance)} · Review with a manager`:balance<0?`Labor overpayment ${money(-balance)} · Review with a manager`:'Labor payment matched'
- return `<h4>Warranty labor reconciliation</h4><dl><dt>Approved labor</dt><dd>${e(approval.hoursMilli/1000)} h × ${money(approval.rateCents)}/h = ${money(approval.allowedCents)}</dd><dt>Labor payments received</dt><dd>${money(received)}</dd></dl><p><strong>${status}</strong></p><p>${e(approval.evidence)} · ${e(approval.by.name)} · ${when(approval.at)}</p>`+
+ return `<h4>Warranty labor reconciliation</h4><dl><dt>Approved labor</dt><dd>${e(approval.hoursMilli/1000)} h × ${money(approval.rateCents)}/h = ${money(approval.allowedCents)}</dd><dt>Net labor payments</dt><dd>${money(received)}</dd></dl><p><strong>${status}</strong></p><p>${e(approval.evidence)} · ${e(approval.by.name)} · ${when(approval.at)}</p>`+
   (payments.length?`<ul>${payments.map(payment=>`<li>${e(payment.reference)} · ${money(payment.amountCents)} · ${e(payment.evidence)} · ${e(payment.by.name)} · ${when(payment.at)}</li>`).join('')}</ul>`:'')+
   form('warranty.laborRemit',
    field('Supplier remittance line reference','reference','text','','required maxlength="200"')+
-   field('Received labor payment (USD)','amountUsd','number','','required min="0.01" step="0.01"')+
+   field('Labor payment or adjustment (USD)','amountUsd','number','','required min="-10000000" max="10000000" step="0.01"')+
+   '<p>Enter a negative amount for a deduction shown on the supplier remittance.</p>'+
    area('Remittance or adjustment evidence','evidence','','required maxlength="2000"'),
-   'Match labor payment',values)
+   'Match labor remittance',values)
 }
 export function warrantyPage(s:any,job:any,people:any[],owner=false){
  const invoice=rows(s,'invoice').find(i=>i.jobId===job.id),cases=rows(s,'warranty').filter(w=>w.jobId===job.id||w.originalJobId===job.id),asset=rows(s,'asset').find(a=>a.id===job.assetId)
@@ -65,8 +66,9 @@ export function warrantyPage(s:any,job:any,people:any[],owner=false){
   let content=`<p><a href="/app/jobs/${e(w.originalJobId)}">Original ${e(w.originalInvoice.number)}</a> · <a href="/app/jobs/${e(w.jobId)}">Linked rework repair</a> · <a href="/app/jobs/${e(w.jobId)}/warranty">Rework coverage & costs</a></p><p>VIN / serial ${e(w.identifier)} · ${e(w.failure)} · ${when(w.failureAt)} · ${e(w.mileage)} ${e(w.unit)}</p><p>${e(w.terms.terms)} · ${w.withinTerms?'Within saved time and mileage bounds':'Outside saved time or mileage bounds'}</p>${w.installed?`<p>Installed lot ${e(w.lot.supplierLot)} · serial ${e(w.lot.serial||'None')} · supplier ${e(w.lot.supplier)} · original cost ${money(w.installed.costCents)}</p>`:'<p>No tracked installed part on the original repair.</p>'}<p>Rework cost ${money(cost)} · supplier credits recorded ${money(credited)}${hasLaborApproval?` · labor payments received ${money(remitted)}`:''} · net comeback cost ${money(cost-recoveries)}.</p>`
   if(hasLaborApproval){
    content+=`<p>Warranty margin on recorded costs <strong>${money(recoveries-cost)}</strong></p>`
-   if(owner){
-    const date=rows(s,'job').find(j=>j.id===w.originalJobId).createdAt.slice(0,10)
+   const original=rows(s,'job').find(j=>j.id===w.originalJobId)
+   if(owner&&original?.createdAt){
+    const date=original.createdAt.slice(0,10)
     content+=`<p><a href="/app/reports/profitability?from=${e(date)}&amp;to=${e(date)}#profit-${e(w.originalJobId)}">Review original repair margin after comeback</a></p>`
    }
   }

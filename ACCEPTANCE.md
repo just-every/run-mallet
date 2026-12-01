@@ -812,7 +812,7 @@ Core · target · **partial** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3
 1. Process a short delivery, changed supplier price and underpaid warranty labor claim; reviewed adjustments reconcile to the BOOKS-003 bill and vendor-credit postings in the connected ledger and to RO margin.
 
 **Evidence.** `tests/mallet.test.mjs`; `tests/support/warranty-labor-journey.mjs`
-**Gap.** Owner/advisor record approved labor hours and rates, match evidenced payments and adjustments, and review shortfalls against repair margin. Duplicate remittance lines leave the ledger unchanged. Supplier invoice and receipt reconciliation across short deliveries and changed prices, and connected BOOKS-003 bill and vendor-credit posting, remain unproved.
+**Gap.** Owners and native admins record approved labor hours and rates and match evidenced payments and signed supplier adjustments. The warranty page exposes shortfalls, and the owner can open the original repair’s adjusted profitability. Duplicate remittance lines leave the ledger unchanged, and workshop restore retains the complete claim and remittance evidence. Purchaser/manager exception routing, end-to-end supplier invoice and receipt reconciliation, and connected BOOKS-003 posting remain open.
 
 #### BUY-007 — MobileSentrix US parts
 

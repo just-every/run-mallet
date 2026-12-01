@@ -56,6 +56,7 @@ export async function warrantyLaborJourney(h){
   await h.command('warranty.laborApprove',{...claim(),...approval},options)
   await h.command('warranty.laborRemit',{...claim(),...payment},options)
  }
+ await h.command('warranty.laborRemit',{...claim(),...payment},{headers:{origin:'https://another-workshop.example.test'},status:403})
  assert.match(await page({as:advisor.cookie}),/Record labor approval/)
  await form('warranty.laborApprove',{approvedHours:approval.approvedHours,rateUsd:'12.02',evidence:approval.evidence})
  assert.equal((await current()).laborApproval.allowedCents,1503,'Approved fractional hours round half up')
@@ -87,11 +88,44 @@ export async function warrantyLaborJourney(h){
  assert.match(await page(),/Warranty margin on recorded costs <strong>-\$19\.97/)
  const entries=[[payment.reference,-1000],[adjustment.reference,-503]]
  await margin(-1997,21003,entries)
+ const overpayment={reference:'EXTRA-1:1',amountUsd:'2.00',evidence:'Supplier paid one extra line'}
+ await form('warranty.laborRemit',overpayment)
+ await current()
+ assert.match(await page(),/Labor overpayment \$2\.00/)
+ await margin(-1797,21203,[...entries,[overpayment.reference,-200]])
+ const deduction={reference:'DEDUCT-1:1',amountUsd:'-2.00',evidence:'Supplier deducted the extra line'}
+ const beforeDeduction=await h.state()
+ await form('warranty.laborRemit',{...deduction,amountUsd:'-17.04'},409)
+ await form('warranty.laborRemit',{...deduction,amountUsd:'0.00'},400)
+ assert.deepEqual(await h.state(),beforeDeduction)
+ await form('warranty.laborRemit',deduction)
+ const corrected=await current()
+ assert.deepEqual(corrected.laborRemittances.slice(0,2),settled.laborRemittances)
+ assert.match(await page(),/Labor payment matched/)
+ const finalEntries=[...entries,[overpayment.reference,-200],[deduction.reference,200]]
+ await margin(-1997,21003,finalEntries)
+ const currentState=await h.state()
+ await form('warranty.laborRemit',deduction,409)
+ assert.deepEqual(await h.state(),currentState,'Repeating a supplier deduction leaves the ledger untouched')
+ const originalDate=original.createdAt.slice(0,10)
+ const reportPage='/app/reports/profitability?from='+originalDate+'&to='+originalDate
+ assert.ok((await page()).includes('href="'+reportPage.replace('&','&amp;')+'#profit-'+original.id+'"'))
+ const reportResponse=await h.request(reportPage)
+ assert.equal(reportResponse.status,200)
+ const reportHtml=await reportResponse.text()
+ assert.ok(reportHtml.includes('id="profit-'+original.id+'"'))
+ assert.match(reportHtml,/After linked comeback net cost: <strong>\$210\.03<\/strong>/)
  assert.deepEqual((await h.state()).records.invoice.find(row=>row.id===invoice.id),invoice)
  const fresh=await installation({bindings:{OWNER_EMAIL:'labor-recovery@example.test'}})
  try{
+  await fresh.command('warranty.laborRemit',{...claim(),...payment},{status:404})
+  assert.equal((await fresh.state()).records.warranty,undefined)
   await restore(fresh,await archive(h))
-  assert.deepEqual((await fresh.state()).records.warranty.find(row=>row.id===w.id).claims.find(row=>row.id===claimId),settled)
-  await margin(-1997,21003,entries,fresh)
+  const restored=await fresh.state()
+  assert.deepEqual(restored.records.warranty,currentState.records.warranty)
+  assert.deepEqual(restored.records.event.filter(e=>e.kind.startsWith('warranty.')),currentState.records.event.filter(e=>e.kind.startsWith('warranty.')))
+  await margin(-1997,21003,finalEntries,fresh)
+  await fresh.command('warranty.laborRemit',{...claim(),...payment},{as:advisor.cookie,status:401})
+  assert.equal((await fresh.command('warranty.laborRemit',{...claim(),...payment},{status:409})).error,'WARRANTY_REMITTANCE_REPLAY')
  }finally{await fresh.close()}
 }

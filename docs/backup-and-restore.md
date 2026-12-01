@@ -4,6 +4,8 @@ Your workshop lives with you, so the backups are yours too. Mallet makes one fil
 
 A backup holds your workshop records: assets, jobs, estimates and their frozen approvals, authorizations, recorded work, invoices and their saved CSVs, the original files from any move-in, and private inspection findings, original/shared photo and video bytes, provenance and resumable upload chunks. It leaves out sign-in identities, sessions, agent keys and private settings: the installation you restore into has its own owner and its own keys.
 
+Warranty claims retain supplier-approved hours and hourly rates, the approved amount, and each matched remittance or adjustment. The archive preserves the claim links, remittance references, signed amounts, evidence, recorders and timestamps so the restored shop can review the same balance and repair profit.
+
 Keep backups private. They contain your customers' names and contact details.
 
 ## Download a backup
