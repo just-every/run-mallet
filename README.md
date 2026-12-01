@@ -26,6 +26,13 @@ Open the printed `RER_OPEN` link on this computer. It signs you in as the local 
 
 Stop with `rer dev --stop` or Ctrl-C. For a deliberate installation with your own owner mailbox, run `npx -y @runeditrun/rer install just-every/run-mallet`, then `rer setup` and its prompts from the checkout, then `rer dev`. [RUN-LOCALLY.md](RUN-LOCALLY.md) describes private answers, runtime selection and recovery; `rer describe` shows supported commands.
 
+## Adapt Mallet for a business
+
+Use the [adaptation guide](docs/adapting-mallet.md) to change your installation's
+branding, add an equipment category or set the choices for booking a visit.
+The [Fernleaf Field Services example](examples/fernleaf-field-services/) shows
+all three changes for a Portland grounds-maintenance business.
+
 ## Docs and the run site
 
 The owner guides live in [`docs/`](docs/) as Markdown, listed in [`docs/site.json`](docs/site.json): [getting started](docs/getting-started.md), [completing a repair](docs/complete-a-repair.md), [bookings and history](docs/bookings-and-history.md), [people and agent keys](docs/people-and-agents.md), [move-in](docs/move-in.md), [backup and restore](docs/backup-and-restore.md) and [deploying](docs/deploy.md).

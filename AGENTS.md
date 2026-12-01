@@ -21,6 +21,8 @@ rer dev
 - It installs and sets up a fresh checkout by itself and prints progress; a
   first launch can take several minutes. Give the shell tool at least 10
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
+- For download failures or a container that cannot reap the temporary setup
+  processes, follow [local launch recovery](RUN-LOCALLY.md#recover-runtime-downloads).
 - Never run install, setup, reset or deploy for this, and never ask for an
   email, port, password or answers file.
 - Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
@@ -110,6 +112,8 @@ flags, private state, deployment inputs and remote limitations.
 
 Mallet's product code and scheduled jobs are in `src/mallet/`. The seed uses
 native owner/operator auth and D1. Development mail is suppressed.
+See [Adapting Mallet](docs/adapting-mallet.md) for the supported source
+configuration, an example to apply and the local checks.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

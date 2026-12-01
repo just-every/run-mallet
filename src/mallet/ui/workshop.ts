@@ -3,6 +3,8 @@ import {assetFormFields,assetDetails,assetEdit,assetTypePicker} from './asset-ty
 import {e,field,select,form,box,rows,badge,status,join,when,person,initials,role,type Names} from './common'
 import {repair} from './repair'
 import {human,type Actor} from '../auth'
+import {profile} from '../profile'
+import {assetRegister} from '../workshop'
 
 // A dense table that becomes stacked rows on phones; each cell carries its column name for that layout.
 const table=(head:string[],body:string[][],extra='')=>`<div class="table${extra?` ${extra}`:''}"><table><thead><tr>${head.map(h=>`<th>${e(h)}</th>`).join('')}</tr></thead><tbody>${body.map(cells=>`<tr>${cells.map((c,i)=>`<td data-label="${e(head[i])}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
@@ -17,12 +19,14 @@ export function repairOrders(state:any,names:Names) {
 }
 
 // The customer register: every vehicle with its owner and visits, and the form that starts a repair order.
-export function customers(state:any,actor:Actor,selected='vehicle') {
+export function customers(state:any,actor:Actor,selected='vehicle',query='') {
  const type=['vehicle','bicycle','equipment','device'].includes(selected)?selected:'vehicle'
- const assets=[...rows(state,'asset')].sort((a,b)=>a.customerName.localeCompare(b.customerName)||a.label.localeCompare(b.label))
- const list=assets.length?`<section class="card flush">${table(['Customer','Asset','Identifier','Visits'],assets.map(a=>[`<span class="strong">${e(a.customerName)}</span><small>${e(a.customerEmail)}</small>`,`<a class="strong" href="/app/assets/${e(a.id)}">${e(a.label)}</a><small>${e(assetTypeName(a))}</small>`,`<span class="mono">${e(a.identifier)}</span>`,`${a.visits?.length??0}`]),'register')}</section>`:box('Customers',empty('Your register of customers’ assets starts here.'))
+ const category=profile.equipmentCategory
+ const assets=assetRegister(state,category?query:'')
+ const search=category?box('Search assets',`<form method="get" action="/app/customers"><input type="hidden" name="type" value="${e(type)}">${field(`Customer, asset, identifier or ${category.label.toLowerCase()}`,'q','search',query,'maxlength="200"')}<button>Search</button></form>${human(actor)?`<p class="card-foot"><a href="/api/mallet/assets/register.csv?${e(new URLSearchParams({q:query}).toString())}">Download asset register CSV</a></p>`:''}`):''
+ const list=assets.length?`<section class="card flush">${table(['Customer','Asset','Identifier',...(category?[category.label]:[]),'Visits'],assets.map(a=>[`<span class="strong">${e(a.customerName)}</span><small>${e(a.customerEmail)}</small>`,`<a class="strong" href="/app/assets/${e(a.id)}">${e(a.label)}</a><small>${e(assetTypeName(a))}</small>`,`<span class="mono">${e(a.identifier)}</span>`,...(category?[e(a.category)]:[]),`${a.visits?.length??0}`]),'register')}</section>`:box('Customers',empty(category&&query.trim()?'No assets match this search.':'Your register of customers’ assets starts here.'))
  const add=human(actor)?box('New repair order',`<p class="muted">Step 1 of 2: add the customer’s asset. You book its visit on the next screen.</p>${assetTypePicker(type)}${form('asset.create',assetFormFields({},type),type==='vehicle'?'Add vehicle':'Add asset')}`,{id:'add'}):''
- return `${actor.role==='owner'?'<p><a href="/app/accounts">Customer and fleet accounts</a></p>':''}<div class="grid wide-left"><div class="col">${list}</div><div class="col">${add}</div></div>`
+ return `${actor.role==='owner'?'<p><a href="/app/accounts">Customer and fleet accounts</a></p>':''}<div class="grid wide-left"><div class="col">${search}${list}</div><div class="col">${add}</div></div>`
 }
 
 // Exact-revision decisions a person made on prepared work.
@@ -41,6 +45,10 @@ export function assetPage(state:any,id:string,actor:Actor,names:Names,operators:
  const erase=actor.role==='owner' && !jobs.length?box(assetType(a)==='vehicle'?'Erase unused vehicle':'Erase unused asset',`<p>This removes this unused asset and its imported personal data. Backups made before erasing still hold it and are refused on restore, so download a fresh backup afterwards. Assets with visits retain their service and financial records.</p>${form('asset.erase',field('Type ERASE to confirm','confirm','text','','required'),assetType(a)==='vehicle'?'Erase unused vehicle':'Erase unused asset',{assetId:a.id},'danger')}`):''
  const chosen=prefill.technicianId??actor.id,people:[string,string][]=operators.map(o=>[o.id,`${o.name} (${role(o.role)}${o.status==='invited'?', invited':''})`])
  if(chosen&&!operators.some(o=>o.id===chosen))people.unshift([chosen,person(names,chosen)])
- const book=human(actor)?box('Book in a visit',form('job.book',field('Repair request','title','text',prefill.title,'required')+`<div class="fields">${field(assetType(a)==='vehicle'?'Bay':'Bench / resource','bayId','text',prefill.bayId??'Bay 1','required')}${select('Technician','technicianId',people,chosen)}${field('Start (with timezone)','startAt','text',prefill.startAt,'required placeholder="2026-10-19T09:00:00-04:00"')}${field('End (with timezone)','endAt','text',prefill.endAt,'required')}</div><p class="muted">Technicians are the shop’s people, including those invited who have not yet signed in. Use ISO times with a UTC offset, for example 2026-10-19T09:00:00-04:00 (Eastern daylight time, March to November) or -05:00 (Eastern standard time). Times are shown in this browser’s timezone, with its name. Overlapping bays or technicians are refused.</p>`,'Book visit',{assetId:a.id,version:a.version}),{id:'book'}):''
+ const booking=profile.visitBooking
+ const resource=booking?select(booking.resourceLabel,'bayId',[['',`Choose ${booking.resourceLabel.toLowerCase()}`],...booking.resources.map(name=>[name,name] as [string,string])],prefill.bayId,true):field(assetType(a)==='vehicle'?'Bay':'Bench / resource','bayId','text',prefill.bayId??'Bay 1','required')
+ const example=booking?.timeExample??'2026-10-19T09:00:00-04:00'
+ const bookingHelp=booking?`Choose a ${e(booking.resourceLabel.toLowerCase())} and an assignee from your team. Overlapping assignments are refused.`:'Technicians are the shop’s people, including those invited who have not yet signed in. Overlapping bays or technicians are refused.'
+ const book=human(actor)?box('Book in a visit',form('job.book',field(booking?.requestLabel??'Repair request','title','text',prefill.title,'required')+`<div class="fields">${resource}${select(booking?.assigneeLabel??'Technician','technicianId',people,chosen)}${field('Start (with timezone)','startAt','text',prefill.startAt,`required placeholder="${e(example)}"`)}${field('End (with timezone)','endAt','text',prefill.endAt,'required')}</div><p class="muted">${bookingHelp} Use ISO times with a UTC offset, such as ${e(example)}. Times are shown in this browser’s timezone.</p>`,'Book visit',{assetId:a.id,version:a.version}),{id:'book'}):''
  return {title:a.label,subtitle:`${join(a.customerName,a.identifier,a.customerEmail)}`,body:`<div class="grid"><div class="col">${assetDetails(a)}${human(actor)?assetEdit(a):''}${box('Every visit',`${visits}<p class="card-foot"><a href="/api/mallet/assets/${e(a.id)}/history.csv">Download service history CSV</a></p>`)}${erase}</div><div class="col">${book}</div></div>`}
 }

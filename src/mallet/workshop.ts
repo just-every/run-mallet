@@ -136,6 +136,19 @@ export function assetHistory(s: State, assetId: string) {
   return { asset, jobs, estimates: rows(s, 'estimate').filter(e => ids.has(e.jobId)), invoices: rows(s, 'invoice').filter(i => ids.has(i.jobId)), events: rows(s, 'event').filter(e => e.assetId === asset.id || ids.has(e.jobId)).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id)) }
 }
 const csvCell = (value: unknown) => { const raw = String(value ?? ''), safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return `"${safe.replace(/"/g, '""')}"` }
+export function assetRegister(s: State, query = '') {
+  const term = query.trim().toLowerCase()
+  return rows(s, 'asset')
+    .filter(asset => !term || [asset.customerName, asset.label, asset.identifier, asset.category].some(value => String(value ?? '').toLowerCase().includes(term)))
+    .sort((a, b) => a.customerName.localeCompare(b.customerName) || a.label.localeCompare(b.label))
+}
+
+export function assetRegisterCsv(s: State, query: string, categoryLabel: string) {
+  const header = ['Customer', 'Asset', 'Identifier', categoryLabel, 'Visits']
+  const data = assetRegister(s, query).map(asset => [asset.customerName, asset.label, asset.identifier, asset.category, asset.visits?.length ?? 0])
+  return [header, ...data].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
+}
+
 export function assetHistoryCsv(s: State, assetId: string) {
   const history = assetHistory(s, assetId)
   return [['When', 'Asset', 'Identifier', 'Job', 'Event', 'Actor', 'Details'], ...history.events.map(e => [e.at, history.asset.label, history.asset.identifier, e.jobId ?? '', e.kind, e.actor.name, JSON.stringify(e.data)])].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'

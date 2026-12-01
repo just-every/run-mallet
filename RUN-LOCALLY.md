@@ -59,6 +59,22 @@ Keep that PATH in your current shell and use the same `npm exec` prefix on
 subsequent RER commands if the shell's Node is a different version. If the
 checkout's pins change, use the versions in `package.json`.
 
+If setup claims the owner and then ends with `Your application is running
+locally failed (Error)`, check whether the container leaves exited processes
+as zombies. The pinned RER waits for its temporary setup Worker and its
+children to be reaped. Launch the container with an init process (for example
+`docker run --init`), or in an existing Linux container with Tini installed,
+keep it running as a subreaper around the foreground launch:
+
+```sh
+tini -s -- npm exec --yes --package=node@22.20.0 -- rer dev --foreground
+```
+
+If your shell already has the pinned Node and pnpm, use
+`tini -s -- rer dev --foreground`. RER resumes with the saved local owner and
+port. For a healthy launch, look for `RER_READY`. The signed-in URL may also
+appear in the human-readable “Open your app” line, which is private too.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
