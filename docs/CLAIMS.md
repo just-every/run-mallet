@@ -7,7 +7,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | # | Claim | Clauses | Status |
 | --- | --- | --- | --- |
 | 1 | "Mallet checks cars in by VIN" | `INTAKE-003` done; `VEH-001` missing | partial |
-| 2 | "texts photo inspections for line-by-line approval" | `DVI-002` done; `DVI-003` partial; `MSG-001` missing; `EST-003` done; `ESTIMATE-001` partial | partial |
+| 2 | "emails photo inspections for line-by-line approval" | `DVI-002` done; `DVI-003` partial; `EST-003` done | partial |
 | 3 | "orders parts" | `BUY-002` done | done |
 | 4 | "runs the technician board" | `FLOW-001` partial | partial |
 | 5 | "takes payment" | `PAY-003` missing | missing |
@@ -15,7 +15,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 7 | "100% free, open source" | `OPEN-001` done | done |
 | 8 | "alternative to Tekmetric, Shopmonkey and Mitchell 1 Manager SE" | `MOVE-001` missing; `MOVE-002` missing; `MOVE-003` missing | missing |
 | 9 | RO 4127 · VIN decoded · 62,100 mi | `VEH-001` missing; `VEH-002` done | partial |
-| 10 | Inspection · 2 red, 3 yellow · texted to Dana Brooks | `DVI-001` done; `DVI-003` partial; `MSG-001` missing | partial |
+| 10 | Inspection · 2 red, 3 yellow · emailed to Dana Brooks | `DVI-001` done; `DVI-003` partial | partial |
 | 11 | Front brakes approved · cabin filter declined → due at 67,000 mi | `ESTIMATE-001` partial; `EST-005` done | partial |
 | 12 | Pads backordered at Worldpac → PartsTech +$8.40 · Dana re-approved 10:05 | `ADV-004` missing; `BUY-003` missing; `BUY-005` missing; `ESTIMATE-001` partial | partial |
 | 13 | Bay 3 · Luis Romero · 2.4 hrs sold · promise 5:00 pm · ready 4:10 | `WORKSHOP-001` partial; `FLOW-001` partial; `FLOW-002` done | partial |
@@ -27,7 +27,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 19 | RO card: mileage in, last visit, "6 visits · 5 imported from Tekmetric" | `WORKSHOP-001` partial; `VEH-002` done; `MOVE-001` missing | partial |
 | 20 | "Luis inspects 39 points on a tablet" | `DVI-001` done | done |
 | 21 | "Every red and yellow item carries a measurement and a photo" | `DVI-001` done; `DVI-002` done | done |
-| 22 | Inspection texted, "Delivered 9:12 · opened 9:19" | `DVI-003` partial; `MSG-001` missing | partial |
+| 22 | Inspection emailed, "Delivered 9:12 · opened 9:19" | `DVI-003` partial | partial |
 | 23 | "The agent prices what Luis found" | `ADV-001` partial; `AGENT-001` partial | partial |
 | 24 | MOTOR labor times (1.6 + 0.8 hrs) | `GUIDE-001` missing | missing |
 | 25 | "Checked by Kayla Ortiz" before it goes out | `ESTIMATE-001` partial; `AGENT-001` partial | partial |

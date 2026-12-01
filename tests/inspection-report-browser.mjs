@@ -3,7 +3,7 @@ import {mkdir,readFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
 import {chromium} from '@playwright/test'
-import {assetInput,installation} from './harness.mjs'
+import {archive,assetInput,installation,restore} from './harness.mjs'
 import {prepareReport,reportDeliveryEvents,refuseReportBytes} from './support/inspection-report-journey.mjs'
 export async function inspectionReportBrowser(){
  const h=await installation({network:true,secureNetwork:true,assets:true});let browser
@@ -85,7 +85,13 @@ export async function inspectionDecisionBrowser(){
    assert.equal((await submitted).status(),status)
   }
   await review(ready)
+  const reports=(await h.state()).records.inspectionReport
+  const reviewed=reports.find(report=>report.jobId===ready.job.id&&report.id!==partial.id)
+  await h.command('inspectionReport.send',{reportId:reviewed.id,operationId:randomUUID(),to:'unrelated@example.test',consent:true,consentEvidence:'Requested at the shop.',collectDecision:true},{status:422})
+  const readOnly=await h.command('diagnosisLink.create',{jobId:ready.job.id,reportId:reviewed.id})
+  assert.equal((await h.request(new URL(readOnly.url).pathname+'/decision',{as:'',method:'POST'})).status,404)
   const url=await email(ready)
+  assert.equal((await h.request(new URL(url).pathname+'/decision',{as:'',method:'POST',headers:{origin:'https://another-shop.example.test'}})).status,403)
   await phone.goto(url)
   assert.match(await phone.locator('main').innerText(),/Pad thickness: 2.5 mm/)
   assert.ok(await phone.locator('img[alt^="Reviewed inspection"]').evaluate(img=>img.complete&&img.naturalWidth>0),'The reviewed photo loads on the phone')
@@ -94,13 +100,17 @@ export async function inspectionDecisionBrowser(){
   const before=await h.state()
   assert.equal(before.records.estimate.find(q=>q.id===ready.quote.id).authorisation,null)
   await submit(200)
-  assert.match(await phone.locator('main').innerText(),/Signed by Dana Brooks[\s\S]*Approved\s+Brake pads[\s\S]*Declined\s+Cabin air filter/)
+  const customerReceipt=await phone.locator('main').innerText()
+  assert.match(customerReceipt,/Signed by Dana Brooks[\s\S]*Approved\s+Brake pads[\s\S]*Declined\s+Cabin air filter/)
+  assert.ok(!customerReceipt.includes(ready.asset.customerEmail),'The public receipt preserves the report’s contact privacy')
   await openJob(ready)
   const approvalPanel=owner.locator('#approval-links')
   assert.match(await approvalPanel.innerText(),/Signed by Dana Brooks/)
-  const receipt=await h.api(await approvalPanel.getByRole('link',{name:'Signed receipt'}).getAttribute('href'))
+  const receiptPath=await approvalPanel.getByRole('link',{name:'Signed receipt'}).getAttribute('href')
+  const receipt=await h.api(receiptPath)
   const [brakes,filter]=ready.quote.revisions[0].lines
   assert.equal(receipt.receipt.revision,1)
+  assert.equal(receipt.receipt.email,ready.asset.customerEmail)
   assert.deepEqual(receipt.receipt.approved.map(line=>line.lineId),[brakes.id])
   assert.deepEqual(receipt.receipt.declined.map(line=>line.lineId),[filter.id])
   assert.deepEqual((await h.state()).records.estimate.find(q=>q.id===ready.quote.id).authorisation.lineIds,[brakes.id])
@@ -124,5 +134,11 @@ export async function inspectionDecisionBrowser(){
   const after=await h.state()
   assert.equal(after.records.estimate.find(q=>q.id===pending.quote.id).authorisation,null)
   assert.ok(after.records.approvalLink.filter(link=>link.jobId===pending.job.id).every(link=>!link.decision))
+  const backup=await archive(h),fresh=await installation({bindings:{OWNER_EMAIL:'replacement-owner@example.test'}})
+  try{
+   await restore(fresh,backup)
+   assert.deepEqual(await fresh.api(receiptPath),receipt,'The signed repair-order receipt survives recovery')
+   assert.equal((await fresh.request(new URL(url).pathname+'/decision',{as:'',method:'POST'})).status,404)
+  }finally{await fresh.close()}
  }finally{await browser?.close();await h.close()}
 }

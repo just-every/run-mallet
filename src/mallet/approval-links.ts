@@ -39,7 +39,7 @@ export function openInspectionDecision(c:Context,report:Row,parent:Row,delivery:
  if(!reviewed||reviewed.to.toLowerCase()!==delivery.to.toLowerCase()||!linkActive(parent,c.now))return
  const {estimate,rev}=reviewed
  const link=put(c.s,'approvalLink',{estimateId:estimate.id,jobId:report.jobId,revision:rev.n,totalCents:rev.totals.totalCents,to:delivery.to,
-  inspectionLinkId:parent.id,createdBy:who(c),createdAt:c.now,expiresAt:new Date(Math.min(Date.parse(parent.expiresAt),Date.parse(c.now)+7*86_400_000)).toISOString(),
+  inspectionLinkId:parent.id,createdBy:who(c),createdAt:c.now,expiresAt:new Date(Math.min(Date.parse(parent.expiresAt),Date.parse(parent.createdAt)+7*86_400_000)).toISOString(),
   delivery:{status:delivery.status,provider:delivery.provider,providerMessageId:delivery.providerMessageId,at:c.now},revokedAt:null,revokedBy:null,decision:null})
  event(c,'approvalLink.create',link.jobId,link.id,{estimateId:estimate.id,revision:rev.n,expiresAt:link.expiresAt,inspectionLinkId:parent.id})
  recordShare(c,estimate,link,delivery.status==='accepted'?`Reviewed inspection handed to ${delivery.provider}; delivery not confirmed`:'Reviewed inspection written to the development mail outbox; not sent')

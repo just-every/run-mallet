@@ -3,7 +3,7 @@ import { ro } from '../record'
 
 const stops = [
   { stage: 'Check-in', time: '7:41 am', lines: ['Key drop · mobile check-in', `VIN decoded · ${ro.milesIn}`] },
-  { stage: 'Inspect', time: '9:12 am', lines: ['2 red, 3 yellow', `Texted to ${ro.customer}`] },
+  { stage: 'Inspect', time: '9:12 am', lines: ['2 red, 3 yellow', `Emailed to ${ro.customer}`] },
   { stage: 'Approve', time: '9:24 am', lines: [<>Front brakes {ro.brakesFirst} <Tick /></>, 'Cabin filter declined'] },
   { stage: 'Parts', time: '9:41 am', lines: ['Pads backordered at Worldpac', <>PartsTech, re-approved 10:05 <Tick /></>], alert: true },
   { stage: 'Work', time: '1:40 pm', lines: [`Bay 3 · ${ro.tech}`, <>{ro.laborHours} hrs sold · ready 4:10 <Tick /></>] },

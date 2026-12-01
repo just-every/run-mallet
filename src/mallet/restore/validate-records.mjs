@@ -142,6 +142,7 @@ export async function validateRecords({ table, rejectIf, index }) {
   ['bookingWaitlist appointment','serviceId','bookingService'], ['waitlistOffer','entryId','bookingWaitlist'],
   ['waitlistOffer','appointmentId','appointment'], ['routingBlocker','caseId','routingCase']
  ]) await reference(kind,field,target,!['supplementOf','exportId','creditNoteId','warrantyId'].includes(field)&&!(kind==='stockRma'&&field==='stockUseId'))
+ await reference('approvalLink','inspectionLinkId','diagnosisLink',false,`AND ${j('jobId','target')}=${j('jobId')} AND ${j('reportId','target')} IS NOT NULL`)
  for (const [kind, allowed] of [ ['estimate',['draft','approved','sent','authorised','declined']], ['invoice',['draft','approved','exported']], ['proposal',['pending','approved']] ]) await check(kind,kind+'_status',`${type('status')} IS NOT 'text' OR ${j('status')} NOT IN (${sqlList(allowed)})`)
  await check('diagnosticResult','diagnostic_result_shape', requiredText(['sha256','adapter']) + ` OR ${type('raw')} IS NOT 'text' OR length(CAST(${j('raw')} AS BLOB))>65536 OR ${j('adapter')}<>'phonecheck-device-info' OR ${j('status')} NOT IN ('matched','quarantined') OR NOT json_valid(${j('raw')}) OR length(${j('sha256')})<>64`)
  await check('estimate','estimate_revisions',`${type('revisions')} IS NOT 'array' OR json_array_length(r.value,'$.revisions')<1 OR ${type('sent')} IS NOT 'array'`)

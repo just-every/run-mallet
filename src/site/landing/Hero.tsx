@@ -16,7 +16,7 @@ export function Hero() {
         <SiteHeader />
         <div className="hero-copy">
           <h1 id="hero-title">Full bays. Cars out on time.</h1>
-          <p className="hero-sub">Mallet checks cars in by VIN, texts photo inspections for line-by-line approval, orders parts, runs the technician board, takes payment and brings customers back.</p>
+          <p className="hero-sub">Mallet checks cars in by VIN, emails photo inspections for line-by-line approval, orders parts, runs the technician board, takes payment and brings customers back.</p>
           <p className="hero-alt">100% free, open source alternative to <strong>Tekmetric</strong>, <strong>Shopmonkey</strong> and <strong>Mitchell 1 Manager SE</strong></p>
           <Actions />
         </div>
@@ -27,7 +27,7 @@ export function Hero() {
           </li>
           <li className="hc hc-inspect">
             <span className="hc-thumb">{evidence.rotor}</span>
-            <span className="hc-text"><strong>Inspection · <em className="red">2 red</em>, <em className="amber">3 yellow</em></strong><span><Dot tone="red" /><Dot tone="amber" /> texted to {ro.customer}</span><span>9:12 am</span></span>
+            <span className="hc-text"><strong>Inspection · <em className="red">2 red</em>, <em className="amber">3 yellow</em></strong><span><Dot tone="red" /><Dot tone="amber" /> emailed to {ro.customer}</span><span>9:12 am</span></span>
           </li>
           <li className="hc hc-approve">
             <span className="hc-badge"><Done /></span>

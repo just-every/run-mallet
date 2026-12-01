@@ -45,7 +45,7 @@ export async function reportLinkView(request:Request,env:Bindings,s:State,link:R
  const report=rows(s,'inspectionReport').find(r=>r.id===link.reportId&&r.jobId===link.jobId)
  if(!report)return new Response('Not available',{status:404})
  const approval=rows(s,'approvalLink').find(row=>row.inspectionLinkId===link.id&&row.jobId===report.jobId)
- if(suffix==='/decision')return approval?approvalDecisionResponse(request,env,s,approval,base):new Response('Not available',{status:404,headers:{'cache-control':'no-store'}})
+ if(suffix==='/decision')return approval?approvalDecisionResponse(request,env,s,approval,{path:base,vehicle:report.vehicle,repair:report.repair}):new Response('Not available',{status:404,headers:{'cache-control':'no-store'}})
  const mediaMatch=suffix.match(/^\/media\/([^/]+)$/)
  if(mediaMatch){
   const selected=report.entries.flatMap((entry:any)=>entry.media).find((m:any)=>m.id===mediaMatch[1]);if(!selected)return new Response('Not available',{status:404})
