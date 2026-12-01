@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "7a0c6e527297a8b18b195d941e9d96864e55fc714bdff59f9bac1ace59b14db8",
+      "sha256": "e6848c0995ad9019d804d45fd2329e2bda8bff1319e1bf4e99a55a1f9c408e94",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -700,7 +700,7 @@
       "executable": false
     },
     "docs/people-and-agents.md": {
-      "sha256": "ff873bdae739e957d0754b9019b83bb183022f4f7938c43d091cd7cf408fc5e2",
+      "sha256": "0cd327a10d71a769cdfea20ba7b77686416dec90d70435c173a1cfdea17b70ae",
       "executable": false
     },
     "docs/performance.md": {
