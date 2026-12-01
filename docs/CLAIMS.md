@@ -37,7 +37,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 29 | "reprices the line" | `ESTIMATE-001` partial; `AGENT-001` partial | partial |
 | 30 | "checks Bay 3’s afternoon" | `AGENT-001` partial; `FLOW-002` done | partial |
 | 31 | Dana re-approves the revised estimate | `EST-003` done; `ESTIMATE-001` partial | partial |
-| 32 | Worldpac backorder, Morse Rd supplier via PartsTech, order approved, pads scanned to RO 4127 | `BUY-002` done; `BUY-003` missing; `BUY-005` missing; `PART-006` done | partial |
+| 32 | Worldpac backorder, staff-recorded Morse Rd supplier quote, PO approved, pads scanned to RO 4127 | `ADV-004` partial; `BUY-001` partial; `PART-006` done | partial |
 | 33 | "Customer promise changed: no" | `FLOW-002` done | done |
 | 34 | "Every car’s stage, promise and clock, live" | `FLOW-001` partial; `FLOW-002` done; `TIME-001` partial | partial |
 | 35 | "Technicians start and stop jobs from the bay" | `WORK-001` partial; `TIME-001` partial | partial |

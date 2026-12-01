@@ -2033,7 +2033,7 @@ Provider sandboxes, official-schema fakes, run-auth and seeded capacity runs rem
 | 29 | "reprices the line" | ESTIMATE-001, AGENT-001 |
 | 30 | "checks Bay 3’s afternoon" | AGENT-001, FLOW-002 |
 | 31 | Dana re-approves the revised estimate | EST-003, ESTIMATE-001 |
-| 32 | Worldpac backorder, Morse Rd supplier via PartsTech, order approved, pads scanned to RO 4127 | BUY-002, BUY-003, BUY-005, PART-006 |
+| 32 | Worldpac backorder, staff-recorded Morse Rd supplier quote, PO approved, pads scanned to RO 4127 | ADV-004, BUY-001, PART-006 |
 | 33 | "Customer promise changed: no" | FLOW-002 |
 | 34 | "Every car’s stage, promise and clock, live" | FLOW-001, FLOW-002, TIME-001 |
 | 35 | "Technicians start and stop jobs from the bay" | WORK-001, TIME-001 |

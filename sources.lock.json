@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "72fb2c4dd7ab308f89e0265b0dcf09685c23c349798caaae21721f2ab10287c6",
+      "sha256": "3344bb823b67d3697fcd5b5b6ee8ce99b350a1336d3347bca97289a730fb8742",
       "executable": false
     },
     "deploy-demo.json": {
@@ -628,7 +628,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f8a2015126e3b8f60f3a2390b437068d14b73ff27e882f7024d11aead269dd25",
+      "sha256": "879c7ca4e471f15cc65224979f6bef0f51f3a58dbc0cf5fc8714de5766db8e56",
       "executable": false
     },
     "docs/complete-a-repair.md": {
