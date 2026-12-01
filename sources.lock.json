@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "e6848c0995ad9019d804d45fd2329e2bda8bff1319e1bf4e99a55a1f9c408e94",
+      "sha256": "66f9db894e4e96563017f8a1bf1c3d88d02394f266496c275ddc5c65b6f5bd67",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -696,11 +696,11 @@
       "executable": false
     },
     "docs/operations.md": {
-      "sha256": "064bb0166bf3b22b33360cfbe4396c609f05ea6b89e9ea3ee7c236bdf7ef522a",
+      "sha256": "015aeb9edbe3aa82bbc40d97f5d065b6b7c232021dff1ed2204c9bbd47dbada3",
       "executable": false
     },
     "docs/people-and-agents.md": {
-      "sha256": "0cd327a10d71a769cdfea20ba7b77686416dec90d70435c173a1cfdea17b70ae",
+      "sha256": "7e69e8a77d59c246d41cd5436184c5f523406a5c413733f1e2fc6cca2fbc9082",
       "executable": false
     },
     "docs/performance.md": {
@@ -796,7 +796,7 @@
       "executable": false
     },
     "examples/atlas-robotics/README.md": {
-      "sha256": "1971af9df788935ebe5527fd09b421c57fe108d9d3f9bcfc6609e6d26baab9a8",
+      "sha256": "52fa76eb8dcf160705b0caf7792ea886cf83e19b53f2dc638b9b754b4fc8a170",
       "executable": false
     },
     "examples/atlas-robotics/register-settings.json": {
@@ -1296,7 +1296,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "721dbe35da8c3086e0cbcc97efcf5665c10522e8144e8e5875b8f0254ac964ac",
+      "sha256": "25295a9a61594a8bf7bf9b4a33b287f083bea9acc4c7fd34c712630de7f6b20b",
       "executable": false
     },
     "RELEASE.json": {

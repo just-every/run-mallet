@@ -51,7 +51,9 @@ The invoice file is a generic Mallet CSV: unit, subtotal, sales tax and total co
 
 Owners and admins manage jobs and approve estimates, dispatch plans and invoices. Members see their assigned jobs and record their authorized work, quality results, corrective-work evidence and technician sign-off. A different owner/admin makes the independent quality decision; agents cannot record or sign quality checks. Members cannot approve prices or export invoices. Only the owner can restore backups or erase assets.
 
-Open **People** in the app to invite a teammate and see their role and status. For automation, use Base's authenticated routes. Read the current operator list at `GET /auth/operators`; invite with `POST /auth/invite` and `{email,displayName,role:"member"}` (or `"admin"`). Change access through `POST /auth/operator/role` with `{operatorId,role}` and `POST /auth/operator/status` with `{operatorId,status:"active"}` or `"inactive"`. These require an authorized native session and Base's CSRF checks: use the app's exact origin, send its session cookie and the matching `Origin` header on mutations. Operator role limits still apply; a bearer agent key cannot manage people. See the [Base auth contract](src/modules/operator-auth/README.md#http-contract). Hosted invitations need configured mail. For a local member walkthrough, use a separate browser context and the documented local sign-in. [Invite your team](docs/people-and-agents.md#invite-your-team)
+Open **People** in the app to invite a teammate and see their role and status. Hosted invitations need configured mail. For a local member walkthrough, use a separate browser context and the documented local sign-in. [Invite your team](docs/people-and-agents.md#invite-your-team)
+
+For automation, use Base's authenticated operator list, invite, role and status routes. Mutations require a native session cookie and an `Origin` header that matches the app's exact origin. Operator role limits apply. [Base auth contract](src/modules/operator-auth/README.md#http-contract)
 
 In **Data & access** (`/app/data`), create a labelled preparation key and copy it once to your agent's private environment. Keys expire after 30 days and can be revoked there. An agent may read workshop state and prepare estimates, estimate revisions, dispatch proposals and invoice drafts. A person must decide them. Agents cannot share or authorize estimates, approve, record work, export, import, restore or erase. [docs/agent-commands.md](docs/agent-commands.md) gives payloads, versions and access boundaries.
 
@@ -66,7 +68,7 @@ rer dev --stop
 rer export --output exports/workshop.rer
 ```
 
-Keep the archive private. The owner can also download the full asset register CSV from **Customers**. For a complete data handoff, use the workshop archive. A browser download can inherit broader permissions. For a CLI restore, `rer import` accepts only a regular file you own with mode 0600, addressed by a path inside the checkout. Move the download into `exports/` and make it private first:
+Keep the archive private. The owner can also download the full asset register CSV from **Customers**. For a complete data handoff, use the workshop archive. A browser download can inherit broader permissions. For a CLI restore, `rer import` accepts only a regular file you own with mode 0600, addressed by a path inside the checkout. Move the download into `exports/` and set its permissions first.
 
 ```sh
 mkdir -p exports
@@ -74,7 +76,7 @@ mv ~/Downloads/workshop.rer exports/workshop.rer
 chmod 600 exports/workshop.rer
 ```
 
-To restore on another machine, get a fresh checkout at the recorded source revision with your company configuration. Run `rer install`, then put the archive and your latest trusted archive as its erasure journal in `exports/` with mode 0600. From that checkout:
+To restore on another machine, get a fresh checkout at the recorded source revision with your company configuration. Run `rer install`, then put the archive and your latest trusted archive as its erasure journal in `exports/` with mode 0600 before importing.
 
 ```sh
 rer import --input exports/workshop.rer --journal exports/latest-journal.rer --yes
@@ -82,7 +84,7 @@ rer setup
 rer dev
 ```
 
-A populated destination is refused. Use relative paths like `exports/workshop.rer` for `--input` and `--journal`: an absolute `--journal`, or any path with `..`, stops with `Path must be a contained checkout path without traversal`, and that message does not say which argument it refers to; a file that is not 0600 stops with `Input must be an owned regular private file (0600)`. Backups cover workshop records, approvals, invoices and retained import originals, excluding identity, sessions, agent keys and private settings. Confirm the destination's new owner at `/setup`. Recreate team access and provider configuration separately. The policy is [src/mallet/archive-policy.mjs](src/mallet/archive-policy.mjs); the full owner-only Base export/import HTTP handler is mounted at `/api/portability/*`. [docs/agent-commands.md](docs/agent-commands.md#backup-and-restore) lists that protocol.
+A populated destination is refused. Use paths relative to the checkout for `--input` and `--journal`. [Path rules and errors](docs/backup-and-restore.md#restore-on-another-computer) Backups cover workshop records, approvals, invoices and retained import originals, excluding identity, sessions, agent keys and private settings. Confirm the destination's new owner at `/setup`. Recreate team access and provider configuration separately. The owner-only Base export and import handler is mounted at `/api/portability/*`. [Archive policy](src/mallet/archive-policy.mjs) · [HTTP protocol](docs/agent-commands.md#backup-and-restore)
 
 The owner can open an **unused** asset and type `ERASE` to erase it and affected imported personal data. Assets with visits retain their service and financial records in this release. An older backup still holds what you erased. Mallet refuses it when it has evidence of a later erasure. After erasing, download a fresh backup and restore from that one. Restoring an older backup together with the later one as its journal, `rer import --input exports/older.rer --journal exports/after-erasure.rer --yes`, exits 4 with `restore_refused` and reason `erasure_epoch` and restores nothing; the same older backup without `--journal` would be accepted and bring the erased data back, so do not import it. Keep only backups made after the latest erasure.
 

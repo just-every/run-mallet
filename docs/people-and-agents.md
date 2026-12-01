@@ -20,7 +20,7 @@ For local development, invite a synthetic address such as `nina@example.test`. D
 
 Before handing over access, sign in as the member and check that their assigned job appears in **Repair orders**, an unassigned job is unavailable, and that price approval and workshop exports are refused. A recovered installation needs fresh invitations. Historic assignments retain their old operator IDs. An owner can use the takeover action on the affected repair where supported, or assign fresh bookings to the new accounts. See [recovery](https://github.com/just-every/run-mallet/blob/main/docs/operations.md#recover-the-pre-update-shop-in-a-fresh-checkout).
 
-The same operations are available through Base's authenticated routes:
+The same operations are available through Base's authenticated routes.
 
 | Request | What it does |
 | --- | --- |

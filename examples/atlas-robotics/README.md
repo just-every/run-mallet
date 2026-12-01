@@ -4,7 +4,7 @@ Atlas is a fictional 120-person Berlin startup that ships warehouse robots. Its 
 
 ## Activate in a company checkout
 
-From the checkout root, follow [the usual setup](../../RUN-LOCALLY.md). Before the first setup or while the server is stopped, apply the two source settings:
+From the checkout root, follow [the usual setup](../../RUN-LOCALLY.md). Before the first setup or while the server is stopped, apply the two source settings.
 
 ```sh
 cp examples/atlas-robotics/branding.json src/branding.json
@@ -16,7 +16,7 @@ The branding file supplies setup's application-name and color defaults. Commit t
 
 ## Publish the customer workflow
 
-As owner, visit **Customer intake forms** from a repair's **Condition & custody** page and open the template editor at `/app/intake-templates`. Use [intake-template.json](intake-template.json) for the name and terms, select **Device**, leave the fee at zero under the example support agreement, and enter this custom field:
+As owner, visit **Customer intake forms** from a repair's **Condition & custody** page and open the template editor at `/app/intake-templates`. Use [intake-template.json](intake-template.json) for the name and terms, select **Device**, leave the fee at zero under the example support agreement, and enter the required custom field below.
 
 ```text
 isolation_contact | Warehouse contact for battery isolation and handoff | required

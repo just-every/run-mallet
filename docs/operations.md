@@ -12,7 +12,7 @@ These steps operate on the local installation in this checkout. Use [Run locally
 
 ## Save a backup
 
-Pause shop activity and stop this installation's dev or preview process before exporting so no writes race the backup. In a foreground terminal, use Ctrl-C. If a detached stop reports an error, repeat it with `--json` and confirm the saved loopback address no longer responds before continuing. In container rehearsals with a process reaper, keep it attached using `rer dev --foreground` so it stays available for the life of the server. Record the source revision (`git rev-parse HEAD`), any local source changes, and the backup date together outside the served app, then run from the checkout root:
+Pause shop activity and stop this installation's dev or preview process before exporting so no writes race the backup. In a foreground terminal, use Ctrl-C. If a detached stop reports an error, repeat it with `--json` and confirm the saved loopback address no longer responds before continuing. In container rehearsals with a process reaper, keep it attached using `rer dev --foreground` so it stays available for the life of the server. Record the source revision (`git rev-parse HEAD`), any local source changes, and the backup date together outside the served app, then export from the checkout root.
 
 ```sh
 rer export --output exports/pre-update.rer
@@ -35,13 +35,13 @@ After an erasure, take a new backup and use that instead of an older one. DATA-0
    rer dev
    ```
 
-3. Repeated setup keeps the saved owner, data and private settings, and applies the declared migrations. Open the printed `RER_OPEN` link privately on this computer. Check health/readiness, representative repair history, mileage and declined work, exact approvals, saved invoice downloads and import custody before resuming shop activity. Compare product record counts with the pre-update archive, allowing only the release's documented migrations. Compare inspection finding/variant/chunk counts and open the retained original and prepared versions; incomplete uploads remain resumable.
+3. Repeated setup keeps the saved owner, data and private settings, and applies the declared migrations. Open the printed `RER_OPEN` link privately on this computer. Check health/readiness, representative repair history, mileage and declined work, exact approvals, saved invoice downloads and import custody before resuming shop activity. Compare product record counts with the pre-update archive, accounting for the release's documented migrations and new audit records created during verification. Compare inspection finding/variant/chunk counts and open the retained original and prepared versions; incomplete uploads remain resumable.
 
 The update keeps the existing owner and accounts. Do not reset the installation, clear database state, rewrite migration history or replace private settings to make an update pass. Setup refusals identify the required repair; follow that repair without discarding shop data. Keep the pre-update backup and source revision until the update is accepted. Review any work recorded after the backup separately before choosing recovery.
 
 ## Update a copy with business changes
 
-Keep your business changes on a company branch that shares Git history with the seed. If `origin` is your company's repository, fetch Mallet releases with a separate remote. Run the following once from your company checkout:
+Keep your business changes on a company branch that shares Git history with the seed. If `origin` is your company's repository, fetch Mallet releases with a separate remote. Set up the remote once from your company checkout.
 
 ```sh
 git remote add upstream https://github.com/just-every/run-mallet.git
@@ -50,7 +50,7 @@ git fetch upstream --tags
 
 Before each upgrade, read [CHANGELOG.md](../CHANGELOG.md), stop the app, save a pre-update archive and commit the intended business changes. Keep the company commit ID, the seed version it was based on and the archive together. Store private settings separately. If local setup changed `src/branding.json`, preserve the intended branding in your adaptation before cleaning up the working tree.
 
-Try the merge on a rehearsal branch in a separate directory. The commands use `v0.1.1` as an example target and assume the current branch contains your company changes:
+Try the merge on a rehearsal branch in a separate directory. The commands use `v0.1.1` as an example target and assume the current branch contains your company changes.
 
 ```sh
 git fetch upstream --tags

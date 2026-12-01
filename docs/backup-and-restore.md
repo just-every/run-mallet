@@ -2,13 +2,13 @@ A Mallet workshop archive holds portable product data and restores it into a fre
 
 ## What a backup holds
 
-A backup holds your workshop records: assets, jobs, estimates and their frozen approvals, authorizations, recorded work, invoices and their saved CSVs, the original files from any move-in, and private inspection findings, original/shared photo and video bytes, provenance and resumable upload chunks. It leaves out sign-in identities, sessions, agent keys, customer access links, private settings and temporary unlock material. For an adapted installation, retain the exact source commit and business configuration alongside the private archive. Published intake templates are workshop records. Source settings like the brand and the register field label come from the checkout. [Recovery inventory and steps](https://github.com/just-every/run-mallet/blob/main/docs/operations.md#recover-the-pre-update-shop-in-a-fresh-checkout)
+Workshop records include assets, jobs, estimates and their frozen approvals, authorizations, recorded work, invoices and their saved CSVs, the original files from any move-in, and private inspection findings, original/shared photo and video bytes, provenance and resumable upload chunks. It leaves out sign-in identities, sessions, agent keys, customer access links, private settings and temporary unlock material. For an adapted installation, retain the exact source commit and business configuration alongside the private archive. Published intake templates are workshop records. Source settings like the brand and the register field label come from the checkout. [Recovery inventory and steps](https://github.com/just-every/run-mallet/blob/main/docs/operations.md#recover-the-pre-update-shop-in-a-fresh-checkout)
 
 The `.rer` file is newline-delimited JSON. The opening manifest lists the included tables, row counts, objects and payloads. The following parts carry rows and original bytes, and the closing record carries checksums. For a data handoff, give the receiving team the intact archive and the recorded source revision. Use `rer export --json` to capture the inventory and integrity result, and confirm it by restoring and re-exporting from an empty checkout. Keep all of this private because the archive contains customer details.
 
 ## Download a backup
 
-The owner can download one at any time from **Data & access**: press **Download workshop backup**. You get `workshop.rer`. Your browser chooses where to save it and may use broader file permissions. Before you can import it, move it into the folder's `exports/` directory and make it private:
+The owner can open **Data & access → Download workshop backup** to save `workshop.rer`. Your browser chooses where to save it and may use broader file permissions. Before you can import it, move it into the folder's `exports/` directory and set its permissions.
 
 ```sh
 mkdir -p exports
@@ -29,7 +29,7 @@ Restore goes into an empty installation, so nothing already there is overwritten
 
 1. Obtain a fresh checkout at the saved source revision, including business settings. Keep the original installation available.
 2. Run `rer install` in the destination. Put the archive and the latest trusted archive to use as its erasure journal in `exports/`, both with mode 0600. If your backup is the latest trusted archive, use its path for both flags. Git ignores the default `exports/` directory.
-3. Import, set up the destination owner and start the app:
+3. Import, set up the destination owner and start the app.
 
 ```sh
 rer import --input exports/workshop.rer --journal exports/latest-journal.rer --yes
@@ -49,7 +49,7 @@ A vehicle with visits keeps its service and financial history.
 
 ## Backups made before an erasure
 
-An older backup still contains what you erased. Mallet refuses it when the destination has evidence of a later erasure. After erasing, download a fresh backup and restore from that one: it holds everything the workshop kept, without the erased asset.
+An older backup still contains what you erased. Mallet refuses it when the destination has evidence of a later erasure. After erasing, download a fresh backup and restore the records that the workshop kept.
 
 If you try the older backup with the later one as its erasure journal, the import stops and restores nothing:
 
