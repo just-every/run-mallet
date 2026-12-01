@@ -1,6 +1,7 @@
 {
-  "version": "0.1.0",
-  "publicReleaseNotes": "First release of Mallet, with a hosted demo and setup for a Business with or without a mail provider.",
+  "version": "0.1.1",
+  "previousVersion": "0.1.0",
+  "publicReleaseNotes": "Finish owner setup and open the Shop Board before deciding sales tax. New estimates and invoices wait for a saved policy. Company agent sign-in requires a bound Business. Includes the current Run Edit Run CLI.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",
