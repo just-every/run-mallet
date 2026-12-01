@@ -1,4 +1,4 @@
-How the move-in kit is wired into Mallet, for anyone changing or reviewing it. Owners moving in need only [Move in from RepairShopr](/docs/move-in).
+How the move-in kit is wired into Mallet, for anyone changing or reviewing it. Owners moving in can follow [the move-in guide](/docs/move-in).
 
 ## Server integration
 
@@ -7,10 +7,12 @@ Import `src/mallet/imports/index.ts`. All entry points are server-only:
 ```ts
 type ImportActor = { id: string; name: string; role: string }
 type ImportAuthority = { sql: string; params: any[] }
-type SnapshotInput = { customers: object; assets: object }
+type ImportInput =
+  | { customers: object; assets: object }
+  | { source: 'tekmetric'; csvBase64: string }
 
-preview(db, actor, input: SnapshotInput, authority)
-apply(db, actor, input: SnapshotInput & { fingerprint: string }, authority)
+preview(db, actor, input: ImportInput, authority)
+apply(db, actor, input: ImportInput & { fingerprint: string }, authority)
 journal(db, actor, jobId: string, authority)
 undo(db, actor, jobId: string, authority)
 portabilityCheckpoint(db) // Promise<D1Sql[]>
@@ -28,20 +30,20 @@ IDs have changed. That principal is an attribution key; it grants no authority.
 
 `preview` returns `{name,fingerprint,counts,diagnostics,links,plan}` and executes
 SELECT-only authorization fences. It creates no jobs or native rows. `apply`
-rebuilds the plan from the supplied snapshots and requires the exact reviewed
-fingerprint. A changed snapshot needs a new review. Jobs are idempotently keyed
+rebuilds the plan from the supplied files and requires the exact reviewed
+fingerprint. A changed file needs a new review. Jobs are idempotently keyed
 by that fingerprint. The kit is insert-only: it refuses to overwrite an existing
 native target, and changed data under an already imported source identity is a
 conflict. Identical apply requests return/resume the same job.
 
 `apply` and `undo` return a Base `ImportJob` with `id`, `fingerprint`, `state`,
 `checkpoint`, `total` and the remaining standard job binding fields. Each call
-processes one batch of up to ten **source entries**, including customer records.
+processes one batch of up to ten **source entries**, including separate Tekmetric contact and account entries.
 If state is `queued` or `applying`, repeat the same approved apply payload. If
 state is `undoing`, repeat undo. `journal` returns `{job,plan,originals,links}`.
 Undo uses Base's strict native edit checks: a changed version, any changed value,
 or a later native booking blocks reversal with `NATIVE_EDIT_CONFLICT`. Successful
-undo removes the imported assets and preserves the audit/original custody.
+undo removes the imported native records and preserves the audit/original custody.
 
 `erase` is restricted to the current owner and an unused asset (`visits: []`).
 The parent must also enforce its unused-asset business rules. Pass complete
@@ -69,11 +71,11 @@ public exports `d1Schema`, `d1ErasureSchema`, `d1StreamOriginSchema`,
 `d1RetirementSchema` and `d1ErasureProgressSchema`. The legacy stream receipt
 upgrade is unnecessary on this fresh installation.
 
-Native targets live in `mallet_records(kind,id,revision,value)` with kind `asset`.
+Native targets live in `mallet_records(kind,id,revision,value)`. RepairShopr owns the asset destination, and Tekmetric owns the customer destination for `customerAccount` and `contact`.
 The kit's opaque applied revision is bridged through
 `mallet_import_revisions(kind,id,import_revision,native_revision)` so native
 revisions remain integers. Exact guards cover the complete JSON value, native
-revision and kit marker. Native set guards count all assets in the destination.
+revision and kit marker. Native set guards count records of the destination’s supported kinds.
 The domain's existing row triggers advance `mallet_meta.version` on import and
 undo, as they do on ordinary native writes. Marker rows are removed when the
 native row is deleted. Include the native records, marker table and all `ik_*`

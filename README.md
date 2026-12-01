@@ -53,7 +53,7 @@ In **Data & access** (`/app/data`), create a labelled preparation key and copy i
 
 ## Move in, back up and erase
 
-**Move into Mallet** (`/app/move-in`) accepts saved RepairShopr customer and customer-asset API response snapshots. Preview the changes without writing, review the exact fingerprint, then apply. Keep the returned job ID to inspect its journal, retained originals and source links or undo it. Undo refuses to remove assets changed or booked since import. This moves the register; historical jobs, invoices and authorizations stay with the source system. See [docs/move-in.md](docs/move-in.md) for supported shapes and limits. No RepairShopr account credentials or live synchronization are needed.
+**Move into Mallet** (`/app/move-in`) accepts the Tekmetric Customers CSV and saved RepairShopr customer and asset responses. Review the exact fingerprint and approve it to apply. Keep the job ID to inspect the journal and original files or undo changes to untouched, unused records. Repair orders and financial history stay in the source system. See [the move-in guide](docs/move-in.md).
 
 The owner can use **Download workshop backup** in Data & access, or export locally:
 

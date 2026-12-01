@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -97,10 +97,11 @@ Core · published · **partial** · Cites BASE-AGENT-004, BASE-AGENT-005, BASE-A
 
 Core · published · **partial** · Cites BASE-INPUT-003, BASE-OPS-003, BASE-OPS-004 · Rules D-1, D-2, D-3
 
-**Requirement.** Saved RepairShopr customer and asset JSON snapshots use the Base import kit. Preview writes no business records; apply requires the reviewed fingerprint, retains originals, source links and a journal, and supports bounded continuation. Undo refuses changed or used records. MOVE-009 extends the existing register move to repair history.
+**Requirement.** Saved RepairShopr customer and asset JSON snapshots and Tekmetric Customers CSV use the Base import kit. Preview writes no business records; apply requires the reviewed fingerprint, retains originals, source links and a journal, and supports bounded continuation. Undo refuses changed or used records. MOVE-009 extends the existing register move to repair history.
 
 **Acceptance.**
 1. Upload customers and customer-assets API snapshots, preview and apply the fingerprint, replay, resume and undo; inspect originals and journal, and prove an asset used by a new visit survives undo.
+2. Upload a Tekmetric Customers CSV, check reviewed account and contact effects and row diagnostics, replay without duplicates, and prove a different installation cannot read the job.
 
 **Evidence.** `src/mallet/imports/service.ts`; `src/mallet/imports/snapshots.ts`; `tests/mallet.test.mjs`; "import undo preserves an asset once it has a native repair visit" compares the complete used asset and native visit across refused undo. These added assertions retain the current main judgment pending review.
 **Gap.** Not asserted in the old cited evidence: An asset with a native visit itself survives undo; Journal retains resumed batches. Asserted: Preview leaves the asset population absent; Exact reviewed import population; Apply replay has one job identity; Journal retains originals; Undo removes untouched assets.
@@ -1487,15 +1488,15 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-003 · Rules D-
 
 #### MOVE-001 — Tekmetric move-in
 
-Core · target · **missing** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-1, D-2, D-3 · Register R-9
+Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-1, D-2, D-3 · Register R-9
 
 **Requirement.** Read Tekmetric Customers Download CSV for the register, exported financial/parts reports and an authorized API JSON capture for available vehicles/ROs/decisions. Move the shop setup and stock under MOVE-013: canned jobs (Smart Jobs) with their labor, parts and fee lines, the parts pricing matrix, labor rates, shop fees (supplies, EPA/disposal), inspection templates, vendors with account numbers and inventory on hand with bins, quantities and cost, taken from authorized API capture where the shop’s API access exposes them, Tekmetric report exports otherwise. Obtain a vendor-assisted history/media archive for records neither route covers; the documented self-service export covers only the customer list. Retain exact source fields/IDs, report filters and snapshot time; a customer CSV alone never passes history acceptance.
 
 **Acceptance.**
 1. Import a real owner-authorized source capture spanning paid/open ROs, declined work, deposits and inspection media; reconcile customer populations beyond filtered customer reports, counts, dollars and attachment access; reproduce three Smart Jobs and one matrix-priced part with the source totals and reconcile inventory per SKU and bin as MOVE-013 requires.
 
-**Evidence.** None.
-**Gap.** Only RepairShopr register snapshots supported; no Tekmetric CSV/API/history/media importer or reconciled capture.
+**Evidence.** `src/mallet/imports/tekmetric.ts`; `tests/support/tekmetric-import-journey.mjs` checks the customer CSV upload, native accounts and contacts, replay, isolation, undo and erasure.
+**Gap.** The register CSV is covered with a synthetic fixture. Owner-authorized production capture, API and history/media ingestion, financial and stock reconciliation, shop setup and cutover remain unproved.
 
 #### MOVE-002 — Shopmonkey move-in
 

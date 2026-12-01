@@ -3,8 +3,10 @@ import type { D1Sql, ImportJob, ImportPlan, Json, RetainedOriginal } from '../..
 export type ImportActor = { id: string; name: string; role: string }
 /** Supplied by the authenticated handler; must consult the current session. */
 export type ImportAuthority = { sql: string; params: any[] }
-export type SnapshotInput = { customers: object; assets: object }
-export type ApplyInput = SnapshotInput & { fingerprint: string }
+export type SnapshotInput = { source?: 'repairshopr'; customers: object; assets: object }
+export type TekmetricInput = { source: 'tekmetric'; csvBase64: string }
+export type ImportInput = SnapshotInput | TekmetricInput
+export type ApplyInput = ImportInput & { fingerprint: string }
 export type SourceLink = {
   assetSourceId: string; customerSourceId: string; targetId: string
   assetSourceIdentity: string; customerSourceIdentity: string

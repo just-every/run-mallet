@@ -147,10 +147,11 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 #### IMPORT-001 — Reviewed register move
 
-**Requirement.** Saved RepairShopr customer and asset JSON snapshots use the Base import kit. Preview writes no business records; apply requires the reviewed fingerprint, retains originals, source links and a journal, and supports bounded continuation. Undo refuses changed or used records. MOVE-009 extends the existing register move to repair history.
+**Requirement.** Saved RepairShopr customer and asset JSON snapshots and Tekmetric Customers CSV use the Base import kit. Preview writes no business records; apply requires the reviewed fingerprint, retains originals, source links and a journal, and supports bounded continuation. Undo refuses changed or used records. MOVE-009 extends the existing register move to repair history.
 
 **Acceptance.**
 1. Upload customers and customer-assets API snapshots, preview and apply the fingerprint, replay, resume and undo; inspect originals and journal, and prove an asset used by a new visit survives undo.
+2. Upload a Tekmetric Customers CSV, check reviewed account and contact effects and row diagnostics, replay without duplicates, and prove a different installation cannot read the job.
 
 #### DATA-001 — Custody and erasure
 
@@ -2090,8 +2091,8 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 1 | 8 | 0 | 9 |
-| Target and push further | 22 | 80 | 59 | 161 |
-| All | 23 | 88 | 59 | 170 |
+| Target and push further | 22 | 81 | 58 | 161 |
+| All | 23 | 89 | 58 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2212,7 +2213,7 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | `API-002` | Webhooks and visible integration recovery | target | partial | `tests/mallet.test.mjs`; `tests/support/webhook-journey.mjs`; `tests/support/real-crank.mjs`; `docs/webhooks.md` | Identifier-event API slice only. Native staff integration settings and recovery screens and delegated operator rights remain unbuilt or unproved. The conservative owner-only endpoint approval, event disclosure and recovery policy awaits ct review. Complete per-sentence mutation and exact-SHA hosted proof remain pending; API-002 stays PARTIAL. |
 | `MOBILE-001` | Responsive staff and customer work | target | partial | `src/mallet/ui/common.ts`; `tests/browser-journey.mjs` | Existing core is exercised at both widths; target roles, media, approval/payment and accessibility journeys do not exist. |
 | `MOBILE-002` | Native iOS and Android workshop apps | target | missing |  | No native apps, mobile distribution, push or offline capture/sync. |
-| `MOVE-001` | Tekmetric move-in | target | missing |  | Only RepairShopr register snapshots supported; no Tekmetric CSV/API/history/media importer or reconciled capture. |
+| `MOVE-001` | Tekmetric move-in | target | partial | `src/mallet/imports/tekmetric.ts`; `tests/support/tekmetric-import-journey.mjs` checks the customer CSV upload, native accounts and contacts, replay, isolation, undo and erasure. | The register CSV is covered with a synthetic fixture. Owner-authorized production capture, API and history/media ingestion, financial and stock reconciliation, shop setup and cutover remain unproved. |
 | `MOVE-002` | Shopmonkey move-in | target | missing |  | No Shopmonkey XLS/XLSX/API importer or inspection/history capture. |
 | `MOVE-003` | Mitchell 1 Manager SE move-in | target | missing |  | No Manager SE database extractor, Followup.csv/PDF importer or schema/media mapping. |
 | `MOVE-004` | Shop-Ware move-in | target | missing |  | No Shop-Ware importer; complete vendor offboarding format/media access must be provisioned and validated. |

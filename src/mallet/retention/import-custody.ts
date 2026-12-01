@@ -1,12 +1,13 @@
 import type {Bindings} from '../../auth.server'
 import type {Actor,Authority} from '../auth'
-import {fail,type Row} from '../model'
-import {assetTargets} from '../imports/targets'
+import {fail,rows,type Row} from '../model'
+import {assetTargets,customerTargets} from '../imports/targets'
+import {tekmetric} from '../imports/sources'
 import {importContext,destination} from '../imports/context'
 import {journal} from '../imports/service'
 import {portabilityCheckpoint} from '../imports/portability'
 import {retireD1ImportCustody,type D1TargetAdapter} from '../../modules/import-kit/src/d1/index.ts'
-import {sqlGuard,type Snapshot} from './store'
+import {sqlGuard,write,type CustomerScope,type Snapshot} from './store'
 import {assertion} from '../media/storage'
 import type {Sql} from '../media/types'
 
@@ -28,6 +29,21 @@ export async function importJournals(env:Bindings,actor:Actor,authority:Authorit
  return result
 }
 
+export async function customerCsvRows(env:Bindings,actor:Actor,authority:Authority,accountIds:Set<string>){
+ // The installation's exact CSV can contain unrelated customer rows.
+ const owners=await env.DB.prepare(`SELECT DISTINCT p.job_id FROM ik_provenance p
+  WHERE p.destination=? AND p.target_kind='customerAccount' AND p.target_id IN (SELECT value FROM json_each(?)) ORDER BY p.job_id`)
+  .bind(tekmetric.destination,JSON.stringify([...accountIds])).all<{job_id:string}>()
+ const result=[]
+ for(const row of owners.results){
+  const {job,plan}=await journal(env.DB,actor,row.job_id,authority)
+  result.push({jobId:job.id,source:tekmetric.source,records:plan.entries
+   .filter(entry=>entry.effects.some(effect=>effect.targetKind==='customerAccount'&&accountIds.has(effect.targetId)))
+   .map(entry=>entry.source)})
+ }
+ return result
+}
+
 export async function retireProfile(env:Bindings,actor:Actor,authority:Authority,grant:Sql,snap:Snapshot,asset:Row,next:Row,queries:Sql[]){
  const originals=await importJournals(env,actor,authority,new Set([asset.id])),customerIds=new Set(originals.flatMap(j=>j.links.filter(l=>l.targetId===asset.id).map(l=>l.customerSourceId)))
  const context=importContext(env.DB,actor,authority)
@@ -44,4 +60,38 @@ export async function retireProfile(env:Bindings,actor:Actor,authority:Authority
   {sql:"DELETE FROM mallet_import_revisions WHERE kind='asset' AND id=?",params:[asset.id]},
   {sql:"UPDATE mallet_records SET value=?,revision=? WHERE kind='asset' AND id=?",params:[JSON.stringify(next),next.version,asset.id]},...queries,{sql:'DELETE FROM mallet_assert'}
  ],context,checkpoint)
+}
+
+export type CustomerImportTarget={kind:'contact'|'customerAccount';id:string}
+
+export async function customerImportTargets(env:Bindings,snap:Snapshot,scope:CustomerScope){
+ const otherAccounts=rows(snap.state,'customerAccount').filter(account=>!scope.accountIds.has(account.id))
+ const contacts=[...scope.contactIds].filter(id=>!otherAccounts.some(account=>account.contactIds?.includes(id)))
+ const {results}=await env.DB.prepare(`SELECT kind,id FROM mallet_import_revisions
+  WHERE (kind='contact' AND id IN (SELECT value FROM json_each(?)))
+     OR (kind='customerAccount' AND id IN (SELECT value FROM json_each(?)))
+  ORDER BY kind,id`).bind(JSON.stringify(contacts),JSON.stringify([...scope.accountIds])).all<CustomerImportTarget>()
+ return results
+}
+
+export async function retireCustomerImport(env:Bindings,actor:Actor,authority:Authority,grant:Sql,snap:Snapshot,target:CustomerImportTarget,next:Row,receipt:Row){
+ const context=importContext(env.DB,actor,authority,tekmetric.source)
+ context.authorization.predicate=()=>grant
+ context.storage.targets={
+  ...customerTargets,
+  matches(row,destination,kind,id){
+   if(row)return customerTargets.matches(row,destination,kind,id)
+   // The operational stub remains for financial and customer relationships.
+   return {sql:`NOT EXISTS(SELECT 1 FROM mallet_import_revisions WHERE kind=? AND id=?)
+    AND EXISTS(SELECT 1 FROM mallet_records WHERE kind=? AND id=? AND revision=? AND value=?)`,
+    params:[kind,id,kind,id,next.version,JSON.stringify(next)]}
+  },
+ }
+ return retireD1ImportCustody({target},[
+  sqlGuard(grant),
+  assertion('EXISTS(SELECT 1 FROM mallet_meta WHERE id=1 AND version=?)',[snap.state.version]),
+  assertion('EXISTS(SELECT 1 FROM mallet_retention_clock WHERE id=1 AND version=?)',[snap.mediaVersion]),
+  {sql:'DELETE FROM mallet_import_revisions WHERE kind=? AND id=?',params:[target.kind,target.id]},
+  write(target.kind,next),write('retentionReceipt',receipt),{sql:'DELETE FROM mallet_assert'},
+ ],context,await portabilityCheckpoint(env.DB))
 }

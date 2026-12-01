@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer'
 import {wooWebhook} from './woocommerce/webhook'
 import {wooCommand,wooView} from './woocommerce/service'
 import {balanceReminderReviews} from './balance-reminder-recovery'
@@ -166,12 +167,15 @@ const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
 const redirect=(path:string)=>new Response(null,{status:303,headers:{...headers,location:path}})
 const csv=(value:string,name:string)=>new Response(value,{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="${name}.csv"`}})
 const xlsx=(value:string,name:string)=>new Response(reportXlsx(value),{headers:{...headers,'content-type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','content-disposition':`attachment; filename="${name}.xlsx"`}})
-async function textBody(request:Request) {
- const reader=request.body?.getReader();if(!reader)return ''
+async function requestBytes(request:Request,limit=1024*1024) {
+ const reader=request.body?.getReader();if(!reader)return new Uint8Array()
  const chunks:Uint8Array[]=[];let length=0
- try {for(;;){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>1024*1024)throw new HttpError(413,'body_too_large');chunks.push(value)}}finally{await reader.cancel();reader.releaseLock()}
+ try {for(;;){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>limit)throw new HttpError(413,'body_too_large');chunks.push(value)}}finally{await reader.cancel();reader.releaseLock()}
  const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
- return new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+ return bytes
+}
+async function textBody(request:Request) {
+ return new TextDecoder('utf-8',{fatal:true}).decode(await requestBytes(request))
 }
 async function body(request:Request) {
  if(!request.headers.get('content-type')?.startsWith('application/json'))throw new HttpError(415,'json_required')
@@ -181,6 +185,16 @@ async function nativeForm(request:Request) {
  if(!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))throw new HttpError(415,'form_required')
  const data=new FormData();for(const [key,value] of new URLSearchParams(await textBody(request)))data.append(key,value)
  return data
+}
+async function tekmetricUpload(request:Request,contentType:string) {
+ const bytes=await requestBytes(request,imports.snapshotLimits.bytes+8192)
+ let data:FormData
+ try { data=await new Response(bytes,{headers:{'content-type':contentType}}).formData() }
+ catch { throw new imports.ImportError('IMPORT_CSV_FILE','Choose a Tekmetric Customers CSV.',400) }
+ const file=data.get('csvFile')
+ if(!file||typeof file==='string'||!file.size)throw new imports.ImportError('IMPORT_CSV_FILE','Choose a Tekmetric Customers CSV.',400)
+ if(file.size>imports.snapshotLimits.bytes)throw new imports.ImportError('IMPORT_LIMIT','The Tekmetric CSV must be at most 128 KiB.',400)
+ return {source:'tekmetric',csvBase64:Buffer.from(await file.arrayBuffer()).toString('base64')} as const
 }
 const withoutSubletCosts=(value:any)=>{if(!value||!('sublets' in value))return value;const {sublets,...rest}=value;return rest}
 function withoutFleetApproval(value:any):any {
@@ -376,10 +390,17 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
     return api?json(result):page('Import journal',importJournal(result),actor,200,{section:'move-in'})
    }
    if(request.method!=='POST')throw new HttpError(405,'post_required')
+   const contentType=request.headers.get('content-type')??''
+   if(!api && action==='preview' && contentType.startsWith('multipart/form-data;')) {
+    const input=await tekmetricUpload(request,contentType),result=await imports.preview(env.DB,actor,input,auth.authority)
+    return page('Review move-in',importPreview(input,result),actor,200,{section:'move-in'})
+   }
    const data=api?await body(request):Object.fromEntries(await nativeForm(request))
    if(action==='resume'){const result=await imports.resume(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
    if(action==='undo') {const result=await imports.undo(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
-   const input=api?data:{customers:JSON.parse(String(data.customers)),assets:JSON.parse(String(data.assets)),fingerprint:data.fingerprint}
+   const input=api?data:data.source==='tekmetric'
+    ?{source:'tekmetric' as const,csvBase64:String(data.csvBase64??''),fingerprint:data.fingerprint}
+    :{customers:JSON.parse(String(data.customers)),assets:JSON.parse(String(data.assets)),fingerprint:data.fingerprint}
    if(action==='preview'){const result=await imports.preview(env.DB,actor,input,auth.authority);return api?json(result):page('Review move-in',importPreview(input,result),actor,200,{section:'move-in'})}
    if(action==='apply') {if(!api && data.confirm!=='yes')throw new HttpError(400,'confirmation_required');const result=await imports.apply(env.DB,actor,input,auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
    throw new HttpError(404,'not_found')

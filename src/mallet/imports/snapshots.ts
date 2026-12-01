@@ -2,9 +2,10 @@ import { Buffer } from 'node:buffer'
 import { canonicalJson, sha256, type ImportMapping, type ImportPlan, type Json, type SourceArtifact, type SourceBundle, type SourceRecord } from '../../modules/import-kit/src/d1/index.ts'
 import { sourceIdentity } from '../../modules/import-kit/src/provenance/identity.ts'
 import { destination, mappingVersion, namespace } from './context.ts'
+import { repairshopr } from './sources.ts'
 import { reject, type SnapshotInput, type SnapshotObject, type SourceLink } from './types.ts'
 
-export const kitName = 'RepairShopr customer and asset snapshots'
+export const kitName = repairshopr.name
 export const missingCreatedAt = '1970-01-01T00:00:00.000Z'
 export const snapshotLimits = { records: 100, bytes: 128 * 1024, recordBytes: 16 * 1024 } as const
 export const assetId = (id: string) => `rs-${sha256(canonicalJson([namespace, 'asset', id])).slice(0, 32)}`

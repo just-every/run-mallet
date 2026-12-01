@@ -3,12 +3,12 @@ import type {Actor,Authority} from '../auth'
 import {text,rows} from '../model'
 import {commit,customerScope,write,type Snapshot} from './store'
 import {mediaInventory} from './plans'
-import {importJournals} from './import-custody'
+import {customerCsvRows,importJournals} from './import-custody'
 import {customerJobHistory} from './job-history'
 import type {Sql} from '../media/types'
 
 export async function customerExport(env:Bindings,actor:Actor,authority:Authority,grant:Sql,snap:Snapshot,input:any){
- const scope=customerScope(snap.state,text(input.customerId,'customerId')),media=await mediaInventory(env,scope),imports=await importJournals(env,actor,authority,scope.assetIds)
+ const scope=customerScope(snap.state,text(input.customerId,'customerId')),media=await mediaInventory(env,scope),imports=[...await importJournals(env,actor,authority,scope.assetIds),...await customerCsvRows(env,actor,authority,scope.accountIds)]
  const owned=new Set([...scope.accountIds,...scope.contactIds,...scope.assetIds,...scope.jobIds])
  const records:Record<string,any[]>={}
  // Follow explicit ownership references only. A price template used by this

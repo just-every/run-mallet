@@ -1,8 +1,16 @@
-Bring your customer and asset register across from RepairShopr without retyping it. You save two lists from RepairShopr, Mallet shows you exactly what it will add, and nothing changes until you approve that exact plan. You can undo it afterwards.
+## Tekmetric Customers CSV
 
-Move-in brings the register: customers and their assets. Past tickets, appointments, estimates, invoices and payments stay in RepairShopr. Mallet makes no call to RepairShopr and never needs your RepairShopr password or API key.
+In Tekmetric, open **Customers** and choose **Download CSV**. In Mallet, open **Move in**, select the unedited file under **Tekmetric customer list**, and click **Preview Tekmetric import**. Review the accounts, contacts and any reported rows, then approve the displayed fingerprint and apply. If the journal shows more work, click **Continue approved import**. Find the imported records under **Customers → Customer accounts**. [Tekmetric's export instructions and customer-list template](https://support.tekmetric.com/hc/en-us/articles/360041832613-Export-Submit-Customer-List)
 
-## Save the two lists
+The import creates one account and contact per customer. It maps names, company, phone, email and notes. Addresses, source dates and other columns remain in the private journal and exact CSV original. Vehicles, repair orders and other history require separate Tekmetric extracts. Communication consent and customer approval authority stay with the source.
+
+Each review accepts up to 100 customer rows and 128 KiB of UTF-8 CSV. For a larger register, make smaller CSVs with the same header. Reapplying the same file resumes or returns the same job. Mallet collapses identical rows and checks a source customer ID when present. Without an ID, Mallet uses the row contents as the identity. Review edited rows against existing accounts before submitting them in a different file. The journal can undo an import while its records are untouched and unused.
+
+## RepairShopr customer and asset snapshots
+
+The RepairShopr move-in brings customers and their assets. Past tickets, appointments, estimates, invoices and payments stay in RepairShopr. Mallet reads saved responses and never needs your RepairShopr password or API key.
+
+### Save the two lists
 
 Mallet reads the responses of two RepairShopr API endpoints, saved as JSON:
 
@@ -13,13 +21,13 @@ Save each response whole, including the outer object, not just the list inside i
 
 The source contract is RepairShopr's official [OpenAPI document](https://api-docs.repairshopr.com/swagger.json), checked on 16 October 2026, and its [API documentation](https://api-docs.repairshopr.com/).
 
-## 1. Preview the move
+### 1. Preview the move
 
 In Mallet, open **Move in** and paste the two responses into **Customers response JSON** and **Vehicles response JSON**. Press **Dry run — preview changes**.
 
 The dry run writes nothing. **Review this exact plan** shows how many source records were read, every asset that will be added with its customer, any rejected records, and notes on fields that do not map. It ends with a review fingerprint: a code that stands for exactly this plan.
 
-## 2. Apply the reviewed plan
+### 2. Apply the reviewed plan
 
 Tick **I approve this fingerprint and its listed changes.** and press **Apply reviewed import**. Mallet applies only the plan you reviewed; if either list has changed, it needs a fresh preview.
 
@@ -27,11 +35,11 @@ Large moves are applied in batches. The journal shows **Import progress**; if it
 
 Keep the import job ID the journal shows. **Read the journal or undo** on the **Move in** page opens that journal again by its ID.
 
-## 3. Undo, if you need to
+### 3. Undo, if you need to
 
 The journal's **Undo this import** removes the assets the move-in added. It refuses to remove an asset that has been changed or booked into a repair since the move-in, so work you have done in Mallet is never lost. The journal and the original files are kept.
 
-## Mapping and review
+### Mapping and review
 
 Every source ID and asset `customer_id` must be a positive safe integer. Asset
 `customer_id` resolves against the separate customer snapshot; a missing customer
