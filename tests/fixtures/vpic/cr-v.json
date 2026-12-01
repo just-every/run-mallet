@@ -1,0 +1,22 @@
+{
+  "Count": 1,
+  "Message": "Results returned successfully. NOTE: Any missing decoded values should be interpreted as NHTSA does not have data on the specific variable.",
+  "SearchCriteria": "VIN:5J6RW2H85KA000001",
+  "Results": [
+    {
+      "VIN": "5J6RW2H85KA000001",
+      "ModelYear": "2019",
+      "Make": "HONDA",
+      "Model": "CR-V",
+      "Trim": "EX",
+      "DriveType": "AWD/All-Wheel Drive",
+      "FuelTypePrimary": "Gasoline",
+      "DisplacementL": "1.5",
+      "EngineCylinders": "4",
+      "EngineConfiguration": "In-Line",
+      "EngineModel": "L15B7",
+      "ErrorCode": "1",
+      "ErrorText": "1 - Check Digit (9th position) does not calculate properly"
+    }
+  ]
+}

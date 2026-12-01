@@ -21,7 +21,7 @@ export function customers(state:any,actor:Actor,selected='vehicle') {
  const type=['vehicle','bicycle','equipment','device'].includes(selected)?selected:'vehicle'
  const assets=[...rows(state,'asset')].sort((a,b)=>a.customerName.localeCompare(b.customerName)||a.label.localeCompare(b.label))
  const list=assets.length?`<section class="card flush">${table(['Customer','Asset','Identifier','Visits'],assets.map(a=>[`<span class="strong">${e(a.customerName)}</span><small>${e(a.customerEmail)}</small>`,`<a class="strong" href="/app/assets/${e(a.id)}">${e(a.label)}</a><small>${e(assetTypeName(a))}</small>`,`<span class="mono">${e(a.identifier)}</span>`,`${a.visits?.length??0}`]),'register')}</section>`:box('Customers',empty('Your register of customers’ assets starts here.'))
- const add=human(actor)?box('New repair order',`<p class="muted">Step 1 of 2: add the customer’s asset. You book its visit on the next screen.</p>${assetTypePicker(type)}${form('asset.create',assetFormFields({},type),type==='vehicle'?'Add vehicle':'Add asset')}`,{id:'add'}):''
+ const add=human(actor)?box('New repair order',`<p class="muted">Step 1 of 2: add the customer’s asset. You book its visit on the next screen.</p>${assetTypePicker(type)}${type==='vehicle'?'<p><a href="/app/check-ins/vehicle">Register a vehicle by VIN</a></p>':''}${form('asset.create',assetFormFields({},type),type==='vehicle'?'Add vehicle':'Add asset')}`,{id:'add'}):''
  return `${actor.role==='owner'?'<p><a href="/app/accounts">Customer and fleet accounts</a></p>':''}<div class="grid wide-left"><div class="col">${list}</div><div class="col">${add}</div></div>`
 }
 

@@ -210,3 +210,5 @@ test('INTAKE-002: publish two templates, retain phone draft and retrieve origina
 test('INTAKE-003 / OPS-001: private after-hours request, exact diagnostic consent, advisor-confirmed match, duplicate refusal and recovery',()=>run(async h=>{const {checkInRecoveryJourney}=await import('./support/check-in-journey.mjs');await checkInRecoveryJourney(h)}))
 
 test('INTAKE-003: after-hours customer request, counter match and diagnostic-only booking at 1440/390',async()=>{const {checkInBrowser}=await import('./check-in-browser.mjs');await checkInBrowser()})
+
+test('VEH-001: advisor VIN review, corrected details and source readback, duplicate and manual check-in',async()=>{const {vinCheckInBrowser}=await import('./vin-check-in-browser.mjs');await vinCheckInBrowser()})

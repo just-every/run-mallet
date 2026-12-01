@@ -50,7 +50,7 @@ import {jurisdictionReport} from './tax'
 import {invoiceDocumentsPage} from './ui/invoice-documents'
 import {documentHtml,internalDocumentCommands} from './invoice-documents'
 import {sendInvoice} from './invoice-document-door'
-import {assetNativeInput} from './ui/asset-types'
+import {assetNativeInput,vehicleRegistrationPage} from './ui/asset-types'
 import {workshopPortabilityResponse} from './portability-door'
 import {timedMalletResponse} from './request-timing'
 import {loadRepairState} from './read-model/repair'
@@ -79,7 +79,7 @@ import {bookingResponse,revokeBookingLink} from './booking-door'
 import {internalBookingCommands} from './bookings'
 import {bookingStaff,bookingFormInput} from './ui/bookings'
 import {checkInResponse,createCheckInLink} from './check-in-door'
-import {internalCheckInCommands} from './check-in'
+import {checkInVehicle,internalCheckInCommands,reviewVin,reviewedVinDecode,type VinReview} from './check-in'
 import {checkInQueuePage,checkInFormInput} from './ui/check-in'
 import {internalRefundCommands} from './credits'
 import {refundDoor} from './refund-door'
@@ -388,6 +388,25 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    const data=path==='/app/actions'?formInput(await nativeForm(request)):await body(request),command=String(data.command),input=data.input??data
    if(command.startsWith('webhook.'))throw new HttpError(403,'webhook_door_required')
    submitted={command,input}
+   if(!isApi&&command==='checkin.registerVehicle'){
+    if(!human(actor))throw new HttpError(403,'manager_required')
+    const requestId=String(input.requestId??'')
+    const registration=(vehicle:any,review:VinReview,status=200)=>page('Register a vehicle',vehicleRegistrationPage(vehicle,requestId,review),actor,status,{section:'jobs'})
+    if(input.lookupVin==='yes'){
+     const review=await reviewVin(env,auth.authority,actor.id,input.identifier)
+     return registration({...input,identifier:review.vin??input.identifier,specifications:{...input.specifications,...review.specifications}},review)
+    }
+    let proof:string|undefined
+    try{
+     const vinDecode=await reviewedVinDecode(env,actor.id,input.identifier,input.vinReview)
+     if(vinDecode)proof=input.vinReview
+     const vehicle=await execute(env.DB,actor,command,{...input,requestId,vinDecode},auth.authority)
+     return redirect(requestId?'/app/check-ins#check-in-'+encodeURIComponent(requestId):'/app/assets/'+encodeURIComponent(vehicle.id))
+    }catch(error){
+     if(!(error instanceof MalletError)||error.code==='DUPLICATE_VIN')throw error
+     return registration(input,{message:error.message,proof},error.status)
+    }
+   }
    if(actor.assistantGrantId&&!command.startsWith('assistant.'))throw new HttpError(403,'assistant_scope_required')
    let result:any
    if(['connector.save','connector.revoke'].includes(command)&&actor.role==='owner'&&!auth.gate?.enrolled)throw new HttpError(403,'step_up_required','Enrol your own second factor before opening the credential door.')
@@ -612,6 +631,12 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(['/app/inventory','/app/inventory/count','/api/mallet/inventory'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');if(path.startsWith('/api/'))return json(stockReport(state));return page(path.endsWith('/count')?'Blind stock count':'Stock & receiving',path.endsWith('/count')?countPage():inventoryPage(state),actor,200,frame('inventory'))}
   if(path==='/app/time'){if(actor.role==='agent')throw new HttpError(403,'staff_required');return page('Time & attendance',`<div class="narrow">${timePanel(state,actor,(await operators(env.DB)).names)}</div>`,actor,200,frame('jobs'))}
   if(path==='/app/check-ins'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Counter & after-hours check-ins',checkInQueuePage(state,(await operators(env.DB)).list,actor),actor,200,frame('jobs'))}
+  if(path==='/app/check-ins/vehicle'){
+   if(!human(actor))throw new HttpError(403,'manager_required')
+   const requestId=url.searchParams.get('requestId')??'',checkIn=requestId?rows(state,'counterIntake').find(r=>r.id===requestId):null
+   if(requestId&&!checkIn)throw new HttpError(404,'not_found')
+   return page('Register a vehicle',vehicleRegistrationPage(checkIn?checkInVehicle(checkIn):{},requestId),actor,200,frame('jobs'))
+  }
   if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
   if(path==='/app/customers')return page('Customers',customers(state,actor,url.searchParams.get('type')??'vehicle'),actor,200,frame('customers',{subtitle:'Every customer’s asset and its visits.'}))
   if(path==='/app/approvals')return page('Approvals',(human(actor)?chasePage(state):'')+approvals(state),actor,200,frame('approvals',{subtitle:'Every price, dispatch plan and invoice a person approved, at its exact revision.'}))
@@ -662,6 +687,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    return redirect('/app/security?'+(code==='step_up_required'?'stepUp=1&':'')+'returnTo='+encodeURIComponent(back))
   }
   if(status===401)return redirect('/signin?returnTo='+encodeURIComponent(path))
+  if(error instanceof MalletError&&error.code==='DUPLICATE_VIN'){
+   const href='/app/assets/'+encodeURIComponent(error.details.assetId)
+   return page('VIN already on file',`<section class="card"><p>${e(error.message)} <a href="${href}">Open existing vehicle</a></p><p><a href="/app/check-ins">Return to check-in queue</a></p></section>`,actor,status,{section:'jobs'})
+  }
   const clashes=error instanceof MalletError&&error.code==='DISPATCH_CONFLICT'?error.details?.conflicts:null
   if(Array.isArray(clashes)&&submitted) {
    const {command,input}=submitted,names=(await operators(env.DB)).names

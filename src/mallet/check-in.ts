@@ -1,16 +1,70 @@
 import {createHash} from 'node:crypto'
-import {bump,choice,event,expectVersion,fail,find,integer,object,put,text,who,type Context,type Handler,type Row} from './model'
+import {boundedJson} from '@runeditrun/rer/modules/portability/http'
+import type {Bindings} from '../auth.server'
+import type {Authority} from './auth'
+import {assetByIdentifier,assetType,normalizedVin} from './asset-types'
+import {bump,choice,event,expectVersion,fail,find,integer,load,object,put,text,who,type Context,type Handler,type Row} from './model'
 import {current,estimates} from './estimates'
 import {lines,totals} from './money'
 import {configuredTax} from './tax'
 import {workshop} from './workshop'
 import {intakeDisclosures} from './intake-form-copy'
+import {open,seal} from './strong-auth/secret-box'
 
-export const checkInCommands=['checkin.issue','checkin.submit','checkin.confirm','checkin.revoke'] as const
-export const internalCheckInCommands=['checkin.submit']
+export const checkInCommands=['checkin.issue','checkin.submit','checkin.confirm','checkin.revoke','checkin.registerVehicle'] as const
+export const internalCheckInCommands=['checkin.submit','checkin.registerVehicle']
 export const CHECKIN_DIAGNOSTIC_CONSENT='I authorize only the exact diagnostic assessment and total shown here, subject to the advisor confirming this booking and diagnostic spend. Requested repairs, teardown and payment charges require separate authorization.'
 export const CHECKIN_ELECTRONIC_CONSENT='I agree to sign this check-in electronically and receive its printable queue receipt through this private link. This consent covers this check-in only.'
 const hash=(value:any)=>createHash('sha256').update(JSON.stringify(value)).digest('hex')
+
+const vinReviewPurpose='check-in-vpic-review'
+const maxDecodeBytes=32*1024
+const vpicText=(value:unknown,max=200)=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,max):''
+type VinDecode={provider:'NHTSA vPIC';vin:string;at:string;response:unknown}
+export type VinReview={message:string;vin?:string;specifications?:Record<string,string>;proof?:string}
+
+export async function reviewVin(env:Bindings,authority:Authority,operatorId:string,identifier:unknown):Promise<VinReview>{
+ const vin=normalizedVin(identifier)
+ if(!vin)return {message:'Enter a 17-character VIN using letters and numbers. You can also enter vehicle details manually.'}
+ if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${authority.sql})`).bind(...authority.params).first())fail('FORBIDDEN','A current advisor session is required.',null,403)
+ const existing=assetByIdentifier(await load(env.DB),vin)
+ if(existing&&assetType(existing)==='vehicle')fail('DUPLICATE_VIN','This VIN is already on file.',{assetId:existing.id})
+
+ const unavailable={message:'NHTSA vPIC could not decode this VIN. Enter the vehicle details manually or try the lookup again.'}
+ let response:any
+ try{
+  const result=await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`,{redirect:'manual',signal:AbortSignal.timeout(5000)})
+  if(!result.ok)return unavailable
+  response=await boundedJson(result,maxDecodeBytes)
+ }catch{return unavailable}
+ const decoded=Array.isArray(response?.Results)&&response.Results.length===1?response.Results[0]:null
+ if(!decoded||normalizedVin(decoded.VIN)!==vin)return unavailable
+
+ const value=(key:string)=>vpicText(decoded[key])
+ const liters=value('DisplacementL'),cylinders=value('EngineCylinders')
+ const engine=[liters&&`${liters} L`,cylinders&&`${cylinders} cylinders`,value('EngineConfiguration'),value('EngineModel')].filter(Boolean).join(' · ').slice(0,200)
+ const specifications=Object.fromEntries(Object.entries({year:value('ModelYear'),make:value('Make'),model:value('Model'),engine,trim:value('Trim'),drivetrain:value('DriveType'),fuel:value('FuelTypePrimary')}).filter(([,field])=>field))
+ if(!Object.keys(specifications).length)return unavailable
+ const decode:VinDecode={provider:'NHTSA vPIC',vin,at:new Date().toISOString(),response}
+ const warning=value('ErrorCode')!=='0'&&vpicText(decoded.ErrorText,1000)
+ return {vin,specifications,proof:await seal(env,vinReviewPurpose,operatorId,new TextEncoder().encode(JSON.stringify(decode))),message:warning?`NHTSA vPIC reported: ${warning} Verify the details before saving.`:'Review the NHTSA vPIC details and correct or complete them before saving.'}
+}
+
+export async function reviewedVinDecode(env:Bindings,operatorId:string,identifier:unknown,proof:unknown):Promise<VinDecode|undefined>{
+ if(!proof)return
+ try{
+  if(typeof proof!=='string'||proof.length>maxDecodeBytes*2)throw Error('Invalid review')
+  const decoded:VinDecode=JSON.parse(new TextDecoder().decode(await open(env,vinReviewPurpose,operatorId,proof)))
+  if(decoded.vin===normalizedVin(identifier))return decoded
+ }catch{/* A stale or invalid review can be repeated. */}
+ fail('VIN_REVIEW','Look up this VIN again before saving its decoded details.',null,400)
+}
+
+export function checkInVehicle(c:Row){
+ if(c.revoked||c.status!=='queued'||!c.submission)fail('CHECKIN_STATE','Choose a submitted check-in from the queue.')
+ return {customerName:c.submission.contactName,customerEmail:c.submission.email,identifier:c.submission.vehicleIdentifier}
+}
+
 function taxSnapshot(c:Context){
  const {currency,ratePercent,rateMillionths,partsTaxable,laborTaxable}=configuredTax(c.s)
  return {currency,ratePercent,rateMillionths,partsTaxable,laborTaxable}
@@ -61,7 +115,15 @@ function confirm(c:Context,row:Row,p:any){
 }
 export const checkIns:Handler=(c,command,p)=>{
  if(!(checkInCommands as readonly string[]).includes(command))return
- if(command!=='checkin.submit'&&!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only the owner or service advisor may issue, confirm or revoke check-ins.',null,403)
+ if(command!=='checkin.submit'&&!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only the owner or service advisor may manage check-ins.',null,403)
+ if(command==='checkin.registerVehicle'){
+  const identifier=normalizedVin(p.identifier)??text(p.identifier,'VIN or plate',100)
+  if(p.requestId&&checkInVehicle(find(c.s,'counterIntake',p.requestId)).identifier.toLowerCase()!==identifier.toLowerCase())fail('CHECKIN_VEHICLE','Use the identifier submitted for this check-in.')
+  const label=p.label?.trim()||[p.specifications?.year,p.specifications?.make,p.specifications?.model].map(value=>vpicText(value)).filter(Boolean).join(' ').slice(0,200)
+  const asset=workshop(c,'asset.create',{...p,identifier,label,assetType:'vehicle'})
+  if(p.vinDecode)asset.vinDecode=p.vinDecode
+  return asset
+ }
  if(command==='checkin.issue'){
   const template=find(c.s,'intakeTemplate',p.templateId);expectVersion(template,p.templateVersion)
   const snapshot=structuredClone(template.revisions.at(-1)),tax=taxSnapshot(c)
