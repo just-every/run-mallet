@@ -2,13 +2,13 @@ import {runtimeBindings,type Bindings} from '../auth.server'
 import {operatorMail} from '../mail.server.mjs'
 import {digest,originGuard} from './auth'
 import {load,rows} from './model'
-import {portalCookie,portalCookieName,portalRecords,portalToken,currentPortal} from './portal-session'
-import {portalSignIn,portalBilling} from './ui/portal'
+import {portalCookie,portalCookieName,portalRecords,portalRepairRecords,portalToken,currentPortal} from './portal-session'
+import {portalSignIn,portalBilling,portalRepairs} from './ui/portal'
 import {box,e,hidden} from './ui/common'
 import {page} from './ui/shell'
 const privateResponse=(r:Response)=>{r.headers.set('cache-control','no-store');r.headers.set('referrer-policy','same-origin');r.headers.set('x-robots-tag','noindex, nofollow');return r}
 const screen=async(title:string,body:string,status=200)=>privateResponse(await page(title,body,undefined,status))
-const unavailable=()=>screen('Customer sign-in needed',box('Billing unavailable','<p>Sign in with a current link. Only the current payer can view account billing.</p><p><a href="/portal">Customer sign-in</a></p>'),403)
+const unavailable=(repairs=false)=>screen('Customer sign-in needed',box(repairs?'Repairs unavailable':'Billing unavailable',`<p>Sign in with a current link. Only the current payer can view ${repairs?'account repairs':'account billing'}.</p><p><a href="/portal">Customer sign-in</a></p>`),403)
 async function input(request:Request){
  if(!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))return null
  const reader=request.body?.getReader();if(!reader)return new URLSearchParams()
@@ -31,8 +31,9 @@ async function sendSignIn(env:Bindings,email:string,now:number,window:number){
 export async function portalResponse(request:Request,original:Bindings,execution:Pick<ExecutionContext,'waitUntil'>):Promise<Response|null>{
  const url=new URL(request.url),path=url.pathname
  if(path!=='/portal'&&!path.startsWith('/portal/')&&!path.startsWith('/api/mallet/portal/'))return null
+ const repairs=path==='/portal/repairs'||path==='/api/mallet/portal/repairs'
  const env=runtimeBindings(original)
- try{originGuard(request,env)}catch{return unavailable()}
+ try{originGuard(request,env)}catch{return unavailable(repairs)}
  if(!['GET','HEAD','POST'].includes(request.method))return screen('Method unavailable','',405)
  if(request.method==='POST'){
   const form=await input(request);if(!form)return screen('Invalid request','',400)
@@ -45,7 +46,7 @@ export async function portalResponse(request:Request,original:Bindings,execution
    if(form.get('consent')!=='yes'||!email||email.length>254||!/^\S+@\S+\.\S+$/.test(email))return screen('Customer sign-in',portalSignIn(),400)
    const now=Date.now(),address=await digest(env.SESSION_SECRET+'portal-email:'+email),client=await digest(env.SESSION_SECRET+'portal-client:'+(request.headers.get('cf-connecting-ip')??'local')),window=Math.floor(now/3600000)
    const limits=await env.DB.batch<{count:number}>([address,client].map(key=>env.DB.prepare('INSERT INTO mallet_portal_requests(key,window,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET window=excluded.window,count=CASE WHEN mallet_portal_requests.window=excluded.window THEN mallet_portal_requests.count+1 ELSE 1 END RETURNING count').bind(key,window)))
-   const accepted=()=>screen('Check your email',box('Sign-in requested','<p>If this email belongs to a customer account, a one-time sign-in email is on its way. The link expires in 15 minutes. Only the current payer can view billing.</p>'))
+   const accepted=()=>screen('Check your email',box('Sign-in requested','<p>If this email belongs to a customer account, a one-time sign-in email is on its way. The link expires in 15 minutes. Only the current payer can view repairs and billing.</p>'))
    if(Number(limits[0].results[0].count)>3||Number(limits[1].results[0].count)>20)return accepted()
    // Finish the generic page before scheduling any account-dependent work.
    // The timer yields this fetch; waitUntil retains delivery after its response.
@@ -71,7 +72,12 @@ export async function portalResponse(request:Request,original:Bindings,execution
  }
  if(path==='/portal')return screen('Customer account',portalSignIn())
  const confirm=path.match(/^\/portal\/confirm\/([A-Za-z0-9_-]{43})$/)
- if(confirm)return screen('Confirm customer sign-in',box('Sign in to your account','<p>Continue only if you requested this email. Your account role is checked each time you view billing.</p><form method="post" action="'+e(path)+'">'+hidden('confirm','yes')+'<button>Confirm sign-in</button></form>'))
+ if(confirm)return screen('Confirm customer sign-in',box('Sign in to your account','<p>Continue only if you requested this email. Your account role is checked each time you view repairs or billing.</p><form method="post" action="'+e(path)+'">'+hidden('confirm','yes')+'<button>Confirm sign-in</button></form>'))
+ if(repairs){
+  const view=await portalRepairRecords(env,request)
+  if(!view)return path.startsWith('/api/')?privateResponse(Response.json({error:'payer_session_required'},{status:403})):unavailable(true)
+  return path.startsWith('/api/')?privateResponse(Response.json(view)):screen('Repairs and service history',portalRepairs(view))
+ }
  if(path==='/portal/billing'||path==='/api/mallet/portal/billing'){
   const view=await portalRecords(env,request)
   if(!view||'denied' in view)return path.startsWith('/api/')?privateResponse(Response.json({error:'payer_session_required'},{status:403})):unavailable()
