@@ -38,7 +38,8 @@ export function statusNoticePage(s:State,job:Row,query:string){
  const search=`<form method="get" action="${e(path)}#message-history">${field('Search message history','q','search',query,'maxlength="200"')}<button>Search</button></form>`
  const exportUrl=path+'/history.json'+(query?'?'+new URLSearchParams({q:query}):'')
  const localConsentIds=new Set(consents.filter(c=>c.localAuthority).map(c=>c.id))
- const outcomes=repairMessages(s,job.id,query).map(n=>messageItem(n,n.purpose==='repair-status'&&!localConsentIds.has(n.permission?.id))).join('')
+ const historicalOutreachIds=new Set(rows(s,'outreach').filter(r=>r.historical).map(r=>r.id))
+ const outcomes=repairMessages(s,job.id,query).map(n=>messageItem(n,n.purpose==='repair-status'?!localConsentIds.has(n.permission?.id):historicalOutreachIds.has(n.id))).join('')
  const history=search+`<p><a href="${e(exportUrl)}">Export message history (JSON)</a></p>`+(outcomes?'<ul class="list">'+outcomes+'</ul>':query?'<p>No matching messages for this repair.</p>':'<p>No approved messages for this repair.</p>')
  return `<div class="narrow"><p><a href="/app/jobs/${e(job.id)}">Back to repair</a></p>${box('Status email permission',(permission?'<ul class="list">'+permission+'</ul>':'')+'<details><summary>Record customer permission</summary>'+consentForm+'</details>')}${approval}${box('Message history',history,{id:'message-history'})}${box('Shop email templates',templates)}</div>`
 }

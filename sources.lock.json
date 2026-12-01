@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "40dae93dbbb23434a28dda8ff9e3b38fe3fbfe6fe0e3c4055e7a2a62d09b7fcc",
+      "sha256": "134166f3fce6494568b6d238f5afbbbc04754a763015091f3a3bc5f65f5c8152",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2152,7 +2152,7 @@
       "executable": false
     },
     "src/mallet/outreach-door.ts": {
-      "sha256": "710a6120d62adab6df006933057449f31e502d60854023a5b4f3436be25f07fa",
+      "sha256": "109bab8561f63699474180259345dfc1e60be90cf5e3083b9ec186ca93a078f0",
       "executable": false
     },
     "src/mallet/outreach-links.d.mts": {
@@ -2728,7 +2728,7 @@
       "executable": false
     },
     "src/mallet/ui/declined-outreach.ts": {
-      "sha256": "13b632dcdf2bba718b446dcbcc7ce7b43b7eaa993fa333cd5deda174aebd4223",
+      "sha256": "eb897b4082e5ed8ee635416fb40605dc4d56d285925e1b833bfd94843164bf36",
       "executable": false
     },
     "src/mallet/ui/declined-work-review.ts": {
@@ -2900,7 +2900,7 @@
       "executable": false
     },
     "src/mallet/ui/status-notices.ts": {
-      "sha256": "3c3083f9b39f089207531143a892a35e34a5a135e3736e362a5512d01f2cc048",
+      "sha256": "2aadf036752825079cb5cdf55796ac450b989f9d13925ec7f1f87d67e4706ba1",
       "executable": false
     },
     "src/mallet/ui/stock-trace.ts": {
@@ -5504,7 +5504,7 @@
       "executable": false
     },
     "tests/outreach-browser.mjs": {
-      "sha256": "51744a3fd88eea3ca5091f815568099174af2befef45d51956f7a14f8bff4e6b",
+      "sha256": "21fd3e73f7f5850b4cefe23ef354f1ab78d3003e68f8095e65dbfb1935898e69",
       "executable": false
     },
     "tests/pier-journey.mjs": {

@@ -1,4 +1,4 @@
-import {execute,rows,load,fail} from './model'
+import {execute,rows,load,fail,type State} from './model'
 import {digest,type Actor,type Authority} from './auth'
 import {runtimeBindings,type Bindings} from '../auth.server'
 import {operatorMail} from '../mail.server.mjs'
@@ -6,6 +6,15 @@ import {declinedOutreachSubject,outreachDue,outreachStop} from './outreach'
 import {shopTime} from './promise-zone'
 import {e} from './ui/common'
 const scheduler={id:'mallet-scheduler',name:'Scheduled reminders',role:'system' as const}
+export async function declinedOutreachState(env:Bindings,state:State){
+ const candidates=rows(state,'outreach').filter(r=>r.kind==='declined'&&['pending','claimed'].includes(r.status))
+ if(!candidates.length)return state
+ const ids=JSON.stringify(candidates.map(r=>r.id))
+ const {results}=await env.DB.prepare('SELECT outreach_id FROM mallet_outreach_authority WHERE outreach_id IN (SELECT value FROM json_each(?))').bind(ids).all<{outreach_id:string}>()
+ const local=new Set(results.map(r=>r.outreach_id))
+ const historical=new Set(candidates.filter(r=>!local.has(r.id)).map(r=>r.id))
+ return {...state,records:{...state.records,outreach:rows(state,'outreach').map(r=>historical.has(r.id)?{...r,historical:true}:r)}}
+}
 export async function outreachCommand(env:Bindings,actor:Actor,authority:Authority,command:string,input:any){
  let checked=authority
  if(command==='outreach.availability'||command==='outreach.schedule'&&input.kind==='declined'){
