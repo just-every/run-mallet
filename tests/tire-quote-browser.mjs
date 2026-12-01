@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {chromium, expect} from '@playwright/test'
-import {booking, installation} from './harness.mjs'
+import {archive, booking, installation, restore, run} from './harness.mjs'
 import {grantInput} from './support/governance-journey.mjs'
 
 export async function tireQuoteBrowser() {
@@ -9,6 +9,11 @@ export async function tireQuoteBrowser() {
  try {
   const asset=await h.command('asset.create',{customerName:'Cedar Fleet',label:'2019 Honda Civic',identifier:'CIVIC-19',assetType:'vehicle'})
   const {job}=await booking(h,{asset})
+  const otherAsset=await h.command('asset.create',{customerName:'Other shop customer',label:'Other shop vehicle',identifier:'OTHER-VEHICLE',assetType:'vehicle'})
+  const {job:otherJob}=await booking(h,{asset:otherAsset,startAt:'2026-10-19T10:00:00+10:00',endAt:'2026-10-19T11:00:00+10:00'})
+  // Named repair locations do not have a booking form in this seed.
+  const db=await h.mf.getD1Database('DB')
+  await db.prepare("UPDATE mallet_records SET value=json_set(value,'$.location',?) WHERE kind='job' AND id=?").bind('Another shop',otherJob.id).run()
   const bin=await h.command('stock.bin',{code:'Tire rack',barcode:'TIRE-RACK'})
   const remote=await h.command('stock.bin',{code:'Other shop tire rack',barcode:'OTHER-RACK'})
   await h.command('stock.location',{binId:remote.id,version:remote.version,location:'Another shop'})
@@ -22,6 +27,13 @@ export async function tireQuoteBrowser() {
   await receiveInto(good.sku,remote)
   const low=await receive('TIRE-U','Economy tire')
   await h.command('stock.catalog',{itemId:low.id,version:low.version,name:low.name,costCents:6500,sellCents:10000,tireFitment:{size:'225/45R17',loadIndex:95,speedRating:'U'}})
+  const otherTire=await h.command('stock.item',{sku:'OTHER-TIRE',name:'Other shop tire',unit:'each',barcode:'OTHER-TIRE'})
+  await receiveInto(otherTire.sku,remote)
+  const fitment={size:'225/45R17',loadIndex:94,speedRating:'V'}
+  const otherCatalog=await h.command('stock.catalog',{itemId:otherTire.id,version:otherTire.version,name:otherTire.name,costCents:8000,sellCents:12500,tireFitment:fitment})
+  const pack=await h.command('stock.item',{sku:'TIRE-PACK',name:'Tire pack',unit:'set',barcode:'TIRE-PACK'})
+  const invalidCatalog=await h.command('stock.catalog',{itemId:pack.id,version:pack.version,name:pack.name,costCents:8000,sellCents:12500,tireFitment:fitment},{status:409})
+  assert.equal(invalidCatalog.error,'TIRE_FITMENT')
   const advisor=await h.person('tire-advisor@example.test')
   await h.command('staff.grant',grantInput(advisor.id,'advisor'))
 
@@ -45,6 +57,9 @@ export async function tireQuoteBrowser() {
   await p.getByLabel('I confirm this owner account is ready to use.').check()
   await p.getByRole('button',{name:'Finish setup',exact:true}).click()
   await p.waitForURL('**/app')
+  const otherQuote=await h.command('estimate.prepare',{jobId:otherJob.id,version:otherJob.version,tireQuote:{
+   itemId:otherCatalog.id,itemVersion:otherCatalog.version,placard:fitment,quantity:4,installCents:2450,disposalCents:425,disposalTaxable:true,
+  }})
   await p.goto(h.origin+'/app/inventory/trace')
   const catalog=p.locator('section.card').filter({has:p.getByRole('heading',{name:'TIRE-XL · Touring tire',exact:true})})
   await catalog.getByText('Maintain catalog details',{exact:true}).click()
@@ -70,6 +85,13 @@ export async function tireQuoteBrowser() {
   }
   const before=await h.state()
   const lowForm=await openQuote(low.sku)
+  await expect(lowForm).not.toContainText(otherTire.sku)
+  await expect(lowForm).not.toContainText(otherAsset.label)
+  await expect(p.locator('main')).not.toContainText(otherTire.sku)
+  const staff=await h.api('/api/mallet/staff/state',undefined,{as:advisor.cookie})
+  assert.ok(!staff.records.estimate.some(q=>q.id===otherQuote.id))
+  const outside=await h.command('estimate.approve',{estimateId:otherQuote.id,version:otherQuote.version,revision:1},{as:advisor.cookie,status:403})
+  assert.equal(outside.error,'LOCATION_SCOPE')
   await p.setViewportSize({width:390,height:1000})
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Advisor tire quote fits a narrow viewport')
   await submit(lowForm.getByRole('button',{name:'Save tire quote'}),409)
@@ -109,7 +131,7 @@ export async function tireQuoteBrowser() {
    await expect(row).toContainText(price)
   }
   for(const amount of ['$615.00','$38.78','$653.78'])await expect(panel).toContainText(amount)
-  const persisted=(await h.state()).records,saved=persisted.estimate[0]
+  const persisted=(await h.state()).records,saved=persisted.estimate.find(q=>q.jobId===job.id)
   for(const kind of ['stockMovement','stockReservation'])assert.deepEqual(persisted[kind],stockBefore[kind])
   const rev=saved.revisions[0]
   assert.equal(rev.preparedBy.staffRole,'advisor')
@@ -123,15 +145,32 @@ export async function tireQuoteBrowser() {
   await h.command('stock.catalog',{itemId:good.id,version:2,name:good.name,costCents:8000,sellCents:13000})
   await p.goto(h.origin+'/app/jobs/'+job.id)
   await expect(panel).toContainText('$653.78')
-  await p.getByText('Revise tire quote',{exact:true}).click()
-  const revise=p.locator('form').filter({has:p.getByRole('button',{name:'Save tire quote',exact:true})})
+  await signIn(advisor.cookie)
+  const openRevision=async()=>{
+   await p.goto(h.origin+'/app/staff')
+   await p.getByText('Revise tire quote · Brake service · 2019 Honda Civic',{exact:true}).click()
+   return p.locator('details[open]').filter({hasText:'Revise tire quote · Brake service'}).locator('form')
+  }
+  const revise=await openRevision()
   await expect(revise.getByLabel('Minimum load index',{exact:true})).toHaveValue('92')
   await expect(revise.locator('select[name="tireStockSource"] option:checked')).toContainText('$130.00 each')
+  await revise.getByLabel('Installation per tire (USD)',{exact:true}).fill('1')
+  await submit(revise.getByRole('button',{name:'Save tire quote'}),403)
+  assert.deepEqual((await h.state()).records.estimate.find(q=>q.id===saved.id),saved)
+  await openRevision()
   await submit(revise.getByRole('button',{name:'Save tire quote'}),303)
-  await expect(panel).toContainText('$675.28')
-  const revised=(await h.state()).records.estimate[0]
+  await expect(p.locator('main')).toContainText('$675.28')
+  const final=(await h.state()).records,revised=final.estimate.find(q=>q.id===saved.id)
   assert.deepEqual(revised.revisions[0],rev)
   assert.deepEqual(revised.revisions[1].tireQuote,{...rev.tireQuote,itemVersion:3})
+  assert.deepEqual(revised.revisions[1].lines.map(line=>line.id),rev.lines.map(line=>line.id))
+  assert.equal(revised.revisions[1].preparedBy.staffRole,'advisor')
+  const backup=await archive(h)
+  await run(async fresh=>{
+   await restore(fresh,backup)
+   assert.deepEqual((await fresh.state()).records,final)
+   await fresh.state({as:advisor.cookie,status:401})
+  })
   assert.deepEqual(errors,[])
  } finally {
   await browser?.close()

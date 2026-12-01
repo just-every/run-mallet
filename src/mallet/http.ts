@@ -680,7 +680,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    const jobId=String(submitted.input.jobId)
    return page('Sublet work needs review',`<section class="card"><p>${e(error.message)}</p><p><a href="/app/jobs/${encodeURIComponent(jobId)}#sublets">Return to this repair’s sublet work</a></p></section>`,actor,status,{section:'jobs'})
   }
-  if(error instanceof MalletError&&['TIRE_FITMENT','STOCK_SHORTAGE','VERSION','INPUT'].includes(code)&&submitted?.input?.tireQuote&&submitted.input.jobId) {
+  if(error instanceof MalletError&&['TIRE_FITMENT','STOCK_SHORTAGE','VERSION','REVISION','INPUT','DISCOUNT_LIMIT','CONCURRENT_CHANGE'].includes(code)&&submitted?.input?.tireQuote&&submitted.input.jobId) {
    const back=actor?.staff?'/app/staff':'/app/jobs/'+encodeURIComponent(String(submitted.input.jobId))
    return page('Could not save the tire quote',`<section class="card"><p role="alert">${e(error.message)}</p><p><a href="${e(back)}">Return to the tire quote form</a></p></section>`,actor,status,{section:actor?.staff?'data':'jobs'})
   }

@@ -4,7 +4,7 @@ import {traceReport} from '../stock-trace'
 import {scanFields} from './inventory'
 
 function tireCatalogFields(fitment:any) {
- return `<fieldset><legend>Tire fitment</legend><div class="fields">${field('Tire size','tireSize','text',fitment?.size,'placeholder="225/45R17" maxlength="32"')}${field('Tire load index','tireLoadIndex','number',fitment?.loadIndex,'min="0" max="279" step="1"')}${field('Tire speed rating','tireSpeedRating','text',fitment?.speedRating,'placeholder="H" maxlength="3"')}</div><p class="muted">Enter all three ratings for a tire, or leave them blank for other parts.</p></fieldset>`
+ return `<fieldset><legend>Tire fitment</legend><div class="fields">${field('Tire size','tireSize','text',fitment?.size,'placeholder="225/45R17" maxlength="32"')}${field('Tire load index','tireLoadIndex','number',fitment?.loadIndex,'min="0" max="279" step="1"')}${field('Tire speed rating','tireSpeedRating','text',fitment?.speedRating,'placeholder="H" maxlength="3"')}</div><p class="muted">Enter all three ratings for tires stocked individually (unit “each”). Leave them blank for other parts.</p></fieldset>`
 }
 export function tracePage(state:any,q:string){
  const report=traceReport(state,q),items=rows(state,'stockItem'),name=(id:string)=>items.find(i=>i.id===id)?.name??'',bin=(id:string)=>rows(state,'stockBin').find(b=>b.id===id)?.code??''

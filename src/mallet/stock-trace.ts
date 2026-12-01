@@ -18,6 +18,9 @@ export function tireFitment(value:unknown, label:string):TireFitment {
 
 export const shopLocation=(row:Row)=>row.location??row.locationId??'shop'
 
+// Stock quantities are measured in the item's declared unit, so a pack cannot be priced as one tire.
+const stockUnitIsIndividual=(item:Row)=>['each','ea'].includes(String(item.unit??'').toLowerCase())
+
 function availableTires(s:State,itemId:string,location:string) {
  return rows(s,'stockBin').filter(bin=>shopLocation(bin)===location).reduce((total,bin)=>{
   return total+Math.max(0,Math.floor(stockBalance(s,itemId,bin.id).availableMilli/1000))
@@ -25,7 +28,7 @@ function availableTires(s:State,itemId:string,location:string) {
 }
 
 export function tireStock(s:State,location:string) {
- return rows(s,'stockItem').filter(item=>item.tireFitment).flatMap(item=>{
+ return rows(s,'stockItem').filter(item=>item.tireFitment&&stockUnitIsIndividual(item)).flatMap(item=>{
   const available=availableTires(s,item.id,location)
   const {id,version,sku,name,sellCents,tireFitment}=item
   return available?[{id,version,sku,name,sellCents,tireFitment:tireFitment as TireFitment,available}]:[]
@@ -34,8 +37,12 @@ export function tireStock(s:State,location:string) {
 
 export function selectTireStock(s:State,job:Row,p:Record<string,any>) {
  const placard=tireFitment(p.placard,'Vehicle placard')
- const item=find(s,'stockItem',p.itemId)
+ const itemId=text(p.itemId,'stock tire'),quantity=integer(p.quantity,'Tire count',1,1_000_000)
+ if(availableTires(s,itemId,shopLocation(job))<quantity)
+  fail('STOCK_SHORTAGE','There are not enough unreserved tires of this SKU in the repair’s shop.')
+ const item=find(s,'stockItem',itemId)
  expectVersion(item,p.itemVersion)
+ if(!stockUnitIsIndividual(item))fail('TIRE_FITMENT','Choose a tire SKU stocked and priced by the individual tire (each).')
  const tire=tireFitment(item.tireFitment,'Stock tire')
  // ZR is a radial construction marking. Compare the service speed rating separately.
  const size=(fitment:TireFitment)=>fitment.size.replace('ZR','R')
@@ -43,9 +50,6 @@ export function selectTireStock(s:State,job:Row,p:Record<string,any>) {
  if(tire.loadIndex<placard.loadIndex)fail('TIRE_FITMENT','The stock tire’s load index is below the vehicle placard minimum.')
  if(speedRatings.indexOf(tire.speedRating)<speedRatings.indexOf(placard.speedRating))
   fail('TIRE_FITMENT','The stock tire’s speed rating is below the vehicle placard minimum.')
- const quantity=integer(p.quantity,'Tire count',1,1_000_000)
- if(availableTires(s,item.id,shopLocation(job))<quantity)
-  fail('STOCK_SHORTAGE','There are not enough unreserved tires of this SKU in the repair’s shop.')
  return {item,quantity,snapshot:{itemId:item.id,itemVersion:item.version,sku:item.sku,tire,placard}}
 }
 
@@ -76,6 +80,7 @@ export const stockTrace:Handler=(c,command,p)=>{
   if(supersededBy){let next=find(c.s,'stockItem',supersededBy),seen=new Set([item.id]);while(next){if(seen.has(next.id))fail('SUPERSESSION_CYCLE','Supersession cannot contain a cycle.');seen.add(next.id);next=next.supersededBy?find(c.s,'stockItem',next.supersededBy):null as any}}
   const changes={name:text(p.name,'part name'),crossReferences:text(p.crossReferences,'supplier/OEM cross-references',4000,true),fitment:text(p.fitment,'declared vehicle fitment',4000,true),costCents:integer(p.costCents,'unit cost',0,100_000_000),sellCents:integer(p.sellCents,'selling price',0,100_000_000),warranty:text(p.warranty,'warranty terms',4000,true),supersededBy,by:who(c),at:c.now}
   const tire=p.tireFitment===undefined?{}:{tireFitment:p.tireFitment===null?null:tireFitment(p.tireFitment,'Stock tire')}
+  if(tire.tireFitment&&!stockUnitIsIndividual(item))fail('TIRE_FITMENT','Register tire stock with the unit “each” before declaring fitment.')
   const saved=bump(c.s,'stockItem',item,{...changes,...tire,history:[...(item.history??[]),{...item,history:undefined}]});event(c,command,null,item.id,{version:saved.version});return saved
  }
  if(command==='stock.lot'){

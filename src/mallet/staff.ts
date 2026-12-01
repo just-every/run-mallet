@@ -4,7 +4,7 @@ import {invoiceBalance} from './payments'
 import {stockBalance} from './inventory'
 import {purchaseInShop} from './purchasing'
 import {assetType} from './asset-types'
-import {tireStock} from './stock-trace'
+import {shopLocation,tireStock} from './stock-trace'
 import {taxPolicy} from './tax'
 import {e,field,select,form,box,rows,money} from './ui/common'
 import {tireQuoteFields,tireQuoteSummary} from './ui/estimates'
@@ -73,7 +73,8 @@ function redact(value:any,cost=false):any {
 export function staffState(state:State,actor:Actor){
  const g=actor.staff!,records:Record<string,any[]>={}
  const bins=new Set(rows(state,'stockBin').filter(b=>(b.location??b.locationId??'shop')==='shop').map(b=>b.id)),purchases=new Set(rows(state,'purchaseOrder').filter(po=>purchaseInShop(state,po)).map(po=>po.id))
- const permitted=(kind:string,r:any)=>(r.location??r.locationId??'shop')==='shop'&&(!['stockCount','stockMovement','stockReservation','purchaseReceipt'].includes(kind)||bins.has(r.binId))&&(kind!=='purchaseOrder'||purchases.has(r.id))&&(!['purchaseBill','purchaseReceipt'].includes(kind)||purchases.has(r.purchaseId))
+ const localJobs=new Set(rows(state,'job').filter(job=>shopLocation(job)==='shop').map(job=>job.id))
+ const permitted=(kind:string,r:any)=>shopLocation(r)==='shop'&&(kind!=='estimate'||localJobs.has(r.jobId))&&(!['stockCount','stockMovement','stockReservation','purchaseReceipt'].includes(kind)||bins.has(r.binId))&&(kind!=='purchaseOrder'||purchases.has(r.id))&&(!['purchaseBill','purchaseReceipt'].includes(kind)||purchases.has(r.purchaseId))
  const kinds=g.role==='accountant'||g.role==='cashier'?['invoice','payment','creditNote','refund']:g.role==='purchaser'?['stockItem','stockBin','stockCount','stockMovement','stockReservation','purchaseOrder','purchaseReceipt','purchaseBill']:['asset','job','estimate',...(g.role==='manager'?['stockItem','stockBin','stockCount','stockMovement','stockReservation','purchaseOrder','purchaseReceipt','purchaseBill','invoice','payment']:[])]
  for(const kind of kinds){if(['purchaseOrder','purchaseBill'].includes(kind)&&!g.cost_right)continue;records[kind]=rows(state,kind).filter(r=>permitted(kind,r)).map(r=>redact(r,!!g.cost_right))}
  // Purchasing demand needs only the open repair's identity and title, never customer or diagnostic payloads.
@@ -91,9 +92,17 @@ export function staffPage(view:ReturnType<typeof staffState>,state:State) {
  const stockBalances=view.stockBalances.length?box('Physical stock and reservations','<ul class="list">'+view.stockBalances.map(b=>`<li class="plain"><strong>${e(b.item)} · ${e(b.bin)}</strong><p>On hand ${e(b.onHandMilli/1000)} · Reserved ${e(b.reservedMilli/1000)} · Available ${e(b.availableMilli/1000)}</p></li>`).join('')+'</ul>'):''
  const advisorAccess=['advisor','manager'].includes(view.actor.role)
  const estimates=advisorAccess?box('Prepare an estimate',form('estimate.prepare',select('Repair order','staffJob',(view.records.job??[]).filter(j=>j.status==='booked').map(j=>[JSON.stringify({jobId:j.id,version:j.version}),j.title]))+field('Part description','partDescription','text','','required')+field('Part quantity','partQuantity','number',1,'required min="0.001" step="0.001"')+field('Part price in USD','partPrice','number',0,'required min="0" step="0.01"')+field('Part discount in USD','partDiscount','number',0,'min="0" step="0.01"')+field('Labor description','laborDescription','text','','required')+field('Labor quantity','laborQuantity','number',1,'required min="0.001" step="0.001"')+field('Labor price in USD','laborPrice','number',0,'required min="0" step="0.01"'),'Prepare estimate')):''
- const tires=advisorAccess?tireStock(state,view.location):[]
- const tireJobs=tires.length?(view.records.job??[]).filter(j=>!j.estimateId&&['booked','working'].includes(j.status)&&assetType(j.asset)==='vehicle'&&taxPolicy(state,j.asset.assetType)):[]
- const tireQuote=tires.length&&tireJobs.length?box('Quote tires from shop stock',form('estimate.prepare',select('Vehicle repair','staffJob',[['','Choose a repair'],...tireJobs.map(j=>[JSON.stringify({jobId:j.id,version:j.version}),`${j.title} · ${j.asset.label}`] as [string,string])])+tireQuoteFields(tires),'Save tire quote')):''
+ const tireJobs=advisorAccess?(view.records.job??[]).filter(j=>['booked','working'].includes(j.status)&&assetType(j.asset)==='vehicle'&&taxPolicy(state,j.asset.assetType)):[]
+ const unquotedTireJobs=tireJobs.filter(j=>!j.estimateId)
+ const tireJobsById=new Map(tireJobs.map(j=>[j.id,j]))
+ const revisableTireQuotes=(view.records.estimate??[]).filter(q=>tireJobsById.has(q.jobId)&&['draft','approved','sent'].includes(q.status)&&q.revisions[0].tireQuote&&q.revisions.at(-1).tireQuote)
+ const tires=unquotedTireJobs.length||revisableTireQuotes.length?tireStock(state,view.location):[]
+ const newTireQuote=unquotedTireJobs.length&&tires.length?form('estimate.prepare',select('Vehicle repair','staffJob',[['','Choose a repair'],...unquotedTireJobs.map(j=>[JSON.stringify({jobId:j.id,version:j.version}),`${j.title} · ${j.asset.label}`] as [string,string])],'',true)+tireQuoteFields(tires),'Save tire quote'):''
+ const reviseTireQuotes=tires.length?revisableTireQuotes.map(q=>{
+  const job=tireJobsById.get(q.jobId),rev=q.revisions.at(-1)
+  return `<details><summary>Revise tire quote · ${e(job.title)} · ${e(job.asset.label)}</summary>${form('estimate.revise',tireQuoteFields(tires,rev),'Save tire quote',{jobId:job.id,estimateId:q.id,version:q.version,revision:rev.n})}</details>`
+ }).join(''):''
+ const tireQuote=unquotedTireJobs.length||revisableTireQuotes.length?box('Quote tires from shop stock',tires.length?newTireQuote+reviseTireQuotes:'<p>No tire SKUs with available stock in this shop.</p>'):''
  const tender=['cashier','manager'].includes(view.actor.role)?box('Record staff tender',form('payment.record',select('Invoice','staffInvoice',(view.records.invoice??[]).filter(i=>['approved','exported'].includes(i.status)).map(i=>[JSON.stringify({invoiceId:i.id,version:i.version}),i.number]))+field('Amount (USD)','amountUsd','number',0,'required min="0.01" step="0.01"')+select('Tender method','method',[['cash','Cash'],['check','Check'],['other','Other']])+field('Tender reference','reference','text','','required')+field('Staff evidence','evidence','text','','required'),'Record tender')):''
  const approvals=advisorAccess?box('Estimate handoff',`<ul class="list">${(view.records.estimate??[]).filter(q=>q.status==='draft').map(q=>{
   const rev=q.revisions.at(-1)
