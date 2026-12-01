@@ -181,9 +181,19 @@ export async function partAlternativesJourney(h) {
  assert.equal(state.records.estimate.filter(row=>row.jobId===fallback.job.id).length,2,'Same price creates no additional supplement')
  assert.equal((await h.command('purchase.approve',{purchaseId:firstDraft.purchase.id,version:1,reason:'Old draft'},{status:409})).error,'ALTERNATIVE_SUPERSEDED')
  assert.equal((await h.command('estimate.approve',{estimateId:firstDraft.supplement.id,version:1,revision:1},{status:409})).error,'ALTERNATIVE_SUPERSEDED')
- await h.command('purchase.approve',{purchaseId:selected.purchaseId,version:1,reason:'Existing authorized customer price'})
+ let samePricePo=await h.command('purchase.approve',{purchaseId:selected.purchaseId,version:1,reason:'Existing authorized customer price'})
  const fallbackCard=(await h.api('/api/mallet/board')).stages.flatMap(s=>s.cards).find(card=>card.jobId===fallback.job.id)
  assert.equal(fallbackCard.stage,'parts')
+ await h.command('purchase.receive',{...receiving,purchaseId:samePricePo.id,lineId:samePricePo.lines[0].id,
+  version:samePricePo.version,itemBarcode:fallback.item.barcode,reference:'UNCHANGED-PARTIAL'})
+ samePricePo=(await h.state()).records.purchaseOrder.find(row=>row.id===samePricePo.id)
+ await h.command('purchase.shortClose',{purchaseId:samePricePo.id,version:samePricePo.version,reason:'Supplier cancelled the balance'})
+ const sourceLine=fallback.root.revisions[0].lines[0]
+ assert.equal((await h.command('estimate.prepare',{jobId:fallback.job.id,version:(await fallback.current()).version,
+  supplement:true,reason:'Attempted generic replacement',lines:[{kind:'part',description:'Another set',quantity:2,unitCents:2800,
+   replaces:{estimateId:fallback.root.id,revision:1,lineId:sourceLine.id}}]},{status:409})).error,'ALTERNATIVE_ORDERED')
+ assert.equal((await h.command('specialPart.receive',{...updatedRefs,partVersion:state.records.specialPart.find(row=>row.id===fallback.part.id).version,
+  receivedAt:new Date().toISOString(),receiptReference:'UNRELATED-ORIGINAL'},{status:409})).error,'ALTERNATIVE_RECEIVING')
 
  const exported=(await h.state()).records,backup=await archive(h)
  await run(async other=>{

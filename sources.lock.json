@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a7765a227f516a7a23e9a69f93113668f8cc09f8c42659c4f6ab664602f0014d",
+      "sha256": "72fb2c4dd7ab308f89e0265b0dcf09685c23c349798caaae21721f2ab10287c6",
       "executable": false
     },
     "deploy-demo.json": {
@@ -628,7 +628,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "d895b04d2d3cc34320c3b35a388493ec076f9ffba87217f1f0be5544d62a902d",
+      "sha256": "f8a2015126e3b8f60f3a2390b437068d14b73ff27e882f7024d11aead269dd25",
       "executable": false
     },
     "docs/complete-a-repair.md": {
@@ -1688,7 +1688,7 @@
       "executable": false
     },
     "src/mallet/agent-door/tools.ts": {
-      "sha256": "4ae5ad9a0688f3879ee1c65ce5113c30d2191577f563e301e6ab47b27313ad82",
+      "sha256": "4945095e15313a4a99b079de1bcebf6629d0c2e27f12f28896d226259fddef5e",
       "executable": false
     },
     "src/mallet/api/clients.ts": {
@@ -2164,7 +2164,7 @@
       "executable": false
     },
     "src/mallet/part-alternatives.ts": {
-      "sha256": "fb284c98c902eb9fa4f0d62e826d1e6d29573e5ba0b69e27ee5cb875ff97e3c7",
+      "sha256": "9d3bac3e11e226427c29f63486800f027b9425a24363b7c9a89bcff5ab247c4c",
       "executable": false
     },
     "src/mallet/pay-rates.ts": {
@@ -2616,7 +2616,7 @@
       "executable": false
     },
     "src/mallet/supplement-scope.ts": {
-      "sha256": "149a509534e566c12a131a6deea0dad49794c39111755fa292c1a2f9acad3c25",
+      "sha256": "a04df6b5cba7bc406bd3a6d852fd94b0846530131f1685847254771e764892cd",
       "executable": false
     },
     "src/mallet/supplier-credits.ts": {
@@ -5144,7 +5144,7 @@
       "executable": false
     },
     "src/site/landing/Hero.tsx": {
-      "sha256": "f3c2de7e53ac515d08036c3eee866aabd94163bd98e6b35e35c018c1aab4b039",
+      "sha256": "1cafed64264c835efeb606cf14eb53320da0c0f02917a50cc6c8416d68742818",
       "executable": false
     },
     "src/site/landing/Landing.tsx": {
@@ -5176,7 +5176,7 @@
       "executable": false
     },
     "src/site/landing/sections/Day.tsx": {
-      "sha256": "f479cdf6ad2479075265e9cf4537c6d0582f58ec7fe3f0042bb6bee55eabc0b9",
+      "sha256": "d5b2a050c6ae8fb61fe57a4b65f3841baae16111d5a87be5792fbf704e4e5998",
       "executable": false
     },
     "src/site/landing/sections/FollowUp.tsx": {
@@ -5820,7 +5820,7 @@
       "executable": false
     },
     "tests/support/part-alternatives-journey.mjs": {
-      "sha256": "3e283a73565ca9e16d3ffcd48d559f2ea261aa93d0e9f94fadb1a0e284538551",
+      "sha256": "28fb381bb8d909fb71cc02f47e83552b5f83aa2944e2303eeec4e53129dd913c",
       "executable": false
     },
     "tests/support/parts-browser.mjs": {

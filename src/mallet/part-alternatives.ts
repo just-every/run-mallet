@@ -33,7 +33,7 @@ export function alternativeHasConsent(s:State,part:Row) {
  return Boolean(consentFor(s,part.alternative))
 }
 export function mustReceiveAlternative(s:State,part:Row) {
- return !!activeAlternative(s,part)||alternativeHasConsent(s,part)||remainingAlternativeQuantity(s,part)<part.charge.quantityMilli
+ return alternativeHasConsent(s,part)||(s.records.purchaseOrder??[]).some(po=>po.specialPartId===part.id&&po.approval)
 }
 function remainingOriginal(c:Context,job:Row,part:Row) {
  const {estimate,rev}=estimateForWork(c.s,job,part)

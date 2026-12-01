@@ -107,6 +107,7 @@ export const nativeTools: ToolDefinition[] = [...preparations, {
   scope: 'parts:read', readOnly: true, inputSchema: object({ jobId: id, specialPartId: id }, ['jobId']),
   outputSchema: { type: 'object', required: ['jobId'] },
   classes: ['standard'], clauses: ['ADV-004'], untrusted: true,
+  target: args => args.specialPartId ? { kind: 'specialPart', id: String(args.specialPartId) } : { kind: 'job', id: String(args.jobId) },
   classify: () => [{ class: 'standard', facts: { measure: 1 } }],
   async run(args, ctx) {
     preparationActor(ctx)

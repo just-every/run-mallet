@@ -70,7 +70,9 @@ function replacementTarget(c: Context, job: Row, line: ScopedLine, excludeEstima
   if (!original || !estimate.authorisation.lineIds.includes(lineId)) fail('REPLACEMENT_SCOPE', 'The customer must have authorized the line being replaced.')
   if ((c.s.records.specialPart??[]).some(part=>part.jobId===job.id&&!part.receipt&&(
     part.alternative?.estimateId===estimate.id&&part.alternative.lineId===lineId||
-    part.estimateId===estimate.id&&part.lineId===lineId&&(c.s.records.purchaseOrder??[]).some(po=>po.id===part.alternative?.purchaseId&&po.approval&&!po.shortClose)
+    part.estimateId===estimate.id&&part.lineId===lineId&&(c.s.records.purchaseOrder??[]).some(po=>
+      po.specialPartId===part.id&&po.approval&&(!po.shortClose||(c.s.records.purchaseReceipt??[]).some(receipt=>receipt.purchaseId===po.id))
+    )
   ))) fail('ALTERNATIVE_ORDERED','Review the substitute purchase and receiving records before replacing this line.')
   if (original.kind !== line.kind) fail('REPLACEMENT_SCOPE', 'A replacement must keep the original part or labor kind.')
   if (quantityMilli !== line.quantityMilli) fail('REPLACEMENT_QUANTITY', 'The replacement quantity must equal the new line quantity.')
