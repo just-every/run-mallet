@@ -35,12 +35,14 @@ export async function statusNoticesBrowser(){
   await permission.getByText('The customer affirmatively chose email for these repair updates.').check();await shot('02-permission-review')
   await permission.getByRole('button',{name:'Record email permission'}).click();await p.waitForLoadState('domcontentloaded')
   const consent=(await h.state()).records.statusConsent.find(c=>c.id!==f.consent.id);assert.ok(consent);assert.match(consent.sourceEvidence,/synthetic-mallet-950/)
-  const approve=async(kind,message)=>{
+  const approve=async(kind,message,mode='scheduled')=>{
    const form=p.locator('form').filter({has:p.locator('input[name="command"][value="statusNotice.approve"]')}).filter({has:p.locator('input[name="kind"][value="'+kind+'"]')})
    const customerText=form.getByLabel('Customer-safe message',{exact:true})
    if(kind==='parts')assert.equal(await customerText.inputValue(),message)
    else await customerText.fill(message)
-   await form.getByLabel('Send time with UTC offset').fill(noticeAt(f.base,-.01));await form.getByLabel('Approval expiry with UTC offset').fill(noticeAt(f.base,12))
+   await form.getByLabel('Delivery').selectOption(mode)
+   if(mode==='scheduled')await form.getByLabel('Send time with UTC offset').fill(noticeAt(f.base,-.01))
+   await form.getByLabel('Approval expiry with UTC offset').fill(noticeAt(f.base,12))
    await form.getByLabel('Recipient timezone').fill('UTC');await form.getByLabel('First allowed hour').fill(String((f.hour+23)%24));await form.getByLabel('Last allowed hour (exclusive)').fill(String((f.hour+18)%24))
    if(['ready','pickup'].includes(kind)){await form.getByLabel('Pickup follow-up deadline with UTC offset').fill(noticeAt(f.base,3));await form.getByLabel('Shop pickup follow-up policy').fill('Owner calls after agreed pickup; no automatic fees or disposal.')}
    await form.getByText('I reviewed the exact customer-safe message, recipient, template and stage. Approve one email.').check();await shot(kind+'-approval')
@@ -50,8 +52,10 @@ export async function statusNoticesBrowser(){
   await h.cron(noticeAt(f.base,.1));await p.reload();assert.match(await p.locator('main').innerText(),/Parts delay · accepted/)
   await p.getByText('Exact approved message and outcome',{exact:true}).click();await shot('03-parts-provider-outcome')
   assert.match(await p.locator('main').innerText(),/delivery is not confirmed/);assert.match(h.messages.at(-1).text,/Your brake pads are delayed/)
-  await f.ready(q,plan);await p.reload();await approve('ready','Your repair is ready. Please contact us to agree collection.')
+  await f.ready(q,plan);await p.reload();await approve('ready','Your repair is ready. Please contact us to agree collection.','now')
+  assert.match(await p.locator('main').innerText(),/Ready for pickup · accepted/)
   await h.cron(noticeAt(f.base,.2));await p.reload();assert.match(await p.locator('main').innerText(),/Ready for pickup · accepted/);await shot('04-ready-provider-outcome')
+  assert.equal(h.messages.filter(m=>m.subject==='Your repair: ready').length,1)
   reject=true;await approve('pickup','Please contact the shop about collecting your completed repair.');await h.cron(noticeAt(f.base,.3));await p.reload()
   assert.match(await p.locator('main').innerText(),/Pickup reminder · failed/);await shot('05-failed-contact')
   const failed=p.locator('li').filter({has:p.getByText('Pickup reminder · failed',{exact:true})})

@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {chromium} from '@playwright/test'
 import {installation,archive,restore} from './harness.mjs'
 import {shopSetup} from './support/diagnosis-journey.mjs'
-import {appointmentFixture,declinedFixture,declinedScheduleFields,OUTREACH_CLOCK} from './support/outreach-journey.mjs'
+import {archivedOutreach,appointmentFixture,declinedFixture,declinedScheduleFields,OUTREACH_CLOCK} from './support/outreach-journey.mjs'
 export async function outreachBrowser(){
  let reject=false
  const h=await installation({clock:OUTREACH_CLOCK,network:true,secureNetwork:true,assets:true,mailService:async()=>reject?Response.json({error:'synthetic-mallet-840'},{status:422}):Response.json({id:'synthetic-mallet-841'})});let browser
@@ -76,7 +76,10 @@ export async function outreachBrowser(){
   await h.command('outreach.schedule',await declinedScheduleFields(h,declined))
   const backup=await archive(h),fresh=await installation({clock:OUTREACH_CLOCK,network:true,secureNetwork:true,assets:true,bindings:{OWNER_EMAIL:'synthetic-mallet-844'+String.fromCharCode(64)+'example.test'}})
   try{
-   await restore(fresh,backup);for(const kind of ['outreach','declinedConsent','declinedAvailability'])assert.deepEqual((await fresh.state()).records[kind],(await h.state()).records[kind])
+   await restore(fresh,backup)
+   const restoredRecords=(await fresh.state()).records,sourceRecords=(await h.state()).records
+   for(const kind of ['declinedConsent','declinedAvailability'])assert.deepEqual(restoredRecords[kind],sourceRecords[kind])
+   assert.deepEqual(restoredRecords.outreach,archivedOutreach(sourceRecords.outreach))
    await shopSetup(fresh)
    await fresh.cron('2026-11-01T14:20:00Z');assert.equal(fresh.messages.filter(m=>m.subject==='Your declined-work follow-up').length,0)
    const recovered=await browser.newContext({ignoreHTTPSErrors:true})

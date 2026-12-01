@@ -43,7 +43,8 @@ export function noticeStop(s:State,r:any,now:string){
 }
 export const noticeDue=(r:any,now:string)=>now>=r.dueAt&&allowedHour(now,r.timeZone,r.allowedStart,r.allowedEnd)
 export const noticeSubject=(kind:string)=>'Your repair: '+kind
-export function noticeContent(kind:string,customerText:string){return noticeLabels[kind]+'\n\n'+customerText+'\n\nContact the shop to discuss this repair or withdraw status-email permission. This email does not authorize repair work or payment.'}
+export const noticeFooter='Contact the shop to discuss this repair or withdraw status-email permission. This email does not authorize repair work or payment.'
+export function noticeContent(kind:string,customerText:string){return noticeLabels[kind]+'\n\n'+customerText+'\n\n'+noticeFooter}
 export const statusNotices:Handler=(c,command,p)=>{
  if(!statusNoticeCommands.includes(command))return
  if(!internalStatusCommands.includes(command)&&c.actor.role!=='owner')fail('FORBIDDEN','Only the current owner manages status email and pickup follow-up.',null,403)
@@ -99,7 +100,7 @@ export const statusNotices:Handler=(c,command,p)=>{
  }
  if(command==='statusNotice.sweep'){
   for(const r of rows(c.s,'statusNotice')){
-   if(r.status==='pending'){const reason=noticeStop(c.s,r,c.now);if(reason)bump(c.s,'statusNotice',r,{status:'stopped',stoppedAt:c.now,stopReason:reason})}
+   if(r.status==='pending'){const reason=noticeStop(c.s,r,c.now);if(reason)bump(c.s,'statusNotice',r,{status:'stopped',stoppedAt:c.now,stoppedBy:who(c),stopReason:reason})}
    const live=find(c.s,'statusNotice',r.id)
    if(p.localIds?.includes(live.consentId)&&live.pickupDueAt&&c.now>=live.pickupDueAt&&!live.pickupClosed){
     const job=find(c.s,'job',live.jobId),collected=rows(c.s,'flow').some(f=>f.jobId===job.id&&f.collection)
@@ -114,10 +115,10 @@ export const statusNotices:Handler=(c,command,p)=>{
  const row=find(c.s,'statusNotice',p.id);expectVersion(row,p.version)
  if(command==='statusNotice.stop'){
   if(row.status!=='pending')fail('NOTICE_STATE','Only a pending notice can be stopped.')
-  const next=bump(c.s,'statusNotice',row,{status:'stopped',stoppedAt:c.now,stopReason:text(p.reason,'stop reason',2000)});event(c,command,row.jobId,row.id,{});return next
+  const next=bump(c.s,'statusNotice',row,{status:'stopped',stoppedAt:c.now,stoppedBy:who(c),stopReason:text(p.reason,'stop reason',2000)});event(c,command,row.jobId,row.id,{});return next
  }
  if(command==='statusNotice.resolve'){
-  if(row.resolution||!['failed','uncertain','claimed'].includes(row.status)&&!row.uncollectedTaskId)fail('NOTICE_STATE','No unresolved contact or pickup issue remains.')
+  if(row.resolution||!['failed','uncertain'].includes(row.status)&&!row.uncollectedTaskId)fail('NOTICE_STATE','No unresolved contact or pickup issue remains.')
   const resolution={by:who(c),at:c.now,reason:text(p.reason,'staff resolution',2000)}
   for(const task of rows(c.s,'subtask').filter(t=>[row.uncollectedTaskId,row.contactTaskId].includes(t.id)))if(!task.completedAt)bump(c.s,'subtask',task,{completedAt:c.now,completedBy:who(c)})
   const next=bump(c.s,'statusNotice',row,{resolution,pickupClosed:true});event(c,command,row.jobId,row.id,{});return next
@@ -129,7 +130,7 @@ export const statusNotices:Handler=(c,command,p)=>{
  if(row.status!=='claimed')fail('NOTICE_STATE','The handoff outcome was already recorded.')
  const status=choice(p.status,['accepted','development','failed','uncertain','skipped'] as const,'handoff outcome')
  let contactTaskId=row.contactTaskId
- if(['failed','uncertain'].includes(status)&&['ready','pickup'].includes(row.kind)&&!contactTaskId){const task=put(c.s,'subtask',{kind:'pickup-followup',jobId:row.jobId,noticeId:row.id,title:'Resolve failed pickup contact',assigneeId:row.by.id,dependsOn:[],createdBy:who(c),createdAt:c.now,completedAt:null,completedBy:null});contactTaskId=task.id}
+ if(['failed','uncertain'].includes(status)&&['ready','pickup'].includes(row.kind)&&!contactTaskId&&!row.resolution){const task=put(c.s,'subtask',{kind:'pickup-followup',jobId:row.jobId,noticeId:row.id,title:'Resolve failed pickup contact',assigneeId:row.by.id,dependsOn:[],createdBy:who(c),createdAt:c.now,completedAt:null,completedBy:null});contactTaskId=task.id}
  const next=bump(c.s,'statusNotice',row,{...(contactTaskId?{contactTaskId}:{}),status,provider:text(p.provider,'provider',100),providerReference:text(p.providerReference,'provider reference',1024,true),outcomeReason:text(p.reason,'handoff stop reason',2000,true),outcomeAt:c.now})
  event(c,command,row.jobId,row.id,{status});return next
 }

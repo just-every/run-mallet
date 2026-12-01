@@ -96,13 +96,56 @@ export async function repairMessagesJourney(){
   assert.equal(stopped.stoppedBy.id,other.owner.id)
   assert.deepEqual(await history(f.job),[accepted])
 
-  const backup=await archive(h),recovered=await installation()
+  const backup=await archive(h),recovered=await installation({bindings:{OWNER_EMAIL:'destination-owner@example.test'}})
   try{
+   assert.equal((await h.request(path(f.job)+'/history.json',{as:recovered.owner})).status,303)
+   assert.equal((await recovered.state()).records.statusTemplate,undefined)
    await restore(recovered,backup)
    await shopSetup(recovered)
    assert.deepEqual(await history(f.job,'',recovered),[accepted])
    assert.deepEqual(await history(other.job,'',recovered),await history(other.job))
    assert.deepEqual((await recovered.state()).records.statusTemplate,(await h.state()).records.statusTemplate)
   }finally{await recovered.close()}
+ }finally{await h.close()}
+}
+
+export async function statusClaimRecoveryJourney(){
+ const entered=Promise.withResolvers(),reply=Promise.withResolvers()
+ const h=await installation({mailService:async message=>{
+  if(message.subject!=='Your repair: ready')return Response.json({id:'synthetic-mallet-test-mail'})
+  entered.resolve()
+  return reply.promise
+ }})
+ try{
+  const f=await statusFixture(h),quote=await f.prepare(),plan=await f.parts(quote)
+  await f.ready(quote,plan)
+  const path='/app/jobs/'+f.job.id+'/notifications'
+  const sending=f.approve('ready',{sendMode:'now',dueAt:''})
+  let backup,claimed
+  try{
+   await Promise.race([entered.promise,sending.then(()=>assert.fail('Send now finished before reaching the mail fixture'))])
+   claimed=(await h.state()).records.statusNotice[0]
+   assert.equal(claimed.status,'claimed','The claim persists before the provider returns')
+   await h.command('statusNotice.resolve',{jobId:f.job.id,id:claimed.id,version:claimed.version,reason:'Provider result is still pending'},{status:409})
+   backup=await archive(h)
+   await h.command('statusNotice.withdraw',{jobId:f.job.id,consentId:f.consent.id,version:f.consent.version,reason:'Customer withdrew while the provider handoff was in flight'})
+  }finally{
+   reply.resolve(Response.json({id:'synthetic-mallet-ready-accepted'}))
+   const outcome=await sending
+   assert.equal(outcome.status,'accepted')
+   assert.equal(outcome.providerReference,'synthetic-mallet-ready-accepted')
+   assert.equal(outcome.withdrawalConsentId,f.consent.id,'An in-flight provider result keeps the recorded withdrawal')
+  }
+  const fresh=await installation()
+  try{
+   await restore(fresh,backup)
+   await shopSetup(fresh)
+   await fresh.cron(noticeAt(f.base,4))
+   const records=(await fresh.state()).records
+   assert.deepEqual(records.statusNotice,[claimed])
+   assert.equal((records.subtask??[]).filter(t=>t.kind==='pickup-followup').length,0)
+   assert.equal(fresh.messages.length,0)
+   assert.match(await (await fresh.request(path)).text(),/Historical send claim. No provider outcome was recorded./)
+  }finally{await fresh.close()}
  }finally{await h.close()}
 }

@@ -6,7 +6,7 @@ In **Shop email templates**, save the reusable wording for each notice type. A n
 
 Set the recipient timezone, allowed hours and approval expiry. Choose **Send now** during allowed hours, or **Schedule email** with a send time. Both check current eligibility before one Base mail handoff. A changed repair, customer contact, permission or stage suppresses the pending message. Failed or interrupted handoffs never retry automatically.
 
-Open **Message history** on the repair to search by recipient, wording, template or outcome. The JSON export follows the same search. The history includes exact status emails, permission, timing policy and recorded outcomes, plus repair-linked declined-work email with private customer links removed. Provider acceptance records handoff. Delivery remains unconfirmed.
+Open **Message history** on the repair to search by recipient, wording, template or outcome. The JSON export follows the same search. The history includes exact status emails, permission, timing policy, recorded outcomes and withdrawals, plus repair-linked declined-work email. Private booking and withdrawal links in declined-work messages appear as `[private link]` in the transcript, the customer data export and the workshop backup. Provider acceptance records handoff. Delivery remains unconfirmed.
 
 For ready and pickup notices, record the shop’s follow-up deadline and policy. Failed contact and uncollected repairs appear in **Waiting for you** on the repair list. Open the task, contact the customer personally and record the resolution. Collection suppresses uncollected-property escalation. No fee, disposal or title action occurs automatically.
 

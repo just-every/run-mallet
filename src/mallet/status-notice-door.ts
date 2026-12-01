@@ -1,7 +1,7 @@
 import {runtimeBindings,type Bindings} from '../auth.server'
 import {operatorMail} from '../mail.server.mjs'
 import {type Actor,type Authority} from './auth'
-import {execute,fail,find,load,rows,type Row} from './model'
+import {execute,fail,find,load,MalletError,rows,type Row} from './model'
 import {noticeDue,noticeStop,noticeSubject} from './status-notices'
 import {e} from './ui/common'
 
@@ -44,16 +44,24 @@ async function handoff(env:Bindings,r:Row,at:number){
    }
   }
  }catch{status='uncertain';provider='mail'}
- const live=find(await load(env.DB),'statusNotice',r.id)
- if(live.status!=='claimed')return live
- return execute(env.DB,scheduler,'statusNotice.outcome',{id:r.id,version:live.version,status,provider,providerReference,reason},undefined,new Date(Math.max(at,Date.now())).toISOString())
+ const outcomeAt=new Date(Math.max(at,Date.now())).toISOString()
+ for(let attempt=0;;attempt++){
+  const live=find(await load(env.DB),'statusNotice',r.id)
+  if(live.status!=='claimed')return live
+  try{return await execute(env.DB,scheduler,'statusNotice.outcome',{id:r.id,version:live.version,status,provider,providerReference,reason},undefined,outcomeAt)}
+  catch(error){
+   // An intervening write can invalidate the outcome write. Never repeat the provider call.
+   if(attempt>=2||!(error instanceof MalletError)||!['CONCURRENT_CHANGE','VERSION'].includes(error.code))throw error
+  }
+ }
 }
 /** Claim before handoff; a crash is uncertain and can never cause an automatic resend. */
 export async function runStatusNotices(original:Bindings,at:number){
  const env=runtimeBindings(original),now=new Date(at).toISOString(),snapshot=await load(env.DB)
  const local=(await env.DB.prepare("SELECT a.consent_id FROM mallet_status_authority a JOIN oa_operators o ON o.id=a.owner_id WHERE o.version=a.owner_version AND o.role='owner' AND o.status='active'").all<{consent_id:string}>()).results.map(r=>r.consent_id)
+ const localIds=new Set(local)
  await execute(env.DB,scheduler,'statusNotice.sweep',{localIds:local},undefined,now)
- for(const candidate of rows(snapshot,'statusNotice').filter(r=>r.status==='claimed'||r.status==='pending'&&noticeDue(r,now)).sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||a.id.localeCompare(b.id)).slice(0,100)){
+ for(const candidate of rows(snapshot,'statusNotice').filter(r=>r.status==='claimed'&&localIds.has(r.consentId)||r.status==='pending'&&noticeDue(r,now)).sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||a.id.localeCompare(b.id)).slice(0,100)){
   let r=candidate
   if(r.status==='claimed'){
    if(Date.parse(r.claimedAt)+60000<=at)try{await execute(env.DB,scheduler,'statusNotice.outcome',{id:r.id,version:r.version,status:'uncertain',provider:'interrupted'},undefined,now)}catch{}

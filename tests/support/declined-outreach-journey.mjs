@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {installation,archive,restore} from '../harness.mjs'
-import {declinedFixture,declinedScheduleFields,declinedConsentInput,declinedAvailabilityInput,scheduleFields,OUTREACH_CLOCK} from './outreach-journey.mjs'
+import {shopSetup} from './diagnosis-journey.mjs'
+import {archivedOutreach,declinedFixture,declinedScheduleFields,declinedConsentInput,declinedAvailabilityInput,scheduleFields,OUTREACH_CLOCK} from './outreach-journey.mjs'
 
 /** Native permission and eligibility through commands, cron, private exports and restore. */
 export async function declinedEligibilityJourney(){
@@ -69,6 +70,7 @@ export async function declinedEligibilityJourney(){
   assert.match(messages[0].content,/USD 66.65/)
   const privateLink=new URL(row.content.match(/Stop declined-work emails: (https?:[^\s]+)/)[1]).pathname.split('/').at(-1)
   assert.ok(!JSON.stringify(messages).includes(privateLink),'Transcript excludes the live customer capability')
+  assert.equal(messages[0].content,archivedOutreach([row])[0].content)
   const used=await latest('declinedConsent',row.consentId)
   const replayed=await h.command('outreach.consent',declinedConsentInput(fixture,{to:used.to,consentedAt:used.consentedTime,captureChannel:used.captureChannel,sourceEvidence:used.sourceEvidence}))
   assert.equal(replayed.id,used.id,'A used one-email permission stays used when its capture is replayed')
@@ -99,8 +101,15 @@ export async function declinedEligibilityJourney(){
   await h.command('dispatch.approve',{proposalId:plan.id,version:plan.version})
   const pending=await approve(),backup=await archive(h),fresh=await installation({clock:OUTREACH_CLOCK,bindings:{OWNER_EMAIL:'synthetic-mallet-826'+String.fromCharCode(64)+'example.test'}})
   try{
+   assert.ok(!JSON.stringify(backup).includes(privateLink),'The workshop backup excludes the originating installation’s capability')
    await restore(fresh,backup)
-   for(const kind of ['outreach','declinedConsent','declinedAvailability'])assert.deepEqual((await fresh.state()).records[kind],(await h.state()).records[kind])
+   const recovered=(await fresh.state()).records,source=(await h.state()).records
+   for(const kind of ['declinedConsent','declinedAvailability'])assert.deepEqual(recovered[kind],source[kind])
+   assert.deepEqual(recovered.outreach,archivedOutreach(source.outreach))
+   await shopSetup(fresh)
+   const restoredTranscript=await fresh.request('/app/jobs/'+job.id+'/notifications/history.json?q=synthetic-mallet-821')
+   assert.equal(restoredTranscript.status,200)
+   assert.deepEqual((await restoredTranscript.json()).messages,messages)
    await fresh.cron('2026-11-01T14:30:00Z');assert.equal(fresh.messages.filter(m=>m.subject==='Your declined-work follow-up').length,0,'Restored pending approval has no destination send authority')
    await fresh.command('outreach.availability',declinedAvailabilityInput(fixture),{status:409})
    const freshOwner=(await fresh.state()).actor.id
@@ -138,7 +147,10 @@ export async function declinedErasureJourney(){
   const pending=await h.command('outreach.schedule',await declinedScheduleFields(h,fixture)),old=await archive(h)
   const withdrawnPath=new URL(pending.content.match(/Stop declined-work emails: (https?:[^\s]+)/)[1]).pathname
   const exported=await h.command('customer.export',{customerId:account.id})
-  assert.ok(exported.records.declinedConsent.some(r=>r.id===pending.consentId));assert.equal(exported.records.outreach.find(r=>r.id===pending.id).content,pending.content)
+  assert.ok(exported.records.declinedConsent.some(r=>r.id===pending.consentId))
+  assert.ok(!JSON.stringify(exported).includes(withdrawnPath.split('/').at(-1)),'The customer export excludes the private capability')
+  assert.deepEqual(exported.records.outreach.find(r=>r.id===pending.id),archivedOutreach([pending])[0])
+  assert.match(exported.notice,/booking and withdrawal links are redacted/)
   const member=await h.person('synthetic-mallet-827'+String.fromCharCode(64)+'example.test')
   const commands=[['outreach.schedule',await declinedScheduleFields(h,fixture)],['outreach.consent',declinedConsentInput(fixture)],['outreach.availability',declinedAvailabilityInput(fixture)],['outreach.withdraw',{consentId:pending.consentId,version:1,evidence:'Untrusted withdrawal'}],['outreach.stop',{id:pending.id,version:pending.version,reason:'Untrusted stop'}],['outreach.resolve',{id:pending.id,version:pending.version,evidence:'Untrusted resolution'}]]
   const before=structuredClone((await h.state()).records)
@@ -181,7 +193,9 @@ export async function declinedErasureJourney(){
   try{const refusal=await restore(stale,old,{laterJournal:{sourceIdentity:backup[0].sourceIdentity,epoch:backup[0].epoch,journal:backup[0].journal},status:400});assert.equal(refusal.error,'erasure_epoch')}finally{await stale.close()}
   const fresh=await installation({clock:OUTREACH_CLOCK,bindings:{OWNER_EMAIL:'synthetic-mallet-830'+String.fromCharCode(64)+'example.test'}})
   try{await restore(fresh,backup)
-   for(const kind of ['declinedConsent','declinedAvailability','outreach'])assert.deepEqual((await fresh.state()).records[kind],state.records[kind])
+   const recovered=(await fresh.state()).records
+   for(const kind of ['declinedConsent','declinedAvailability'])assert.deepEqual(recovered[kind],state.records[kind])
+   assert.deepEqual(recovered.outreach,archivedOutreach(state.records.outreach))
    await fresh.cron('2026-11-01T14:15:00Z');assert.equal(fresh.messages.filter(m=>m.subject==='Your declined-work follow-up').length,0)
    await fresh.command('outreach.consent',declinedConsentInput(fixture),{status:409})
   }finally{await fresh.close()}
@@ -223,6 +237,15 @@ export async function declinedCustomerJourney(){
   assert.equal((await bookingPost(h,link,{action:'withdraw',consentId:'synthetic-mallet-852',version:999})).status,200)
   assert.equal((await latest('outreach',pending.id)).status,'stopped')
   const consent=await latest('declinedConsent',sent.consentId);assert.equal(consent.withdrawal.by.role,'customer');assert.ok(consent.withdrawnAt)
+  const response=await h.request('/app/jobs/'+job.id+'/notifications/history.json?q=private+email+permission+link')
+  assert.equal(response.status,200)
+  const history=(await response.json()).messages
+  assert.deepEqual(new Set(history.map(m=>m.id)),new Set([sent.id,pending.id]))
+  const stopped=history.find(m=>m.id===pending.id)
+  assert.equal(stopped.status,'stopped')
+  assert.equal(stopped.withdrawal.by.role,'customer')
+  assert.equal(stopped.withdrawal.at,consent.withdrawnAt)
+  assert.equal(stopped.permission.id,pending.consentId)
   await h.cron('2026-11-01T14:30:00Z');assert.equal(h.messages.filter(m=>m.subject==='Your declined-work follow-up').length,1)
   await h.command('outreach.consent',declinedConsentInput(fixture),{status:409})
   const withdrawn=structuredClone((await h.state()).records)

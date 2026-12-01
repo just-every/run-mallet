@@ -7,6 +7,7 @@ import {balanceReminderReview,balanceReminderContent} from './receivables'
 import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type Row,type State} from './model'
 import {instant} from './workshop'
 import {readings} from './mileage'
+import {redactDeclinedOutreachLinks} from './outreach-links.mjs'
 export const outreachCommands=['outreach.schedule','outreach.stop','outreach.claim','outreach.outcome','outreach.consent','outreach.withdraw','outreach.availability','outreach.resolve','outreach.customerWithdraw']
 export const internalOutreachCommands=['outreach.claim','outreach.outcome','outreach.customerWithdraw']
 export const declinedOutreachSubject='Your declined-work follow-up'
@@ -14,7 +15,7 @@ export function repairOutreachMessages(s:State,jobId:string):Row[]{
  return rows(s,'outreach').filter(r=>r.kind==='declined'&&r.jobId===jobId).map(r=>({
   ...r,
   // The history can travel outside this installation. Keep the message wording and remove link authority.
-  content:(r.content??r.instructions).replace(/(\/declined-email\/|\/book\?declined=)[\w-]{43}(?![\w-])/g,'$1[private link]'),
+  content:redactDeclinedOutreachLinks(r.content??r.instructions??''),
  }))
 }
 export function allowedHour(at:string,zone:string,start:number,end:number){

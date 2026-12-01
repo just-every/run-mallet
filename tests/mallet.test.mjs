@@ -952,3 +952,4 @@ test('RETURN-002: native storage rules, notices, legal refusal and released ledg
 
 test('agent preparation resources retain exact outcomes and enforce current native authority with attributable browser readback',resourceAuthorityJourney)
 test('MSG-004: versioned repair email, private searchable export and withdrawal at manual and scheduled doors',async()=>{const {repairMessagesJourney}=await import('./support/repair-messages-journey.mjs');await repairMessagesJourney()})
+test('MSG-004: restoring a send-now claim leaves the original attempt and pickup task history inert',async()=>{const {statusClaimRecoveryJourney}=await import('./support/repair-messages-journey.mjs');await statusClaimRecoveryJourney()})
