@@ -30,7 +30,9 @@ When it is ready it prints three lines:
 
 ## Finish setup
 
-The first time you open Mallet it shows **Finish setup**: your name and email as the owner. Tick **I confirm this owner account is ready to use.** and press **Finish setup**. Mallet opens the **Workshop**, where every repair starts.
+The first time you open Mallet it shows **Finish setup** with your name and email. Tick **I confirm this owner account is ready to use.**, leave the sales tax rate blank if you need to decide it later, and press **Finish setup**. Mallet opens the **Shop Board**.
+
+To prepare new estimates and invoices, open **Shop tax** (`/app/tax`) and save your combined sales tax rate and whether parts and labor are taxable. Enter 0 if no sales tax applies.
 
 From here, [Complete a repair](/docs/complete-a-repair) walks through your first job end to end.
 

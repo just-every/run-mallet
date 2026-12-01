@@ -3,6 +3,7 @@ import {assertQualityReady} from './quality'
 import { approval, bump, event, expectVersion, fail, find, put, rows, selfApproval, who, type Context, type Handler, type Row } from './model'
 import { price, totals, type Line } from './money'
 import { current } from './estimates'
+import { configuredTax } from './tax'
 import { authorizedCap, jobEstimates } from './supplement-scope'
 
 /** Invoice preparation freezes precisely the authorised estimate prices and actual quantities. */
@@ -41,6 +42,7 @@ export const invoices: Handler = (c, command, p) => {
       if (job.status !== 'completed') fail('JOB_STATE', 'Complete the job before preparing its invoice.')
       if (job.invoiceId || rows(c.s, 'invoice').some(i => i.jobId === job.id)) fail('DUPLICATE', 'This job already has an immutable invoice.')
       if ('lines' in p || 'totals' in p || 'totalCents' in p) fail('INPUT', 'Invoice prices and quantities come from authorized actual work.', null, 400)
+      configuredTax(c.s,job.asset?.assetType)
       assertSubletsReady(c.s,job)
       const sublets=jobSublets(c.s,job.id)
       if(sublets.length)assertQualityReady(c.s,job)
