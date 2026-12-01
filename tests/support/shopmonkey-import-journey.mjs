@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { read, utils, write } from 'xlsx'
-import { installation, run } from '../harness.mjs'
+import { archive, booking, installation, restore, run } from '../harness.mjs'
 import { shopSetup } from './diagnosis-journey.mjs'
 
 const fixture = new URL('../fixtures/shopmonkey/paid-invoices.xls', import.meta.url)
@@ -10,6 +10,12 @@ const applyPath = '/app/move-in/shopmonkey/apply'
 const api = '/api/mallet/imports'
 const shopmonkeyApi = api + '/shopmonkey'
 const assets = async workshop => (await workshop.state()).records.asset ?? []
+
+function workbookInput(rows) {
+  const workbook = utils.book_new()
+  utils.book_append_sheet(workbook, utils.aoa_to_sheet(rows), 'Paid Invoices')
+  return { shopmonkeyWorkbook: write(workbook, { bookType: 'xlsx', type: 'buffer', compression: true }).toString('base64') }
+}
 
 async function htmlRequest(workshop, path, body) {
   const request = new Request(workshop.origin + path, { method: 'POST', body })
@@ -28,6 +34,7 @@ export async function shopmonkeyImportJourney() {
     await shopSetup(shop)
     const outsider = await installation({ bindings: { OWNER_EMAIL: 'other-shop@example.test' } })
     try {
+      await shopSetup(outsider)
       const otherVehicle = await outsider.command('asset.create', {
         customerName: 'Other Company', customerEmail: 'fleet@example.test',
         label: 'Toyota RAV4', identifier: '2T3P1RFV7MC183614',
@@ -49,8 +56,10 @@ export async function shopmonkeyImportJourney() {
       assert.match(html, /Row 10: Skipped/)
       const plan = await shop.api(shopmonkeyApi + '/preview', input)
       assert.match(html, new RegExp(plan.fingerprint))
+      assert.match(html, /Columns kept in the original workbook/)
+      assert.match(html, /Column P \(Total\) stays in the original workbook only/)
       assert.equal(plan.counts.effects, 11)
-      assert.deepEqual(plan.diagnostics.map(item => [item.location.row, item.code]), [
+      assert.deepEqual(plan.diagnostics.filter(item => item.location.row).map(item => [item.location.row, item.code]), [
         [4, 'SHOPMONKEY_DUPLICATE'],
         [8, 'SHOPMONKEY_INCOMPLETE'],
         [9, 'SHOPMONKEY_INCOMPLETE'],
@@ -58,11 +67,13 @@ export async function shopmonkeyImportJourney() {
         [11, 'SHOPMONKEY_CONFLICT'],
         [14, 'SHOPMONKEY_PLATE_WITH_VIN'],
       ])
+      assert.equal(plan.diagnostics.filter(item => item.code === 'SHOPMONKEY_ORIGINAL_ONLY').length, 10)
       assert.deepEqual(await assets(shop), [], 'Preview performs no native writes')
       const db = await shop.mf.getD1Database('DB')
       assert.equal((await db.prepare('SELECT count(*) AS total FROM ik_jobs').first()).total, 0)
 
       const workbook = read(exportBytes)
+      const [columnNames, firstInvoice] = utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 })
       const xlsx = { shopmonkeyWorkbook: write(workbook, { bookType: 'xlsx', type: 'buffer', compression: true }).toString('base64') }
       const xlsxPlan = await shop.api(shopmonkeyApi + '/preview', xlsx)
       const effects = plan => plan.plan.entries.flatMap(entry => entry.effects)
@@ -118,16 +129,60 @@ export async function shopmonkeyImportJourney() {
       const journal = await shop.api(api + '/journal?id=' + jobId)
       assert.equal(journal.originals[0].name, 'shopmonkey-paid-invoices.xls')
       assert.deepEqual(Buffer.from(journal.originals[0].original.base64, 'base64'), exportBytes)
+      const downloadPath = '/app/move-in/shopmonkey/original?id=' + jobId
+      assert.match(await (await shop.request(journalPath)).text(), /Download original Shopmonkey workbook/)
+      const download = await shop.request(downloadPath)
+      assert.equal(download.status, 200)
+      assert.match(download.headers.get('content-disposition'), /attachment; filename="shopmonkey-paid-invoices\.xls"/)
+      assert.deepEqual(Buffer.from(await download.arrayBuffer()), exportBytes)
+      assert.equal((await outsider.request(downloadPath)).status, 409)
+      assert.equal((await shop.request(downloadPath, { as: member.cookie })).status, 403)
       assert.deepEqual(await shop.api(shopmonkeyApi + '/apply', { ...input, fingerprint: plan.fingerprint }), job)
       assert.deepEqual(await assets(shop), records)
       await outsider.api(api + '/journal?id=' + jobId, undefined, { status: 409 })
       await outsider.api(api + '/undo', { id: jobId }, { status: 409 })
       await shop.api(api + '/journal?id=' + jobId, undefined, { as: outsider.owner, status: 401 })
       assert.deepEqual(await assets(outsider), [otherVehicle])
+
+      const changed = [...firstInvoice]
+      changed[4] = 'Changed vehicle description'
+      const different = workbookInput([columnNames, changed])
+      assert.equal((await shop.api(shopmonkeyApi + '/preview', different, { status: 409 })).error, 'SHOPMONKEY_SOURCE_CONFLICT')
+      const overlap = workbookInput([columnNames, firstInvoice])
+      const overlapPlan = await shop.api(shopmonkeyApi + '/preview', overlap)
+      const overlapJob = await shop.api(shopmonkeyApi + '/apply', { ...overlap, fingerprint: overlapPlan.fingerprint })
+      assert.equal(overlapJob.state, 'completed')
+      assert.deepEqual(await assets(shop), records)
+      await shop.api(api + '/undo', { id: overlapJob.id })
+      assert.deepEqual(await assets(shop), records, 'Undoing a reused row preserves the original registration')
+
+      const recovery = await installation()
+      try {
+        await restore(recovery, await archive(shop))
+        const restoredJournal = await recovery.api(api + '/journal?id=' + jobId)
+        assert.deepEqual(restoredJournal.originals, journal.originals)
+        const asset = (await assets(recovery)).find(item => item.identifier === firstInvoice[5])
+        const { job: visit } = await booking(recovery, { asset })
+        assert.equal(visit.assetId, asset.id)
+        const nextExport = workbookInput([columnNames, [...firstInvoice.slice(0, 8), '2026-11-01']])
+        assert.equal((await recovery.api(shopmonkeyApi + '/preview', nextExport, { status: 409 })).error, 'SHOPMONKEY_NATIVE_CONFLICT')
+        let reversal
+        for (let batch = 0; batch < 3; batch++) {
+          reversal = await recovery.request(api + '/undo', { method: 'POST', body: { id: jobId } })
+          if (reversal.status === 409) break
+          assert.equal(reversal.status, 200)
+          assert.equal((await reversal.json()).state, 'undoing')
+        }
+        assert.equal(reversal.status, 409)
+        assert.ok((await assets(recovery)).some(item => item.id === asset.id && item.visits.includes(visit.id)))
+      } finally {
+        await recovery.close()
+      }
       const forgotten = registered.get('000812')
       await shop.command('asset.erase', { assetId: forgotten.id, confirm: 'ERASE' })
       const redacted = await shop.api(api + '/journal?id=' + jobId)
       assert.equal(redacted.originals[0].original.status, 'unavailable')
+      assert.equal((await shop.request(downloadPath)).status, 410)
       assert.ok(!JSON.stringify(redacted).includes('Éloïse'))
       let undone = await shop.api(api + '/undo', { id: jobId })
       while (undone.state === 'undoing') undone = await shop.api(api + '/undo', { id: jobId })

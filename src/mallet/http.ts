@@ -402,6 +402,18 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(path.startsWith('/api/mallet/imports/') || path.startsWith('/app/move-in/')) {
    if(!human(actor))throw new HttpError(403,'manager_required')
    const api=path.startsWith('/api/'),action=path.split('/').at(-1)
+   if(path==='/app/move-in/shopmonkey/original' && request.method==='GET') {
+    const result=await imports.journal(env.DB,actor,url.searchParams.get('id')??'',auth.authority)
+    const original=result.originals.find(item=>item.kind==='artifact')
+    if(result.plan.namespace!==shopmonkey.namespace || !original)throw new HttpError(404,'not_found')
+    if(original.original.status!=='retained')throw new HttpError(410,'original_unavailable')
+    const xlsx=original.name==='shopmonkey-paid-invoices.xlsx'
+    const extension=xlsx?'xlsx':'xls'
+    return new Response(Buffer.from(original.original.base64,'base64'),{headers:{...headers,
+     'content-type':xlsx?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'application/vnd.ms-excel',
+     'content-disposition':`attachment; filename="shopmonkey-paid-invoices.${extension}"`,
+    }})
+   }
    if(action==='journal' && request.method==='GET') {
     const result=await imports.journal(env.DB,actor,url.searchParams.get('id')??'',auth.authority)
     return api?json(result):page('Import journal',importJournal(result),actor,200,{section:'move-in'})

@@ -1507,7 +1507,7 @@ Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001, BASE-DATA-
 1. Import a Shopmonkey archive with fleets, line items, payments and media, review All Time/filter coverage and duplicate mappings, then reproduce a historical RO and opening AR with exact consent artifacts.
 
 **Evidence.** `src/mallet/imports/shopmonkey.ts`; `tests/support/shopmonkey-import-journey.mjs`; `docs/move-in.md`
-**Gap.** The Paid Invoices Excel export seeds the vehicle register with its customer names through reviewed preview and apply. A synthetic export exercises skipped rows, replay, company isolation, custody and undo. List and API exports, inspection and repair history, and opening accounts receivable remain outside this slice.
+**Gap.** The Paid Invoices workbook seeds the vehicle register through reviewed preview and apply. Preview shows skipped rows and columns kept in the downloadable original. Synthetic XLS and XLSX cover overlap, replay, workshop isolation, custody, restore and undo. A live export, customer accounts, other list and API exports, inspection and repair history, and opening receivables remain unqualified.
 
 #### MOVE-003 — Mitchell 1 Manager SE move-in
 
