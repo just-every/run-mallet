@@ -69,3 +69,11 @@ include their byte counts and SHA-256 digests. The journal returns Base's verifi
 base64 originals for download. Fixtures under `tests/fixtures/repairshopr` contain
 only synthetic data and are never loaded as application seed data.
 
+
+## Move in from Shopmonkey
+
+1. In Shopmonkey, open **Reports → Paid Invoices**. For a multi-shop account, choose the location that corresponds to this Mallet workshop. Set **Invoiced Date** to **All Time** or a smaller date range. In **Customize**, include **Order #**, the customer name columns, **Vehicle**, **VIN**, **License Plate**, **Invoiced Date**, and **Fully Paid Date**. Click **Export XLS**. [Shopmonkey’s Paid Invoices guide](https://support.shopmonkey.io/hc/en-us/articles/44630204756500-Paid-Invoices-Report)
+2. In Mallet, open **Move in → Shopmonkey Paid Invoices** and upload the downloaded workbook. Review the vehicles, skipped rows, and fingerprint, then approve and apply. If the journal shows more work, select **Continue approved import**. The journal keeps the original workbook and supports undo for vehicles that have not been changed or booked.
+3. Each import accepts an Excel workbook up to 128 KiB with at most 100 invoice rows. Use smaller date ranges for larger exports. Mallet creates vehicle records with the customer or company name and prefers VIN over plate. Repeat rows for the same vehicle collapse. Conflicting customer or vehicle details are listed for review. If the preview reports an identifier conflict with a vehicle already on file, review that vehicle before importing.
+
+The report covers vehicles on fully paid invoices in the selected period. Customer contact details, repair history, invoices and payments stay in Shopmonkey. The import creates vehicle register entries with customer names. Email remains blank and invoice dates are retained in the original workbook.

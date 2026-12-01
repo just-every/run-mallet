@@ -48,6 +48,9 @@ import {secondFactorJourney,policyRecoveryJourney,stepUpJourney} from './support
 import {run,installation,assetInput,booking,estimate,authorise,archive,restore,snapshots} from './harness.mjs'
 import {csvRecords} from './support/report-csv.mjs'
 import {sponsorAdmissionBrowser} from './agent-sponsor-admission-browser.mjs'
+import {shopmonkeyImportJourney} from './support/shopmonkey-import-journey.mjs'
+
+test('import Shopmonkey Paid Invoices through Move in with review, replay, undo and company isolation', shopmonkeyImportJourney)
 
 test('BASE-AGENT-005: native admin sponsor changes revoke preparation and cached reads at 1440 and 390',sponsorAdmissionBrowser)
 

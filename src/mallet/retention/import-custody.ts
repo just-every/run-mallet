@@ -24,7 +24,10 @@ const profiles:D1TargetAdapter={...assetTargets,
 
 export async function importJournals(env:Bindings,actor:Actor,authority:Authority,assetIds:Set<string>){
  const jobs=await env.DB.prepare('SELECT id FROM ik_jobs WHERE destination=? ORDER BY id').bind(destination).all<{id:string}>(),result=[]
- for(const job of jobs.results){const value=await journal(env.DB,actor,job.id,authority);if(value.links.some(l=>assetIds.has(l.targetId)))result.push(value)}
+ for(const job of jobs.results){
+  const value=await journal(env.DB,actor,job.id,authority)
+  if(value.plan.entries.some(entry=>entry.effects.some(effect=>effect.targetKind==='asset'&&assetIds.has(effect.targetId))))result.push(value)
+ }
  return result
 }
 

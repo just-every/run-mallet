@@ -1,0 +1,29 @@
+import type { Json } from '../../modules/import-kit/src/d1/index.ts'
+import type { ImportPreview } from '../imports/types.ts'
+import { box, e } from './common'
+
+export function shopmonkeyImportForm() {
+  return box('Shopmonkey Paid Invoices', `
+    <p>Upload the Excel workbook from Shopmonkey’s Paid Invoices report to add its customer names and vehicles to the register.</p>
+    <form method="post" action="/app/move-in/shopmonkey/preview" enctype="multipart/form-data">
+      <label>Paid Invoices workbook<input type="file" name="workbook" accept=".xls,.xlsx" required></label>
+      <button>Preview Shopmonkey import</button>
+    </form>`)
+}
+
+export function shopmonkeyImportReview(workbook: string, result: ImportPreview) {
+  const vehicles = result.plan.entries.flatMap(entry => entry.effects.map(effect => effect.value as Record<string, Json>))
+  return box('Review this exact plan', `
+    <p>${vehicles.length} vehicles to import from Shopmonkey Paid Invoices.</p>
+    <ul class="list">${vehicles.map(vehicle => `
+      <li class="plain"><span class="row-name">${e(vehicle.label)} · ${e(vehicle.identifier)}</span>
+        <span class="row-meta">${e(vehicle.customerName)}</span></li>`).join('')}</ul>
+    ${result.diagnostics.length ? `<h3>Rows to review</h3><ul>${result.diagnostics.map(item => `<li>${e(item.message)}</li>`).join('')}</ul>` : ''}
+    <p>Review fingerprint <code>${e(result.fingerprint)}</code></p>
+    ${vehicles.length ? `<form method="post" action="/app/move-in/shopmonkey/apply">
+      <input type="hidden" name="shopmonkeyWorkbook" value="${e(workbook)}">
+      <input type="hidden" name="fingerprint" value="${e(result.fingerprint)}">
+      <label class="check"><input type="checkbox" name="confirm" value="yes" required> I approve this fingerprint and its listed changes.</label>
+      <button>Apply reviewed import</button>
+    </form>` : '<p><a href="/app/move-in">Return to Move in</a></p>'}`)
+}

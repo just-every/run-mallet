@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer'
 import { read, utils } from 'xlsx'
 import { canonicalJson, sha256, type Diagnostic, type ImportMapping, type SourceBundle, type SourceRecord } from '../../modules/import-kit/src/d1/index.ts'
 import { assertNoCredentials } from '../../modules/import-kit/src/provenance/identity.ts'
+import { checkShopmonkeyXlsx } from './shopmonkey-xlsx.ts'
 import { missingCreatedAt } from './snapshots.ts'
 import { reject } from './types.ts'
 
@@ -46,6 +47,7 @@ export function shopmonkeySource(base64: unknown): { source: SourceBundle; mappi
 
   let workbook
   try {
+    if (extension === 'xlsx') checkShopmonkeyXlsx(bytes)
     workbook = read(bytes, { type: 'buffer', sheets: 0, sheetRows: maxRows + 3, cellHTML: false, cellText: false })
   } catch {
     reject('IMPORT_FILE', 'Mallet could not read this Excel workbook. Download it again from Shopmonkey.', 400)
@@ -85,6 +87,9 @@ export function shopmonkeySource(base64: unknown): { source: SourceBundle; mappi
   if (invoices.length > maxRows) reject('IMPORT_LIMIT', 'Export at most 100 invoice rows at a time.', 400)
   // The kit scans JSON originals itself. For workbooks scan cell values and
   // hyperlink targets before retaining the exact binary export.
+  for (const { cells } of invoices) {
+    assertNoCredentials(Object.fromEntries(header.flatMap((key, column) => key ? [[key, cells[column]]] : [])))
+  }
   for (const [address, cell] of Object.entries(sheet)) {
     if (!address.startsWith('!')) {
       assertNoCredentials(cell.v)
