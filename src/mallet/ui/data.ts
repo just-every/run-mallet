@@ -8,7 +8,7 @@ export function peoplePage(actor:Actor,people:Operator[],invited:boolean,develop
  const invite=`<form method="post" action="/app/people">${field('Name','displayName','text','','required maxlength="120"')}${field('Email','email','email','','required maxlength="254"')}${select('Role','role',roles,'member')}<button>Invite teammate</button></form>`
  const status=invited?`<p role="status">${development?'Invitation recorded. Local development suppresses email.':'Invitation accepted for processing. Ask your teammate to check their inbox.'}</p>`:''
  const list=people.map(person=>`<li class="plain"><strong>${e(person.displayName)}</strong> · ${e(person.email)} · ${e(person.role)} · ${e(person.status)}</li>`).join('')
- return `<div class="narrow">${status}${box('Invite a teammate','<p>Members can work on repair orders assigned to them. Select them as the technician when you book a visit.</p>'+invite)}${box('Workshop people',`<ul class="list">${list}</ul>`)}</div>`
+ return `<div class="narrow">${status}${box('Invite a teammate','<p>Members can work on repair orders assigned to them. After their first sign-in, select them as the technician when you book a visit.</p>'+invite)}${box('Workshop people',`<ul class="list">${list}</ul>`)}</div>`
 }
 export function moveIn(actor:Actor) {
  if(!human(actor))return '<p>Only the owner and managers move workshop data in.</p>'

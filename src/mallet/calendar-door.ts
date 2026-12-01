@@ -11,6 +11,6 @@ export async function calendarAuthority(env:Bindings,command:string,input:any,au
  if(mustResolve&&!native)fail('INPUT','Choose a native staff member.',null,400)
  const needsActive=['job.book','dispatch.approve','calendar.seriesCreate'].includes(command)||command==='calendar.technicianSave'&&input.active===true
  if(!needsActive||!native)return authority
- if(native.status!=='active')fail('BOOKING_CAPACITY','That staff member is no longer active.')
+ if(native.status!=='active')fail('BOOKING_CAPACITY',native.status==='invited'?'Ask this teammate to accept their invitation and sign in before assigning work.':'That staff member is no longer active.')
  return {sql:'('+authority.sql+") AND EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')",params:[...authority.params,technicianId]}
 }

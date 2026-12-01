@@ -31,7 +31,7 @@ The same operations are available through Base's authenticated routes.
 
 These requests need your signed-in session and the app's exact address as their `Origin`, the same protection every Mallet form has. Invitations are emailed, so they need mail configured; while Mallet runs on your computer, mail is not sent. **Data & access** shows your own operator ID.
 
-To assign a job to a member, choose them as the visit's **Technician** in **Book in a visit**: the list shows everyone invited or active. They then see that job and can record its work. Over the API, `technicianId` is their operator ID.
+After the member accepts the invitation and signs in, choose them as the visit's **Technician** in **Book in a visit**. The picker shows active accounts. They then see that job and can record its work. Over the API, `technicianId` is their operator ID.
 
 ## Agent keys
 

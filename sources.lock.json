@@ -624,7 +624,7 @@
       "executable": false
     },
     "docs/bookings-and-history.md": {
-      "sha256": "81cce5556283018c56b647d95a1effa2f091be232c89eb23c0f573278d00e3cd",
+      "sha256": "7de93ba5d955e75f0602ad6d870d312a6c86536cecf29a429588cc86e7ec6d77",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -700,7 +700,7 @@
       "executable": false
     },
     "docs/people-and-agents.md": {
-      "sha256": "7e69e8a77d59c246d41cd5436184c5f523406a5c413733f1e2fc6cca2fbc9082",
+      "sha256": "94f0de7d046398cb639c6bd3adb86f610a6b2a91b63f105874c140dd213f13b4",
       "executable": false
     },
     "docs/performance.md": {
@@ -796,7 +796,7 @@
       "executable": false
     },
     "examples/atlas-robotics/README.md": {
-      "sha256": "52fa76eb8dcf160705b0caf7792ea886cf83e19b53f2dc638b9b754b4fc8a170",
+      "sha256": "02c3f735016396d21842e30e49118475f8f4845ef1c7446e7daf2261473e20e2",
       "executable": false
     },
     "examples/atlas-robotics/register-settings.json": {
@@ -1792,7 +1792,7 @@
       "executable": false
     },
     "src/mallet/calendar-door.ts": {
-      "sha256": "c9d1759371edd7366d083e6b22b37214e29f8c0daf18ad7ff5a8f55d0bc598c3",
+      "sha256": "6befb35a7405e7892e2c6eb17a442675dddf309f2e26594015afe24ae7abb136",
       "executable": false
     },
     "src/mallet/check-in-door.ts": {
@@ -2732,7 +2732,7 @@
       "executable": false
     },
     "src/mallet/ui/data.ts": {
-      "sha256": "da734efbb0323ca46dc8d346fa3c906897b15ff8ba44545091fb13ebcdad7aef",
+      "sha256": "90ee89b2c5a01790e671c94d85167295f4f3a687f84a6421b1afe76081b13e9b",
       "executable": false
     },
     "src/mallet/ui/declined-outreach.ts": {
@@ -2964,7 +2964,7 @@
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
-      "sha256": "e7d69b7bf9d5495e4163baeca43c9f2ea4d5415924a91e4c3e58b3908999d6c2",
+      "sha256": "c58ac65ab731dfdfb82895cd66ecb0c5ba36abfdd4f69daf9a4900546c10b582",
       "executable": false
     },
     "src/mallet/waitlist-door.ts": {
@@ -5496,7 +5496,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "a150e428036bce929e271161356a1a80c87650787804a53f81606ee2f48cbd57",
+      "sha256": "fb41e1e38c46017b1e3e3590fea7305c24ae2a198364e6c37cdc3eaf7931359b",
       "executable": false
     },
     "tests/media-browser.mjs": {

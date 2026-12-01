@@ -8,7 +8,7 @@ A booking must end after it starts and last no more than seven days.
 
 ## Bays and technicians
 
-**Bay** is free text: `Bay 2`, `Bench 3`. **Technician** is a list of the workshop's people, owners, admins and members, including those invited who have not yet signed in. Choose a person and Mallet saves their operator ID, so a member sees that job and can record its work, and shows their name on jobs, dispatch plans and the workshop list.
+**Bay** is free text: `Bay 2`, `Bench 3`. **Technician** is a list of the workshop's active owners, admins and members. An invited teammate must accept the invitation and sign in before you can assign work. Choose a person and Mallet saves their operator ID, so a member sees that job and can record its work, and shows their name on jobs, dispatch plans and the workshop list.
 
 Mallet refuses a booking that overlaps another open job in the same bay, or with the same technician. It shows each clashing visit with a link, and **Back to the booking form** returns you to the form with what you entered. Completed and invoiced jobs no longer block anyone.
 
