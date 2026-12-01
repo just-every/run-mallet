@@ -28,7 +28,7 @@ rer export --output exports/workshop.rer
 Restore goes into an empty installation, so nothing already there is overwritten.
 
 1. Obtain a fresh checkout at the saved source revision, including business settings. Keep the original installation available.
-2. Run `rer install` in the destination. Put the archive and the latest trusted archive to use as its erasure journal in `exports/`, both with mode 0600.
+2. Run `rer install` in the destination. Put the archive and the latest trusted archive to use as its erasure journal in `exports/`, both with mode 0600. If your backup is the latest trusted archive, use its path for both flags. Git ignores the default `exports/` directory.
 3. Import, set up the destination owner and start the app:
 
 ```sh

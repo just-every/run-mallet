@@ -564,7 +564,7 @@
       "executable": false
     },
     ".gitignore": {
-      "sha256": "64ea6bf8dc75dc168d56c1643abb184937284274d2c3fca97af002316da20365",
+      "sha256": "adbf59405037301524e855815d33b1401b1286e51467a7c0ef2aae39dc60b403",
       "executable": false
     },
     ".node-version": {
@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "abd79e65ee68b00364d7405fca0991f85eac09a0c5357e39ad9ef960bb5f9c1b",
+      "sha256": "7a0c6e527297a8b18b195d941e9d96864e55fc714bdff59f9bac1ace59b14db8",
       "executable": false
     },
     "docs/bookings-and-history.md": {
