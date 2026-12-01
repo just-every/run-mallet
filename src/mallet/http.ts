@@ -30,9 +30,9 @@ import {declinedOutreachState,outreachCommand} from './outreach-door'
 import {stripeResponse} from './stripe/door'
 import {staffCommand,grantStaff,staffSettings,staffState,staffPage,counterPath,counterStaff,staffCounterCommands} from './staff'
 import {auditReport,auditPage,auditCsv} from './audit'
-import {receivablesPage,receivablesInput,filingPage,balanceReviewSettings} from './ui/receivables'
+import {receivablesPage,receivablesInput,filingPage,balanceReviewSettings,fleetStatementPage} from './ui/receivables'
 import {filingTax} from './filing-tax'
-import {accountStatement,utcDate} from './receivables'
+import {accountStatement,fleetStatement,utcDate} from './receivables'
 import {depositsPage,depositFormInput} from './ui/deposits'
 import {depositBalance} from './deposits'
 import {supplierOrdersPage,supplierOrdersFormInput} from './ui/supplier-orders'
@@ -113,7 +113,7 @@ import {counterActionBack,counterFormInput,counterJson,counterPage,counterReceip
 import {subletFormInput} from './ui/sublet'
 import {configureReportSchedule,reportFilterView} from './reports/schedules'
 import {reportXlsx} from './reports/xlsx'
-import {reportFormat,technicianCsv,turnaroundCsv} from './reports/csv'
+import {fleetStatementCsv,reportFormat,technicianCsv,turnaroundCsv} from './reports/csv'
 import {turnaroundPage} from './ui/turnaround'
 import {turnaroundReport} from './reports/turnaround'
 import {rateProfilePanel} from './ui/rate-profiles'
@@ -222,7 +222,7 @@ export function visible(s:State,actor:Actor):State {
  if(actor.role!=='owner')s={...s,records:{...s.records,storageCase:[],storageRule:[],event:rows(s,'event').filter(r=>!r.kind.startsWith('storage.')),handover:rows(s,'handover').map(r=>{const {accountTerms,...settlement}=r.settlement;return {...r,settlement}})}}
  if(actor.role!=='owner')s={...s,records:{...Object.fromEntries(Object.entries(s.records).filter(([kind])=>!kind.startsWith('woo'))),event:rows(s,'event').filter(x=>!x.kind.startsWith('woo.'))}}
  if(actor.role!=='owner'){const {audit:_audit,...records}=s.records;s={...s,records}}
- if(actor.role!=='owner')s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!['taxCreditBasis','tenderClearance','arTerms','arInvoice','arDispute','arPromise','arReminder','balanceReminderResolution','balanceReminderTask','balanceReminderStep','balanceReviewPolicy','balanceReviewPlan','deposit','retentionPolicy','retentionHold','retentionReceipt','diagnosticResult'].includes(kind)))}
+ if(actor.role!=='owner')s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!['taxCreditBasis','tenderClearance','arTerms','arInvoice','arDispute','arPromise','arReminder','arFleetStatement','balanceReminderResolution','balanceReminderTask','balanceReminderStep','balanceReviewPolicy','balanceReviewPlan','deposit','retentionPolicy','retentionHold','retentionReceipt','diagnosticResult'].includes(kind)))}
  if(actor.role!=='owner')s={...s,records:{...s.records,event:rows(s,'event').filter(row=>!row.kind.startsWith('tax.creditBasis')&&!row.kind.startsWith('tender.')&&!row.kind.startsWith('ar.')&&!row.kind.startsWith('deposit.')&&!row.kind.startsWith('diagnosticResult.'))}}
  if(!human(actor))s={...s,records:Object.fromEntries(Object.entries(s.records).map(([k,v])=>[k,(k.startsWith('calendar')||k==='bookingWaitlist'||k==='waitlistOffer'||k==='appointment'||k==='bookingService'||k==='counterIntake'||k.startsWith('intake')||['warranty','warrantyTerms','payment','handover','returnDelegate','returnOverride'].includes(k))?[]:k==='event'?v.filter(x=>!x.kind.startsWith('calendar.')&&!x.kind.startsWith('waitlist.')&&!x.kind.startsWith('booking.')&&!x.kind.startsWith('checkin.')&&!x.kind.startsWith('intake.')&&!x.kind.startsWith('warranty.')&&!x.kind.startsWith('payment.')&&!x.kind.startsWith('return.')):v]))}
  s=scopedCollaboration(scopedPromises(s,actor),actor)
@@ -583,6 +583,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(retentionCommands.includes(command)){if(command==='customer.export')return new Response(JSON.stringify(result,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="customer-data.json"'}});return page('Retention & erasure',retentionPage(await load(env.DB),input.customerId??'',command==='retention.preview'?result:undefined,input,['customer.erase','retention.run'].includes(command)?result:undefined),actor,200,{section:'data'})}
    if(['invoice.issue','invoice.send'].includes(command)){const invoiceId=command==='invoice.issue'?input.invoiceId:result.invoiceId;return redirect('/app/invoices/'+encodeURIComponent(invoiceId))}
    if(command==='ar.saveBalanceReviewPolicy')return redirect('/app/settings/balance-reviews')
+   if(command==='ar.issueFleetStatement')return redirect('/app/receivables/statements/'+encodeURIComponent(result.id))
    if(command.startsWith('ar.'))return redirect('/app/receivables?'+new URLSearchParams({accountId:String(result.accountId??input.accountId??''),...(command==='ar.resolveBalanceReminder'?{recovery:'balance'}:{})}))
    if(command==='tender.clearance'||command==='tax.creditBasis')return redirect('/app/tax/filing')
    if(command==='counter.sale'||command==='counter.return')return redirect(counterReceiptUrl(result.id))
@@ -716,6 +717,17 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    return json(rows(state,'invoice').filter(i=>ids.has(i.billing?.accountId)))
   }
   if(path==='/app/settings/balance-reviews'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Balance review settings',balanceReviewSettings(state),actor,200,frame('data'))}
+  const fleetStatementPath=path.match(/^\/(app|api\/mallet)\/receivables\/statements\/([^/]+)$/)
+  if(fleetStatementPath){
+   if(actor.role!=='owner')throw new HttpError(403,'owner_required')
+   const statement=fleetStatement(state,fleetStatementPath[2])
+   if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'owner_required')
+   if(!isApi)return page('Issued fleet statement',fleetStatementPage(statement),actor,200,frame('customers'))
+   const format=url.searchParams.get('format')??'json'
+   if(format==='csv')return csv(fleetStatementCsv(statement,env.AUTH_ORIGIN),`mallet-fleet-statement-${statement.issuedOn}-${statement.id}`)
+   if(format!=='json')throw new HttpError(400,'invalid_statement_format')
+   return json(statement)
+  }
   if(path==='/api/mallet/receivables/recovery'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');const reviews=balanceReminderReviews(state,url.searchParams.get('accountId')??'');if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'owner_required');return json(reviews)}
   if(path==='/app/receivables'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');const content=receivablesPage(state,url.searchParams.get('accountId')??'',utcDate(url.searchParams.get('asOf')??new Date().toISOString().slice(0,10)),url.searchParams.get('recovery')==='balance');if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'owner_required');return page('Commercial receivables',content,actor,200,frame('customers'))}
   if(path==='/app/tax/filing'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');const today=new Date().toISOString().slice(0,10);return page('Filing-period tax preview',filingPage(state,url.searchParams.get('from')??today.slice(0,8)+'01',url.searchParams.get('to')??today),actor,200,frame('tax'))}

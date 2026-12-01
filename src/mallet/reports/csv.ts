@@ -1,6 +1,7 @@
 import {fail} from '../model'
 import type {technicianReport} from './technicians'
 import type {turnaroundReport} from './turnaround'
+import type {FleetStatement} from '../receivables'
 
 // CSV is a projection of an already authorized report, never a fresh unscoped read.
 const columns=['Record','TechnicianId','JobId','SourceId','Metric','Value','Unit','At','Stage','From','To','Description','JobURL'] as const
@@ -11,6 +12,29 @@ function cell(value:unknown) {
  // Preserve numeric negatives; neutralize formulas in user-controlled text, including leading whitespace.
  const safe=typeof value==='string'&&(/^[\t\r\n]/.test(raw)||/^\s*[=+@-]/.test(raw))?"'"+raw:raw
  return '"'+safe.replaceAll('"','""')+'"'
+}
+export function fleetStatementCsv(statement:FleetStatement,origin:string) {
+ const url=(path:string)=>new URL(path,origin).href
+ const amounts=(row:FleetStatement['totals'])=>[row.invoicedCents,row.creditedCents,row.paidCents,row.excessAppliedCents,row.outstandingCents]
+ const metadata=[statement.id,statement.accountName,statement.issuedAt,statement.currency]
+ const columns=['Row','Statement ID','Fleet','Issued at (UTC)','Currency','Vehicle','Vehicle ID','Invoice','Invoice revision','Due on (UTC)','Purchase order','Invoiced cents','Credits cents','Net payments cents','Excess applied cents','Open balance cents','Repair URL','Invoice URL','Interval basis','From','To','Custody evidence URL']
+ // Keep the download layout of statements issued before identifiers were saved.
+ if(statement.vehicles.some(vehicle=>vehicle.identifier!==undefined))columns.push('Vehicle identifier')
+ const rows:unknown[][]=[columns]
+ for(const vehicle of statement.vehicles){
+  const identity=[...metadata,vehicle.vehicle,vehicle.assetId]
+  for(const repair of vehicle.repairs){
+   const job=jobUrl(repair.jobId),custody=repair.recordedCustody.status==='recorded'
+   const interval=custody?repair.recordedCustody:repair.downtime
+   rows.push(['Repair',...identity,repair.number,repair.invoiceRevision,repair.dueOn,repair.po,...amounts(repair),
+    url(job),url('/app/invoices/'+encodeURIComponent(repair.invoiceId)),interval.label,interval.from,interval.to,
+    custody?url(job+'/return#handover-receipt'):'',vehicle.identifier])
+  }
+  rows.push(['Vehicle total',...identity,'','','','',...amounts(vehicle.totals),'','','','','','',vehicle.identifier])
+ }
+ rows.push(['Fleet total',...metadata,'','','','','','',...amounts(statement.totals)])
+ const width=rows[0].length
+ return rows.map(row=>Array.from({length:width},(_,i)=>cell(row[i])).join(',')).join('\r\n')+'\r\n'
 }
 function document(schema:string,report:{period:{from:string,to:string},generatedAt:string},entries:Entry[]) {
  const metadata:Entry[]=[{Record:'metadata',Metric:'schema',Value:schema},{Record:'metadata',Metric:'from',Value:report.period.from},{Record:'metadata',Metric:'to',Value:report.period.to},{Record:'metadata',Metric:'timeZone',Value:'UTC'},{Record:'metadata',Metric:'generatedAt',Value:report.generatedAt}]

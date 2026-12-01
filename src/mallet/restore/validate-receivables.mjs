@@ -1,6 +1,78 @@
 import {actor,insist,same,whole} from './finance-values.mjs'
 const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value
 const evidence=row=>actor(row.by,['owner'])&&typeof row.evidence==='string'&&row.evidence.trim().length>0&&row.evidence.length<=2000&&Number.isFinite(Date.parse(row.at))
+const amountFields=['invoicedCents','creditedCents','paidCents','excessAppliedCents','outstandingCents']
+const instant=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))
+const identified=value=>value&&typeof value.id==='string'&&whole(value.revision,1)
+const signed=row=>row.signature?.name&&row.signature.consent&&instant(row.signature.at)
+function sameVisit(source,job){
+ return source.jobId===job.id&&source.assetId===job.assetId
+}
+async function validateStatementInterval(repair,invoice,job,issuedAt,get){
+ const {downtime,recordedCustody:custody}=repair
+ insist(typeof downtime?.label==='string'&&instant(downtime.from)&&downtime.from===job.startAt&&
+  downtime.to===(job.completedAt??null)&&
+  (downtime.to===null||(instant(downtime.to)&&Date.parse(downtime.to)<=issuedAt)),'ar_fleet_statement_interval')
+ insist(typeof custody?.label==='string'&&typeof custody.reason==='string'&&['recorded','open','unknown'].includes(custody.status)&&
+  same(custody.invoice??null,{id:invoice.id,revision:invoice.revision,number:invoice.number,chargeCents:repair.invoicedCents}),'ar_fleet_statement_custody')
+ if(custody.status==='unknown'){
+  insist([custody.from,custody.to,custody.durationMs,custody.intake,custody.comparison,custody.handover].every(value=>value===null),'ar_fleet_statement_custody')
+  return
+ }
+ insist(identified(custody.intake),'ar_fleet_statement_intake')
+ const intake=await get('intake',custody.intake.id)
+ insist(sameVisit(intake,job)&&intake.phase==='before'&&signed(intake)&&
+  custody.intake.revision===intake.version&&custody.intake.sequence===intake.n&&
+  instant(custody.from)&&custody.from===custody.intake.observedAt&&custody.from===intake.capturedAt&&
+  instant(intake.at)&&custody.intake.recordedAt===intake.at&&Date.parse(custody.from)<=Date.parse(intake.at)&&Date.parse(intake.at)<=issuedAt,'ar_fleet_statement_intake')
+ if(custody.status==='open'){
+  insist([custody.to,custody.durationMs,custody.comparison,custody.handover].every(value=>value===null),'ar_fleet_statement_custody')
+  return
+ }
+ insist(identified(custody.handover)&&identified(custody.comparison),'ar_fleet_statement_handover')
+ const handover=await get('handover',custody.handover.id),comparison=await get('intakeComparison',custody.comparison.id)
+ insist(sameVisit(handover,job)&&handover.invoiceId===invoice.id&&handover.comparison?.id===comparison.id&&
+  handover.comparison?.source?.id===intake.id&&sameVisit(comparison,job)&&comparison.intakeId===intake.id&&signed(comparison)&&
+  custody.comparison.revision===comparison.version&&custody.handover.revision===handover.version&&
+  instant(comparison.at)&&custody.comparison.recordedAt===comparison.at&&Date.parse(intake.at)<=Date.parse(comparison.at)&&
+  instant(custody.to)&&custody.to===custody.handover.recordedAt&&custody.to===handover.at&&Date.parse(comparison.at)<=Date.parse(custody.to)&&Date.parse(custody.to)<=issuedAt&&
+  custody.durationMs===Date.parse(custody.to)-Date.parse(custody.from),'ar_fleet_statement_handover')
+}
+function checkStatementTotals(totals,rows){
+ insist(totals&&amountFields.every(key=>whole(totals[key],key==='paidCents'?Number.MIN_SAFE_INTEGER:0)&&totals[key]===rows.reduce((sum,r)=>sum+r[key],0)),'ar_fleet_statement_totals')
+}
+async function validateFleetStatement(statement,get){
+ insist(statement.version===1&&statement.currency==='USD'&&actor(statement.by,['owner'])&&typeof statement.accountName==='string'&&
+  typeof statement.reference==='string'&&statement.reference.trim()&&statement.reference.length<=200&&date(statement.issuedOn)&&
+  instant(statement.issuedAt)&&new Date(statement.issuedAt).toISOString()===statement.issuedAt&&statement.issuedOn===statement.issuedAt.slice(0,10)&&
+  Array.isArray(statement.vehicles)&&statement.vehicles.length>0,'ar_fleet_statement')
+ const issuedAt=Date.parse(statement.issuedAt)
+ const assets=new Set(),invoices=new Set()
+ for(const vehicle of statement.vehicles){
+  insist(vehicle&&typeof vehicle.assetId==='string'&&typeof vehicle.vehicle==='string'&&
+   (vehicle.identifier===undefined||typeof vehicle.identifier==='string')&&!assets.has(vehicle.assetId)&&
+   Array.isArray(vehicle.repairs)&&vehicle.repairs.length>0,'ar_fleet_statement_vehicle')
+  assets.add(vehicle.assetId)
+  let retainedIdentity=false
+  for(const repair of vehicle.repairs){
+   insist(repair&&typeof repair.invoiceId==='string'&&typeof repair.assignmentId==='string'&&typeof repair.jobId==='string'&&!invoices.has(repair.invoiceId),'ar_fleet_statement_repair')
+   invoices.add(repair.invoiceId)
+   const invoice=await get('invoice',repair.invoiceId),job=await get('job',repair.jobId),terms=await get('arInvoice',repair.assignmentId)
+   insist(['approved','exported'].includes(invoice.status)&&invoice.jobId===job.id&&job.assetId===vehicle.assetId&&invoice.number===repair.number&&invoice.revision===repair.invoiceRevision&&
+    invoice.totals.totalCents===repair.invoicedCents&&terms.accountId===statement.accountId&&terms.invoiceId===invoice.id&&
+    terms.dueOn===repair.dueOn&&terms.po===repair.po&&Date.parse(terms.at)<=issuedAt,'ar_fleet_statement_source')
+   if(invoice.customer?.label===vehicle.vehicle&&
+      (vehicle.identifier===undefined||invoice.customer.identifier===vehicle.identifier))retainedIdentity=true
+   const net=repair.invoicedCents-repair.creditedCents-repair.paidCents
+   insist(amountFields.every(key=>whole(repair[key],key==='paidCents'?Number.MIN_SAFE_INTEGER:0))&&
+    repair.excessAppliedCents===Math.max(0,-net)&&repair.outstandingCents===Math.max(0,net),'ar_fleet_statement_balance')
+   await validateStatementInterval(repair,invoice,job,issuedAt,get)
+  }
+  insist(retainedIdentity,'ar_fleet_statement_vehicle_identity')
+  checkStatementTotals(vehicle.totals,vehicle.repairs)
+ }
+ checkStatementTotals(statement.totals,statement.vehicles.map(v=>v.totals))
+}
 export async function validateReceivables({get,each}){
  const account=async id=>{const seen=new Set();while(id){insist(!seen.has(id),'ar_account_cycle');seen.add(id);const row=await get('customerAccount',id);if(!row.mergedInto)return row.id;id=row.mergedInto}return null}
  for await(const terms of each('arTerms')){
@@ -13,6 +85,7 @@ export async function validateReceivables({get,each}){
   insist(evidence(assigned)&&whole(assigned.stateVersion)&&same(assigned.terms,terms)&&terms.active&&terms.accountId===assigned.accountId&&assigned.invoiceRevision===invoice.revision&&assigned.invoiceTotalCents===invoice.totals.totalCents&&whole(assigned.reviewedOutstandingCents)&&assigned.reviewedOutstandingCents<=terms.limitCents&&date(assigned.dueOn)&&assigned.dueOn===new Date(Date.parse(assigned.at.slice(0,10))+terms.days*86400000).toISOString().slice(0,10),'ar_invoice')
   if(invoice.billing?.kind==='fleet')insist(assigned.authorizerId===invoice.billing.authorizer?.id&&typeof assigned.po==='string'&&assigned.po.trim(),'ar_fleet_authorizer')
  }
+ for await(const statement of each('arFleetStatement'))await validateFleetStatement(statement,get)
  for(const kind of ['arDispute','arPromise'])for await(const row of each(kind)){
   await get('invoice',row.invoiceId);await get('customerAccount',row.accountId)
   insist(evidence(row)&&whole(row.stateVersion),'ar_instruction')

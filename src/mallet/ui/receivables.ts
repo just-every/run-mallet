@@ -1,15 +1,37 @@
 import {balanceReviewPolicy} from '../balance-review-plans'
 import {balanceReminderReviews} from '../balance-reminder-recovery'
 import {outreachPanel} from './outreach'
-import {balanceReminderContent,accountStatement,latestLedger} from '../receivables'
+import {balanceReminderContent,accountStatement,fleetStatements,fleetTermInvoices,latestLedger,type FleetStatement} from '../receivables'
 import {filingTax} from '../filing-tax'
-import {fail} from '../model'
+import {fail,type Row,type State} from '../model'
 import {area,box,e,field,form,money,rows,select,when} from './common'
 const evidence=()=>area('Account instruction and owner review evidence','evidence','','required maxlength="2000"')
-function custodyEvidence(item:ReturnType<typeof accountStatement>['invoices'][number]){
+function custodyEvidence(item:Pick<ReturnType<typeof accountStatement>['invoices'][number],'jobId'|'recordedCustody'>){
  const c=item.recordedCustody,repair='/app/jobs/'+e(item.jobId)
  const source=(name:string,r:any,href:string)=>`<li><a href="${href}">${name}</a> · <span class="invoice-hash">${e(r.id)}</span> · revision ${e(r.revision)}${r.sequence?' · receipt '+e(r.sequence):''}${r.observedAt?' · observed '+when(r.observedAt):''} · recorded ${when(r.recordedAt)}</li>`
  return `<div data-recorded-custody="${c.status}"><p><strong>Recorded custody evidence · ${c.status==='recorded'?'Recorded interval':c.status==='open'?'Open interval':'Unknown interval'}</strong></p><p>${e(c.label)} ${e(c.reason)}</p>${c.intake?`<p>Observed intake ${when(c.from)} · handover ${c.to?when(c.to):'unknown or open'}${c.durationMs!==null?' · elapsed '+e((c.durationMs/3600000).toFixed(2))+' hours':''}</p>`:''}<details><summary>Inspect custody and invoice sources</summary><ul>${c.intake?source('Signed before-condition intake',c.intake,repair+'/intake#intake-'+e(c.intake.id)):''}${c.comparison?source('Signed checklist comparison',c.comparison,repair+'/intake#comparison-'+e(c.comparison.id)):''}${c.handover?source('Documented handover',c.handover,repair+'/return#handover-receipt'):''}<li><a href="/app/invoices/${e(c.invoice.id)}">Frozen invoice charge ${money(c.invoice.chargeCents)}</a> · <span class="invoice-hash">${e(c.invoice.id)}</span> · revision ${e(c.invoice.revision)}</li></ul></details></div>`
+}
+const statementAmounts=(row:FleetStatement['totals'])=>`Invoiced ${money(row.invoicedCents)} · Credits ${money(row.creditedCents)} · Net payments ${money(row.paidCents)}${row.excessAppliedCents?' · Excess applied '+money(row.excessAppliedCents):''} · <strong>Open balance ${money(row.outstandingCents)}</strong>`
+function fleetStatementPanel(s:State,account:Row){
+ const saved=fleetStatements(s,account.id)
+ const issue=fleetTermInvoices(s,account.id).length
+  ?form('ar.issueFleetStatement','','Issue fleet statement',{accountId:account.id,version:account.version,reference:crypto.randomUUID()})
+  :'<p>Assign reviewed terms to an invoice to issue a fleet statement.</p>'
+ const history=saved.length?`<ul class="list">${saved.map(row=>`<li class="plain"><a href="/app/receivables/statements/${e(row.id)}">${e(row.issuedOn)} fleet statement</a> · ${when(row.issuedAt)} · ${money(row.totals.outstandingCents)} open</li>`).join('')}</ul>`:''
+ return box('Fleet statements','<p>Issue a dated copy of this fleet’s reviewed term invoices and their current balances.</p>'+issue+history)
+}
+export function fleetStatementPage(statement:FleetStatement){
+ const back='/app/receivables?'+new URLSearchParams({accountId:statement.accountId})
+ const summary=box('Fleet total',`<p>Issued <time datetime="${e(statement.issuedAt)}">${e(statement.issuedAt.replace('T',' ').replace(/\.\d{3}Z$/,' UTC'))}</time> for ${e(statement.accountName)} · USD</p>
+ <p>${statementAmounts(statement.totals)}</p>
+ <p>Net payments reflect recorded allocations after refunds, returned tender and tender moved to account credit.</p>
+ <p><a href="/api/mallet/receivables/statements/${e(statement.id)}?format=csv">Download statement CSV</a></p>`)
+ const vehicles=statement.vehicles.map(vehicle=>box(vehicle.vehicle,`${vehicle.identifier?`<p>Vehicle identifier ${e(vehicle.identifier)}</p>`:''}<p>${statementAmounts(vehicle.totals)}</p><ul class="list">${vehicle.repairs.map(repair=>{
+  const job='/app/jobs/'+e(repair.jobId)
+  const interval=repair.recordedCustody.status==='recorded'?custodyEvidence(repair):`<p>Booked ${when(repair.downtime.from)} · completed ${repair.downtime.to?when(repair.downtime.to):'Pending'}. ${e(repair.downtime.label)}</p>`
+  return `<li class="plain"><p><a href="${job}">Open repair</a> · <a href="/app/invoices/${e(repair.invoiceId)}">${e(repair.number)}</a> · Due ${e(repair.dueOn)} · PO ${e(repair.po)}</p><p>${statementAmounts(repair)}</p>${interval}</li>`
+ }).join('')}</ul>`)).join('')
+ return '<div class="narrow"><p><a href="'+e(back)+'">Back to commercial receivables</a></p>'+summary+vehicles+'</div>'
 }
 function cents(input:any,fieldName:string,target:string){if(!/^\d+(?:\.\d{1,2})?$/.test(String(input[fieldName]??'')))fail('INPUT','Enter USD with at most two decimal places.',null,400);input[target]=Math.round(Number(input[fieldName])*100)}
 export function receivablesInput(input:any){
@@ -34,6 +56,7 @@ export function receivablesPage(s:any,accountId:string,asOf:string,reviewBalance
  const statement=accountStatement(s,account.id,asOf),terms=latestLedger(s,'arTerms',t=>t.accountId===account.id)
  body+=box('Commercial terms for '+account.name,(terms?`<p>Net ${e(terms.days)} days · limit ${money(terms.limitCents)} · ${terms.active?'Active':'Suspended'} · approved ${when(terms.at)}</p>`:'<p>No approved commercial terms.</p>')+form('ar.terms',field('Net days','days','number',terms?.days??30,'required min="1" max="365" step="1"')+field('Credit limit (USD)','limitUsd','number',(terms?.limitCents??100000)/100,'required min="0.01" step="0.01"')+`<label><input name="active" type="checkbox" value="yes"${!terms||terms.active?' checked':''}> Terms are active</label><label><input name="consent" type="checkbox" value="yes" required> Account explicitly consented to these terms</label>`+evidence(),'Save reviewed terms',{accountId:account.id,version:account.version}))
  body+=box('Current account statement',`<p>${e(statement.basis)}</p><p>Outstanding ${money(statement.outstandingCents)} USD</p><ul>${Object.entries(statement.ageing).map(([label,value])=>`<li>${e(label)}: ${money(value as number)}</li>`).join('')}</ul><p><a href="/api/mallet/receivables?${e(new URLSearchParams({accountId:account.id,asOf}).toString())}">Read statement JSON</a></p>`)
+ if(account.kind==='fleet')body+=fleetStatementPanel(s,account)
  for(const item of statement.invoices){const invoice=rows(s,'invoice').find(i=>i.id===item.invoiceId)!,values={invoiceId:invoice.id,version:invoice.version,accountId:account.id}
  let content=`<p><a href="/app/jobs/${e(item.jobId)}">${e(item.number)} · ${e(item.vehicle)}</a> · outstanding ${money(item.balance.outstandingCents)} · ${e(item.bucket)}</p><p>Invoice cost ${money(item.recordedCostCents)} · booked ${when(item.downtime.from)} · completed ${item.downtime.to?when(item.downtime.to):'not recorded'}. ${e(item.downtime.label)}</p><p>${item.chaseEligible?'Eligible outstanding balance for a consent-reviewed reminder':'Chasing paused or not due'}. A statement read sends no reminder.</p>`
  content+=custodyEvidence(item)
