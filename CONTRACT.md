@@ -373,6 +373,7 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 **Acceptance.**
 1. Prepare mixed labor/parts for a fleet rate, apply a discount and compare the accepted estimate with actuals and invoice cent totals.
+2. In the repair order, add and remove part, labor and fee lines when preparing an estimate, a revision or a supplement. Revise a brake quote with two parts and two labor lines, record partial customer authorization, then verify the invoice contains only authorized actuals at the exact revised amounts.
 
 #### EST-002 — Canned jobs and pricing matrices
 
@@ -2124,7 +2125,7 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | `QUALITY-001` | Completion tests and return clearance | target | partial | `src/mallet/quality.ts`; `src/mallet/ui/quality.ts`; `src/mallet/workshop.ts`; `tests/mallet.test.mjs`; `tests/support/quality-journey.mjs`; `tests/quality-browser.mjs`; `tests/support/portable-repair.mjs` | The native physical-quality sequence and independent sign-off are asserted. The agent’s own commitment decision under the company’s policy remains unasserted. |
 | `DIAG-002` | Specialist diagnostics connections | target | partial | `tests/mallet.test.mjs`; `tests/support/diagnostic-results-journey.mjs`; `tests/diagnostic-results-browser.mjs`; `docs/diagnostic-results.md` | Phonecheck result-file intake is asserted; vehicle scan-tool and Blackbelt360 adapters, complete source schemas and all provider result cases remain unbuilt or unproved. RL-104 governs privacy and separate action authority. |
 | `DIAG-003` | OEM service information and recall context | target | missing |  | No automotive technical-data, TSB, recall or maintenance-schedule integration. |
-| `EST-001` | Parts and labor pricing | target | done | `tests/mallet.test.mjs`; `tests/support/estimate-pricing-journey.mjs`; `tests/estimate-pricing-browser.mjs` |  |
+| `EST-001` | Parts and labor pricing | target | done | `tests/mallet.test.mjs`; `tests/support/estimate-pricing-journey.mjs`; `tests/estimate-pricing-browser.mjs`; `tests/estimate-editor-browser.mjs` |  |
 | `EST-002` | Canned jobs and pricing matrices | target | partial | `src/mallet/pricing.ts`; `src/mallet/inspections.ts`; `src/mallet/ui/pricing.ts`; `tests/mallet.test.mjs`; `tests/support/pricing-journey.mjs`; `tests/pricing-browser.mjs` | Not asserted in the old cited evidence: Package originates from an inspection finding. Asserted: Cost matrix prices the package; Override reason and actor are retained; Matrix edits preserve the full old estimate. |
 | `EST-003` | Customer approval and decline by link | target | done | `src/mallet/approval-links.ts`; `src/mallet/approval-door.ts`; `src/mallet/ui/approval.ts`; `migrations/core/0022_approval_links.sql`; `tests/support/approval-journey.mjs`; `tests/approval-browser.mjs` |  |
 | `EST-004` | Supplemental approval on the same repair | target | done | `src/mallet/estimates.ts`; `src/mallet/supplement-scope.ts`; `src/mallet/workshop.ts`; `src/mallet/invoices.ts`; `src/mallet/ui/estimates.ts`; `tests/mallet.test.mjs`; `tests/support/supplement-journey.mjs`; `tests/supplement-browser.mjs` |  |

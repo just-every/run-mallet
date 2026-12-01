@@ -55,7 +55,7 @@ export async function boardLiveJourney(){
    await diagnosis.getByLabel('Test method',{exact:true}).fill('Road test and visual inspection performed in the service bay')
    let committedAt=await submit(diagnosis.getByRole('button',{name:'Save diagnosis',exact:true}));await stage(job.id,'diagnosis',committedAt);await preserved()
    const estimate=peer.locator('form:has(input[name=command][value="estimate.prepare"])')
-   for(const [name,value]of Object.entries({partDescription:'Front brake pads',partPrice:'62.50',laborDescription:'Replace pads and inspect rotors',laborQuantity:'1.5',laborPrice:'110'}))await estimate.locator(`[name=${name}]`).fill(value)
+   for(const [label,value]of [['Part description','Front brake pads'],['Part unit price (before tax)','62.50'],['Labor description','Replace pads and inspect rotors'],['Labor hours','1.5'],['Labor rate (per hour, before tax)','110']])await estimate.getByLabel(label,{exact:true}).fill(value)
    committedAt=await submit(estimate.getByRole('button',{name:'Prepare estimate',exact:true}));await stage(job.id,'approval',committedAt);await preserved()
    await submit(peer.getByRole('button',{name:'Approve estimate',exact:true}))
    await peer.getByLabel('Handoff note',{exact:true}).fill('Printed estimate reviewed at the counter')

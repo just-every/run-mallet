@@ -1,11 +1,55 @@
 import {customerBillingSnapshot} from '../customers'
 import {taxPolicy} from '../tax'
 import {rateProfileFields} from './rate-profiles'
-import {e,field,area,select,form,box,rows,status,money,join,when} from './common'
+import {e,field,area,select,form,box,rows,status,money,hidden,when} from './common'
 import {human,type Actor} from '../auth'
 import {taxSummary,invoiceTotals,lineTax} from './tax'
 import {authorizedCap,jobEstimates} from '../supplement-scope'
-const estimateFields=(state:any,job:any)=>`<div class="fields">${field('Part description','partDescription','text','','required placeholder="Engine oil 5W-30"')}${field('Part quantity','partQuantity','number','1','required min="0.001" step="0.001"')}${field('Part unit price (before tax)','partPrice','number','','required min="0" step="0.01"')}${field('Labor description','laborDescription','text','','required placeholder="Oil service"')}${field('Labor hours','laborQuantity','number','1','required min="0.001" step="0.001"')}${field('Labor rate (per hour, before tax)','laborPrice','number','','required min="0" step="0.01"')}</div>${rateProfileFields(state)}<details><summary>Cost, discounts and fee</summary><div class="fields">${field('Part unit cost (USD)','partCost','number','','min="0" step="0.01"')}${field('Discount per part unit (USD)','partDiscount','number','','min="0" step="0.01"')}${field('Discount per labor hour (USD)','laborDiscount','number','','min="0" step="0.01"')}${field('Fee description','feeDescription')}${field('Fee before tax (USD)','feePrice','number','','min="0" step="0.01"')}${select('Fee tax treatment','feeTaxable',[['no','Not taxable'],['yes','Taxable at shop rate']])}</div><p>Discounts reduce each unit price before extension and tax. Record a fee as an authorized actual before invoicing it.</p></details>${area('Notes','notes')}<p class="muted">${taxSummary(state,job.asset?.assetType)} Agents can prepare up to 100 custom lines through the command API.</p>`
+import type {Line} from '../money'
+import type {RateProfileSnapshot} from '../rate-profiles'
+
+const lineKinds = {part:'Part',labor:'Labor',fee:'Fee'} as const
+type EstimateLine = Line & {replaces?:{estimateId:string; revision:number; lineId:string}}
+type EstimateDraft = {lines:EstimateLine[]; notes:string; rateProfile?:RateProfileSnapshot}
+
+function lineFields(kind:Line['kind'],showCost:boolean,index?:number,line?:EstimateLine) {
+ const label = lineKinds[kind]
+ const name = (key:string) => index === undefined ? key : `${key}:${index}`
+ const source = line && {id:line.id,pierItemId:line.pierItemId,replaces:line.replaces}
+ const cost = showCost && (kind==='part'||line?.costCents!==undefined)
+  ? field(`${label} unit cost (USD)`,name('lineCost'),'number',line?.costCents===undefined?'':line.costCents/100,'min="0" step="0.01"') : ''
+ const quantity = kind==='labor'?'Labor hours':`${label} quantity`
+ const price = {part:'Part unit price (before tax)',labor:'Labor rate (per hour, before tax)',fee:'Fee before tax (USD)'}[kind]
+ const discount = {part:'Discount per part unit (USD)',labor:'Discount per labor hour (USD)',fee:'Discount per fee unit (USD)'}[kind]
+ return `<fieldset class="estimate-line"><legend>${label}</legend>
+  ${hidden('estimateLine',index)}${hidden(name('lineKind'),kind)}${source?hidden(name('lineSource'),JSON.stringify(source)):''}
+  ${line?.replaces?`<p class="muted">Replaces authorized scope from revision ${e(line.replaces.revision)}.</p>`:''}
+  ${field(`${label} description`,name('lineDescription'),'text',line?.description??'','required maxlength="500"')}
+  <div class="fields">
+   ${field(quantity,name('lineQuantity'),'number',line?.quantity??1,'required min="0.001" max="1000000" step="0.001"')}
+   ${field(price,name('linePrice'),'number',line?line.unitCents/100:'','required min="0" step="0.01"')}
+   ${cost}
+   ${field(discount,name('lineDiscount'),'number',line?.unitDiscountCents===undefined?'':line.unitDiscountCents/100,'min="0" step="0.01"')}
+   ${kind==='fee'?select('Fee tax treatment',name('lineTaxable'),[['no','Not taxable'],['yes','Taxable at shop rate']],line?.taxable?'yes':'no'):''}
+  </div>
+  <div data-estimate-controls hidden><button class="button" type="button" data-remove-line>Remove line</button></div>
+ </fieldset>`
+}
+
+export function estimateLineEditor(draft?:EstimateDraft,showCost=true) {
+ const initial = draft ? draft.lines.map((line,index)=>lineFields(line.kind,showCost,index,line)).join('')
+  : lineFields('part',showCost,0)+lineFields('labor',showCost,1)
+ return `<div data-estimate-editor>
+  <div data-estimate-lines>${initial}</div>
+  <div data-estimate-controls class="estimate-line-actions" hidden>${Object.entries(lineKinds).map(([kind,label])=>`<button class="button" type="button" data-add-line="${kind}">Add ${label.toLowerCase()}</button><template data-line-template="${kind}">${lineFields(kind as Line['kind'],showCost)}</template>`).join('')}</div>
+ </div>`
+}
+
+function estimateFields(state:any,job:any,draft?:EstimateDraft) {
+ return estimateLineEditor(draft)+rateProfileFields(state,draft?.rateProfile)+area('Notes','notes',draft?.notes??'','maxlength="4000"')
+  +`<p class="muted">${taxSummary(state,job.asset?.assetType)}</p>`
+}
+
 // Attribution belongs to the saved exact revision, including its separate person decision.
 function estimateAttribution(rev:any) {
  if(!rev?.preparedBy)return ''
@@ -25,7 +69,7 @@ export function estimateCard(state:any,job:any,asset:any,estimate:any,actor:Acto
   if(estimate?.status==='draft') estimateBody+=form('estimate.approve','<p>Approve this exact revision and price before sharing it with the customer.</p>','Approve estimate',{estimateId:estimate.id,version:estimate.version,revision:rev.n})
   if(estimate?.status==='approved') estimateBody+=form('estimate.markSent',`<p><a href="/app/estimates/${e(estimate.id)}/print" target="_blank">Open printable estimate</a> to share or print for the customer. This records the handoff, without sending an email.</p><label>Shared by<select name="channel"><option>printed</option><option>email</option><option>in person</option><option>phone</option></select></label>${field('Handoff note','note')}`,'Record estimate shared',{estimateId:estimate.id,version:estimate.version,revision:rev.n})
   if(estimate?.status==='sent') estimateBody+=form('estimate.authorise',`<p>Select exactly the lines the customer authorizes. Unselected lines are declined; select none if all work is declined.</p><div class="checks">${lines.map((l:any)=>`<label class="check"><input type="checkbox" name="lineIds" value="${e(l.id)}"> ${e(l.description)} · ${money(l.unitCents-(l.unitDiscountCents??0))} × ${e(l.quantity)}</label>`).join('')}</div>${fleetFields}${field('Customer who authorized','customerName','text',asset?.customerName,'required')}<label>Authorization method<select name="method"><option>in person</option><option>phone</option><option>email reply</option><option>signed</option><option>other</option></select></label>${area('Authorization evidence / reference','evidence','','required')}`,'Record customer authorization',{estimateId:estimate.id,version:estimate.version,revision:rev.n})
-  if(canPrice&&['draft','approved','sent'].includes(estimate?.status)) estimateBody+=`<details><summary>Prepare a revised estimate</summary>${form('estimate.revise',estimateFields(state,job),'Prepare new revision',{estimateId:estimate.id,version:estimate.version,revision:rev.n})}</details>`
+  if(canPrice&&['draft','approved','sent'].includes(estimate?.status)) estimateBody+=`<details><summary>Prepare a revised estimate</summary>${form('estimate.revise',estimateFields(state,job,rev),'Prepare new revision',{estimateId:estimate.id,version:estimate.version,revision:rev.n})}</details>`
  }
  if(estimate?.sent?.length)estimateBody+=`<h3>Recorded manual handoffs</h3><ul class="list">${estimate.sent.map((handoff:any)=>`<li class="plain"><p>Revision ${e(handoff.revision)} · ${e(handoff.method)} · ${e(handoff.recordedBy.name)} · ${when(handoff.at)}</p><p>${e(handoff.note)}</p><p>Manual handoff only; delivery is not confirmed.</p></li>`).join('')}</ul>`
  if(estimate?.authorisation)estimateBody+=`<p>Customer decision: ${e(estimate.authorisation.customerName)} · ${when(estimate.authorisation.at)} · ${e(estimate.authorisation.method)}</p><p>${e(estimate.authorisation.evidence)}</p>${estimate.authorisation.fleet?`<p>Fleet PO ${e(estimate.authorisation.fleet.po)} · ${e(estimate.authorisation.fleet.authorizer.name)} · ${e(estimate.authorisation.fleet.label)}</p>`:''}`

@@ -1,4 +1,5 @@
 import {area,box,e,field,form,money,rows,select,when} from './common'
+import type {RateProfileSnapshot} from '../rate-profiles'
 
 function editor(jobId:string,profile?:any) {
  const revision=profile?.revisions.at(-1)
@@ -12,10 +13,13 @@ export function rateProfilePanel(state:any,jobId:string):string {
  }).join('')}<details><summary>Create a rate profile</summary>${editor(jobId)}</details>`,{id:'rate-profiles'})
 }
 
-export function rateProfileFields(state:any):string {
+export function rateProfileFields(state:any,saved?:RateProfileSnapshot):string {
  const options:[string,string][]=[['','Use entered labor prices'],...rows(state,'rateProfile').map(profile=>{
   const revision=profile.revisions.at(-1)
   return [JSON.stringify({id:profile.id,version:profile.version}),`${revision.name} · ${revision.kind} · ${money(revision.laborRateCents)} per hour · revision ${revision.n}`] as [string,string]
  })]
- return select('Labor rate profile','rateProfileSource',options)
+ const previous = saved ? JSON.stringify({id:saved.id,version:saved.version}) : ''
+ const available = options.some(([value])=>value===previous)
+ return select('Labor rate profile','rateProfileSource',options,available?previous:'')
+  +(saved&&!available?'<p class="muted">The saved profile has changed. This revision starts with the quoted labor rates. Select a current profile to use its rate.</p>':'')
 }

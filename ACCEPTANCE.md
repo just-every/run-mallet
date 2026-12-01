@@ -394,8 +394,9 @@ Core · target · **done** · Rules D-1, D-2, D-3
 
 **Acceptance.**
 1. Prepare mixed labor/parts for a fleet rate, apply a discount and compare the accepted estimate with actuals and invoice cent totals.
+2. In the repair order, add and remove part, labor and fee lines when preparing an estimate, a revision or a supplement. Revise a brake quote with two parts and two labor lines, record partial customer authorization, then verify the invoice contains only authorized actuals at the exact revised amounts.
 
-**Evidence.** `tests/mallet.test.mjs`; `tests/support/estimate-pricing-journey.mjs`; `tests/estimate-pricing-browser.mjs`
+**Evidence.** `tests/mallet.test.mjs`; `tests/support/estimate-pricing-journey.mjs`; `tests/estimate-pricing-browser.mjs`; `tests/estimate-editor-browser.mjs`
 **Gap.** None.
 
 #### EST-002 — Canned jobs and pricing matrices

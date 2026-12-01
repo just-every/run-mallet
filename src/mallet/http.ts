@@ -225,6 +225,33 @@ async function operators(db:D1Database) {
  return {list:people,names:Object.fromEntries(people.map(o=>[o.id,o.name])) as Names}
 }
 const bookingFields=['title','bayId','technicianId','startAt','endAt']
+function estimateFormLines(data:FormData) {
+ const indices = data.getAll('estimateLine')
+ if(!indices.length||indices.length>100||new Set(indices).size!==indices.length)throw new HttpError(400,'invalid_estimate_lines','Provide 1–100 distinct estimate lines.')
+ const usd = (value:FormDataEntryValue|null) => {
+  const cents = typeof value==='string'&&value.trim() ? Number(value)*100 : NaN
+  const rounded = Math.round(cents)
+  if(!Number.isSafeInteger(rounded)||cents<0||Math.abs(cents-rounded)>1e-6)throw new HttpError(400,'invalid_estimate_price','Enter a nonnegative USD amount in whole cents.')
+  return rounded
+ }
+ return indices.map(index=>{
+  if(typeof index!=='string'||!/^\d+$/.test(index))throw new HttpError(400,'invalid_estimate_lines')
+  const get = (name:string)=>data.get(name+':'+index)
+  const kind = get('lineKind'), feeTaxable = get('lineTaxable')
+  const cost = get('lineCost'), discount = get('lineDiscount'), source = get('lineSource')
+  let previous:any
+  if(typeof source==='string'){
+   try{previous=JSON.parse(source)}catch{throw new HttpError(400,'invalid_estimate_lines')}
+  }
+  return {
+   kind,description:get('lineDescription'),quantity:Number(get('lineQuantity')),unitCents:usd(get('linePrice')),
+   ...(cost!==null&&cost!==''?{costCents:usd(cost)}:{}),
+   ...(discount!==null&&discount!==''?{unitDiscountCents:usd(discount)}:{}),
+   ...(kind==='fee'?{feeTaxable:feeTaxable==='yes'?true:feeTaxable==='no'?false:undefined}:{}),
+   id:previous?.id,pierItemId:previous?.pierItemId,replaces:previous?.replaces,
+  }
+ })
+}
 function formInput(data:FormData) {
  const input:any=Object.fromEntries(data)
  if(input.command?.startsWith('assistant.')){input.confirm=data.has('confirm');if(input.version!==undefined)input.version=Number(input.version);if(input.assistantSubject){const subject=JSON.parse(input.assistantSubject);input.kind=subject.kind;input.subjectId=subject.subjectId;input.channel=subject.kind==='send'?'email':'none';input.spendCents=0}}
@@ -244,8 +271,7 @@ function formInput(data:FormData) {
  for(const name of ['packetVersion','taskVersion','accountVersion','flowVersion','version','itemVersion','revision','quantity','value','dueValue'])if(input[name]!==undefined&&input[name]!=='')input[name]=Number(input[name])
  if(data.has('lineIds') || input.command==='estimate.authorise')input.lineIds=data.getAll('lineIds')
  if(['estimate.prepare','estimate.revise'].includes(input.command)) {
-  input.lines=['part','labor'].map(kind=>({kind,description:input[`${kind}Description`],quantity:Number(input[`${kind}Quantity`]),unitCents:Math.round(Number(input[`${kind}Price`])*100),...(input[`${kind}Discount`]?{unitDiscountCents:Math.round(Number(input[`${kind}Discount`])*100)}:{}),...(kind==='part'&&input.partCost?{costCents:Math.round(Number(input.partCost)*100)}:{})}))
-  if(input.feeDescription)input.lines.push({kind:'fee',description:input.feeDescription,quantity:1,unitCents:Math.round(Number(input.feePrice)*100),feeTaxable:input.feeTaxable==='yes'})
+  if(!(input.command==='estimate.prepare'&&input.replacementSource))input.lines=estimateFormLines(data)
   if(input.rateProfileSource){let source:any;try{source=JSON.parse(input.rateProfileSource)}catch{throw new HttpError(400,'invalid_rate_profile')};input.rateProfileId=source.id;input.rateProfileVersion=source.version}
  }
  if(input.command==='rateProfile.save'){input.laborRateCents=Math.round(Number(input.laborRateUsd)*100);if(!input.id)delete input.id}
@@ -334,7 +360,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    throw new HttpError(403,'api_transport_scope')
   }
   if(path==='/app'&&actor.staff)return redirect('/app/staff')
-  if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const view=staffState(await load(env.DB),actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view),actor,200,{section:'data'}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
+  if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const view=staffState(await load(env.DB),actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view),actor,200,{section:'data',estimateEditor:['advisor','manager'].includes(view.actor.role)}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
   if(path==='/app/settings/assistants'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Assistant settings',assistantsPage(await load(env.DB),new Set((await env.DB.prepare('SELECT grant_id FROM mallet_assistant_keys').all<{grant_id:string}>()).results.map(k=>k.grant_id))),actor,200,{section:'data'})}
   if(path==='/app/staff-access'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Staff roles & limits',await staffSettings(env.DB),actor,200,{section:'data'})}
   if(path==='/api/mallet/woocommerce'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');if(request.method!=='GET')throw new HttpError(405,'method_not_allowed');return json(await wooView(env))}
@@ -648,7 +674,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const people=asset||job?await operators(env.DB):undefined
   const photos=job&&actor.role!=='agent'&&rows(state,'inspection').some(i=>i.jobId===job[1])?await inspectionPhotos(env.DB,actor,auth.authority,job[1]):[]
   const view=asset?assetPage(state,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)]))):job?jobPage(state,job[1],actor,people!.names,photos,job&&actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list):null
-  if(view)return page(view.title,view.body,actor,200,frame(asset?'customers':'jobs',{subtitle:view.subtitle}))
+  if(view)return page(view.title,view.body,actor,200,frame(asset?'customers':'jobs',{subtitle:view.subtitle,estimateEditor:!!job&&human(actor)}))
   const print=path.match(/^\/app\/estimates\/([^/]+)\/print$/)
   if(print){const estimate=rows(state,'estimate').find(x=>x.id===print[1]);if(!estimate)throw new HttpError(404,'not_found');const rev=estimate.revisions.at(-1);return page('Repair estimate',`<section class="card print-sheet"><p class="sub">${estimate.supplementOf?`Supplement ${e(estimate.sequence)} · incremental scope · `:''}Revision ${e(rev.n)} · ${status(estimate.status)}</p>${estimate.supplementOf?`<p>${e(estimate.reason)}</p><p>Prior accepted scope and completed work remain unchanged. Decide only the incremental lines below.</p>`:''}<ul class="list">${rev.lines.map((l:any)=>`<li class="plain"><span class="row-name">${e(l.description)}</span><span class="row-meta">${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax · ${lineTax(l)}</span></li>`).join('')}</ul>${invoiceTotals(rev.totals)}<p>Tell the shop exactly which lines you authorize. The shop records your decision and its evidence against this revision.</p></section>`,actor,200,frame('jobs'))}
   throw new HttpError(404,'not_found')

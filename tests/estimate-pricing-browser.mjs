@@ -30,9 +30,9 @@ export async function estimatePricingBrowser(){
   for(const [label,value] of [['Part description','Brake pads'],['Part quantity','2'],['Part unit price (before tax)','50'],['Labor description','Brake replacement'],['Labor hours','2.5'],['Labor rate (per hour, before tax)','150']])await f.getByLabel(label,{exact:true}).fill(value)
   const profile=(await h.state()).records.rateProfile[0]
   await f.locator('select[name=rateProfileSource]').selectOption(JSON.stringify({id:profile.id,version:profile.version}))
-  await f.getByText('Cost, discounts and fee',{exact:true}).click()
+  await f.getByRole('button',{name:'Add fee',exact:true}).click()
   for(const [label,value] of [['Part unit cost (USD)','30'],['Discount per part unit (USD)','5'],['Discount per labor hour (USD)','10'],['Fee description','Disposal'],['Fee before tax (USD)','12.50']])await f.getByLabel(label,{exact:true}).fill(value)
-  await f.locator('select[name=feeTaxable]').selectOption('yes')
+  await f.getByLabel('Fee tax treatment').selectOption('yes')
   await shot('03-mixed-estimate-form',f);await submit(f,'Prepare estimate')
   const panel=p.locator('section.card').filter({has:p.getByRole('heading',{name:'Estimate & customer authorization',exact:true})})
   assert.match(await panel.innerText(),/Metro fleet[\s\S]*\$45\.00[\s\S]*\$90\.00[\s\S]*\$12\.50[\s\S]*\$335\.19/)
