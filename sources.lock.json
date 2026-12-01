@@ -2652,7 +2652,7 @@
       "executable": false
     },
     "src/mallet/ui/asset-types.ts": {
-      "sha256": "23901ebc32244aa04f14ccf70380055a4a8bd716b39f5e2f849209d45ddce93c",
+      "sha256": "1b599cc7a35404e48dab7f262453054b62312d4ab48ea34e02160e9bcb3c01b9",
       "executable": false
     },
     "src/mallet/ui/assistants.ts": {
@@ -5320,7 +5320,7 @@
       "executable": false
     },
     "tests/asset-browser.mjs": {
-      "sha256": "f756f922ae6e57da847f5ac98292115628ded7cb3f78bacd0c2f4882f2d69ce8",
+      "sha256": "91367c8ef413ac0c96a985fc761b6ecf3cac04bca2306df1ef66286566edb591",
       "executable": false
     },
     "tests/assistants-browser.mjs": {

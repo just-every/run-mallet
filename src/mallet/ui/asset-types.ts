@@ -3,8 +3,10 @@ import type {VinReview} from '../check-in'
 import {box,e,field,form,hidden,select,when} from './common'
 export function assetFormFields(a:any={},type=assetType(a),registration=false){
  const specification=a.specifications??{}
+ const legacy=a.id&&!a.assetType
+ const fields=legacy?[]:specificationFields[type as keyof typeof specificationFields]
  const identifierLabel=a.vinDecode?'VIN':type==='vehicle'?'Plate or VIN':'Serial or identifier'
- return `<div class="fields">${field('Customer name','customerName','text',a.customerName,'required maxlength="200"')}${field('Customer email','customerEmail','email',a.customerEmail)}${field(registration?'Vehicle name (optional with year, make or model)':type==='vehicle'?'Vehicle':'Asset label','label','text',a.label,registration?'maxlength="200"':'required maxlength="200"')}${registration?'':field(identifierLabel,'identifier','text',a.identifier,`required maxlength="100"${a.vinDecode?' readonly':''}`)}${specificationFields[type as keyof typeof specificationFields].map(key=>field(specificationLabels[key],'spec:'+key,'text',specification[key],'maxlength="'+(key==='components'||key==='accessories'?2000:200)+'"')).join('')}</div>${a.id&&!a.assetType?select('Asset type','assetType',assetTypes,type):hidden('assetType',type)}`
+ return `<div class="fields">${field('Customer name','customerName','text',a.customerName,'required maxlength="200"')}${field('Customer email','customerEmail','email',a.customerEmail)}${field(registration?'Vehicle name (optional with year, make or model)':type==='vehicle'?'Vehicle':'Asset label','label','text',a.label,registration?'maxlength="200"':'required maxlength="200"')}${registration?'':field(identifierLabel,'identifier','text',a.identifier,`required maxlength="100"${a.vinDecode?' readonly':''}`)}${fields.map(key=>field(specificationLabels[key],'spec:'+key,'text',specification[key],'maxlength="'+(key==='components'||key==='accessories'?2000:200)+'"')).join('')}</div>${legacy?select('Asset type','assetType',assetTypes,type):hidden('assetType',type)}`
 }
 export function vehicleRegistrationPage(a:any,requestId:string,review?:VinReview){
  const back=requestId?'/app/check-ins':'/app/customers#add'

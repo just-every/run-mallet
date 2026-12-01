@@ -52,6 +52,7 @@ export async function assetBrowser(){
   const legacyInput=await snapshots(),preview=await h.api('/api/mallet/imports/preview',legacyInput)
   await h.api('/api/mallet/imports/apply',{...legacyInput,fingerprint:preview.fingerprint});const legacy=(await h.state()).records.asset.find(a=>!a.assetType)
   await p.goto(h.origin+'/app/assets/'+legacy.id);await shot('legacy-12-unclassified')
+  assert.equal(await form('asset.update').locator('[name^="spec:"]').count(),0)
   await fill(form('asset.update'),{assetType:'equipment'},'Save asset details');await fill(form('asset.update'),{'spec:model':'Declared compressor model'},'Save asset details');assert.ok((await p.locator('main').innerText()).includes('Declared compressor model'));await shot('legacy-13-classified')
   assert.deepEqual(errors,[])
  }finally{await browser?.close();await h.close()}
