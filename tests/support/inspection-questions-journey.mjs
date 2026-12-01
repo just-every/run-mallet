@@ -15,7 +15,7 @@ export async function inspectionQuestionsJourney(h){
  })
  const customer=async(target=path,status=200)=>{const res=await h.request(target,{as:''});assert.equal(res.status,status);return res.text()}
  const staff=async()=>await (await h.request(staffPath,{as:advisor.cookie})).text()
- const price='How much are the brake pads?',discount='Can I get a discount on these pads?'
+ const price='How much will the brake pads cost?',discount='Can I get a discount on these pads?'
  assert.equal((await ask(price,path,'https://unrelated.example.test')).status,403)
  assert.equal((await ask(' ')).status,400)
  assert.equal((await ask('x'.repeat(24_001))).status,413)
@@ -38,6 +38,12 @@ export async function inspectionQuestionsJourney(h){
  assert.ok(html.includes(`href="${path}/proposal/${report.entries[0].id}">Shared estimate revision 1 · Front brake pads`))
  assert.match(html,/line total \$43\.00/)
  assert.doesNotMatch(html,/Forged draft text|Replace and tune|costCents|inspection-advisor/)
+
+ const measurement='What did you measure?'
+ assert.equal((await ask(measurement)).status,303)
+ const factual=(await h.state()).records.inspectionReportQuestion.find(q=>q.question===measurement)
+ await h.command('inspectionReport.approveReply',{jobId:job.id,questionId:factual.id,version:factual.version},{as:advisor.cookie})
+ assert.match(await customer(),/Shared finding · Front brake pads<\/a><\/p><p>Pad thickness: 2.5 mm/)
 
  assert.equal((await ask(discount)).status,303)
  assert.equal((await ask('Is it safe to keep driving?')).status,303)
@@ -76,6 +82,15 @@ export async function inspectionQuestionsJourney(h){
   await restore(fresh,backup)
   assert.deepEqual((await fresh.state()).records.inspectionReportQuestion,after.records.inspectionReportQuestion)
   assert.equal((await fresh.request(path,{as:''})).status,404)
+  const contact=await fresh.command('contact.save',{name:'Restored inspection customer',email:'',phone:'',communication:'none',notes:''})
+  const account=await fresh.command('customer.save',{name:contact.name,kind:'person',contactIds:[contact.id],payerId:contact.id,billingContactId:contact.id,taxStatus:'unknown',notes:''})
+  const asset=(await fresh.state()).records.asset.find(a=>a.id===ready.asset.id)
+  await fresh.command('customer.linkAsset',{assetId:asset.id,version:asset.version,customerId:account.id,customerVersion:account.version,reason:'Associate the inspection customer.'})
+  const scope={customerId:account.id,categories:['personal','import']}
+  const preview=await fresh.command('retention.preview',scope)
+  const receipt=await fresh.command('customer.erase',{...scope,fingerprint:preview.fingerprint,consent:true,confirm:'ERASE',reason:'Requested personal-data erasure',consentEvidence:'Owner confirmed the request.'})
+  assert.equal(receipt.phase,'complete')
+  assert.equal((await fresh.state()).records.inspectionReportQuestion,undefined)
  }finally{await fresh.close()}
 
  const link=after.records.diagnosisLink.find(l=>l.id===delivered.linkId)

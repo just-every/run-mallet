@@ -18,11 +18,15 @@ function prepareAnswer(report:Row,question:string):Pick<InspectionQuestion,'draf
  if(/\b(add|also|instead|remove|include|skip|scope)\b/.test(query))return {draft:null,reason:'scope'}
 
  // Match narrow factual questions. Anything mixed or ambiguous stays with the advisor.
- const price=query.match(/^(?:how much (?:is|are) (.+)|how much does (.+) cost|what(?: is|'s) the (?:price|cost)(?: (?:of|for) (.+))?)$/)
- const finding=query.match(/^what(?: is|'s) the (?:finding|measurement)(?: (?:on|for) (.+))?$/)
+ const price=query.match(/^(?:how much (?:is|are) (.+)|(?:how much|what) (?:does|will|would) (.+) cost|what(?: is|'s) the (?:price|cost)(?: (?:of|for) (.+))?)$/)
+ const finding=query.match(/^(?:what(?: is|'s) the (?:finding|measurement)(?: (?:on|for) (.+))?|what did you (?:find|measure))$/)
+ if(!price&&!finding)return {draft:null,reason:'other'}
  const subject=(price?.[1]??price?.[2]??price?.[3]??finding?.[1]??'').replace(/^the /,'')
- const entries=report.entries.filter((entry:any)=>!subject||['this','it','this repair','repair','quote'].includes(subject)||normalize(entry.label)===subject||price&&entry.proposal.lines.length===1&&normalize(entry.proposal.lines[0].description)===subject)
- if((price||finding)&&entries.length===1)return {draft:{kind:price?'quote':'finding',entryId:entries[0].id},reason:null}
+ const entries=report.entries.filter((entry:any)=>{
+  if(!subject||['this','it','this repair','repair','quote'].includes(subject)||normalize(entry.label)===subject)return true
+  return price&&entry.proposal.lines.length===1&&normalize(entry.proposal.lines[0].description)===subject
+ })
+ if(entries.length===1)return {draft:{kind:price?'quote':'finding',entryId:entries[0].id},reason:null}
  return {draft:null,reason:'other'}
 }
 

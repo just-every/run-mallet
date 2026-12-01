@@ -1996,7 +1996,7 @@
       "executable": false
     },
     "src/mallet/inspection-questions.ts": {
-      "sha256": "8915c9960d0942c78b9f5d9a9440424aecbbe86460a188e21741f9da4869e45b",
+      "sha256": "ff39ff202bcfc557d0bdd86696ad59a7749c26cb8d2a6e5adb49b4314a4862b9",
       "executable": false
     },
     "src/mallet/inspection-report-door.ts": {
@@ -2792,7 +2792,7 @@
       "executable": false
     },
     "src/mallet/ui/job.ts": {
-      "sha256": "aedfaba7b12ea19103c49ecb0d96c3961a94dfb7345f6cfefb301c081b9dce36",
+      "sha256": "cfa9fafc9b6e36cc6d135e24d84a26bee76e0a3173c69d25b3243b397bd38084",
       "executable": false
     },
     "src/mallet/ui/jobs.ts": {
@@ -5780,7 +5780,7 @@
       "executable": false
     },
     "tests/support/inspection-questions-journey.mjs": {
-      "sha256": "1bc398950a996a7690190e097078c237db7dc397ff55ab2024bbf790e3d92a09",
+      "sha256": "136d11e8ea732d9063828d4c1a72de78e0d290aa1bb87c71fb86d32b21637cc1",
       "executable": false
     },
     "tests/support/inspection-report-journey.mjs": {
