@@ -27,7 +27,7 @@ import {reviewPanel} from './ui/reviews'
 import {internalOutreachCommands} from './outreach'
 import {outreachCommand} from './outreach-door'
 import {stripeResponse} from './stripe/door'
-import {staffCommand,grantStaff,staffSettings,staffState,staffPage} from './staff'
+import {staffCommand,grantStaff,staffSettings,staffState,staffPage,counterPath,counterStaff,staffCounterCommands} from './staff'
 import {auditReport,auditPage,auditCsv} from './audit'
 import {receivablesPage,receivablesInput,filingPage,balanceReviewSettings} from './ui/receivables'
 import {filingTax} from './filing-tax'
@@ -105,6 +105,10 @@ import {purchasingPage,purchasingFormInput} from './ui/purchasing'
 import {purchaseStatus} from './purchasing'
 import {inventoryPage,countPage,inventoryFormInput} from './ui/inventory'
 import {stockReport} from './inventory'
+import {binLocation,drawerLedger,openDrawer} from './drawer'
+import {returnQuote,saleQuote} from './counter'
+import {salesReport} from './reports/sales'
+import {counterActionBack,counterFormInput,counterJson,counterPage,counterReceiptUrl,dailyCounterPage,drawerCloseUrl,drawerPage,receiptPage,returnPage as counterReturnPage} from './ui/counter'
 import {subletFormInput} from './ui/sublet'
 import {configureReportSchedule,reportFilterView} from './reports/schedules'
 import {reportXlsx} from './reports/xlsx'
@@ -141,7 +145,7 @@ import {MAX_LINE_BYTES} from '@runeditrun/rer/modules/portability/format'
 import { createPortability } from '@runeditrun/rer/modules/portability'
 import policy from './archive-policy.mjs'
 import {identity,originGuard,human,agentKey,HttpError,type Actor} from './auth'
-import {execute,load,MalletError,type State} from './model'
+import {execute,find,load,MalletError,type Row,type State} from './model'
 import {assetHistoryCsv} from './workshop'
 import {catalogue} from './pier'
 import {mediaResponse} from './media/http'
@@ -227,6 +231,23 @@ export function visible(s:State,actor:Actor):State {
  if(actor.role!=='owner'){const {outreach:_outreach,declinedConsent:_declinedConsent,declinedAvailability:_declinedAvailability,...privateRecords}=s.records;s={...s,records:{...privateRecords,event:rows(s,'event').filter(x=>!x.kind.startsWith('outreach.'))}}}
  if(actor.role!=='owner'){const {taxCertificate:_certificates,taxFeeRule:_feeRules,taxDiscountRule:_discountRules,taxJurisdiction:_jurisdiction,invoiceDocument:_docs,invoiceDelivery:_delivery,...records}=s.records;s={...s,records:{...records,event:rows(s,'event').filter(x=>!x.kind.startsWith('invoice.delivery')&&x.kind!=='invoice.issue'&&!x.kind.startsWith('tax.certificate')&&!x.kind.startsWith('tax.assignJurisdiction'))}}}
  if(!human(actor)){s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([k])=>!['contact','customerAccount','customerMerge','customerBilling'].includes(k)))};s={...s,records:{...s.records,event:rows(s,'event').filter(x=>!x.kind.startsWith('contact.')&&!x.kind.startsWith('customer.')),invoice:rows(s,'invoice').map(i=>{const {billing,...rest}=i;return rest})}}}
+ if(!human(actor)){
+  const records=Object.fromEntries(Object.entries(s.records).filter(([k])=>!['counterDrawer','counterReceipt','counterTender','drawerMovement'].includes(k)))
+  s={...s,records:{...records,event:(records.event??[]).filter(r=>!r.kind.startsWith('counter.')&&!r.kind.startsWith('drawer.'))}}
+ }
+ if(human(actor)){
+  const privateDrawers=new Set(rows(s,'counterDrawer').filter(d=>!d.close&&d.cashier.id!==actor.id).map(d=>d.id))
+  if(privateDrawers.size){
+   const movements=rows(s,'drawerMovement')
+   const privateIds=new Set([...privateDrawers,...movements.filter(m=>privateDrawers.has(m.drawerId)).map(m=>m.id)])
+   s={...s,records:{...s.records,counterDrawer:rows(s,'counterDrawer').filter(d=>!privateDrawers.has(d.id)),
+    drawerMovement:movements.filter(m=>!privateDrawers.has(m.drawerId)),event:rows(s,'event').filter(e=>!privateIds.has(e.subjectId))}}
+  }
+ }
+ if(actor.role==='admin')s={...s,records:{...s.records,counterReceipt:rows(s,'counterReceipt').map(receipt=>{
+  const {creditInstruction,...record}=receipt
+  return {...record,tenders:receipt.tenders.map(({credit,...tender}:any)=>tender)}
+ })}}
  if(!human(actor)){const records=Object.fromEntries(Object.entries(s.records).filter(([k])=>!k.startsWith('stock')&&!k.startsWith('purchase')));s={...s,records:{...records,event:(records.event??[]).filter(x=>!x.kind.startsWith('stock.')&&!x.kind.startsWith('purchase.'))}}}
  if(!human(actor))s={...s,records:{...s.records,event:rows(s,'event').filter(e=>!e.kind.startsWith('routing.'))}}
  if(actor.role!=='owner')s={...s,records:{...s.records,payment:rows(s,'payment').map(p=>{if(!p.depositId)return p;const {depositId,evidence,...allocation}=p;return allocation})}}
@@ -307,6 +328,7 @@ function formInput(data:FormData) {
  coresFormInput(input)
  replenishmentFormInput(input)
  inventoryFormInput(input)
+ counterFormInput(input)
  subletFormInput(data,input)
  return promiseFormInput(data,diagnosisFormInput(data,timeFormInput(data,pricingOverrideInput(data,pricingFormInput(data,inspectionFormInput(data,qualityFormInput(data,input)))))))
 }
@@ -483,7 +505,18 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    let result:any
    if(['connector.save','connector.revoke'].includes(command)&&actor.role==='owner'&&!auth.gate?.enrolled)throw new HttpError(403,'step_up_required','Enrol your own second factor before opening the credential door.')
    if(command.startsWith('apiClient.')&&actor.role==='owner')auth.authority=requireStepUp(auth)
-   if(needsStepUp(command,actor.role))auth.authority=requireStepUp(auth,command.startsWith('deposit.'))
+   if(needsStepUp(command,actor.role)){
+    let depositProof=command.startsWith('deposit.')
+    if(actor.role==='owner'&&command==='counter.sale'){
+     depositProof=Array.isArray(input.tenders)&&input.tenders.some((t:any)=>t?.method==='customer-credit')
+    }
+    if(actor.role==='owner'&&command==='counter.return'&&typeof input.saleId==='string'){
+     const sale=await env.DB.prepare(`SELECT 1 FROM mallet_records r,json_each(r.value,'$.tenders') tender
+      WHERE r.kind='counterReceipt' AND r.id=? AND json_extract(tender.value,'$.method')='customer-credit' LIMIT 1`).bind(input.saleId).first()
+     depositProof=!!sale
+    }
+    auth.authority=requireStepUp(auth,depositProof)
+   }
    if(command.startsWith('woo.'))throw new HttpError(404,'unknown_command')
    if(command.startsWith('woocommerce.'))auth.authority=requireStepUp(auth,true)
    if(command==='coverage.sweep')throw new HttpError(404,'unknown_command')
@@ -494,7 +527,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command.startsWith('reportDelivery.'))throw new HttpError(404,'unknown_command')
    if(['ar.reminderClaim','ar.reminderOutcome'].includes(command)||internalSupplierCommands.includes(command)||internalDocumentCommands.includes(command)||internalWaitlistCommands.includes(command)||internalReportCommands.includes(command)||internalBookingCommands.includes(command)||internalCheckInCommands.includes(command)||internalRefundCommands.includes(command)||internalIntakeFormCommands.includes(command)||command==='payment.verified'||['routing.sweep','blocker.sweep'].includes(command)||internalPromiseCommands.includes(command)||internalApprovalCommands.includes(command)||internalChaseCommands.includes(command))throw new HttpError(404,'unknown_command')
    if(command.startsWith('assistant.')){if(['assistant.grant','assistant.revoke','assistant.review'].includes(command)&&actor.role==='owner')auth.authority=requireStepUp(auth);result=await assistantCommand(env,auth,command,input)}
-   else if(actor.staff){if(command==='job.book')auth.authority=await calendarAuthority(env,command,input,auth.authority);if(['payment.record','credit.issue','refund.record'].includes(command))auth.authority=requireStepUp(auth);result=await staffCommand(env.DB,actor,auth.authority,command,input)}
+   else if(actor.staff){if(command==='job.book')auth.authority=await calendarAuthority(env,command,input,auth.authority);if(['payment.record','credit.issue','refund.record'].includes(command)||(counterStaff(actor)&&staffCounterCommands.includes(command)&&needsStepUp(command,'admin')))auth.authority=requireStepUp(auth);result=await staffCommand(env.DB,actor,auth.authority,command,input)}
    else if(['staff.grant','staff.revoke'].includes(command)){auth.authority=requireStepUp(auth);result=await grantStaff(env.DB,actor,auth.authority,command,input)}
    else if(command==='reportFilter.schedule')result=await configureReportSchedule(env,actor,auth.authority,input)
    else if(command==='ar.remind')result=await sendBalanceReminder(env,actor,auth.authority,input)
@@ -542,7 +575,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    else if(command==='inspection.record'&&actor.role!=='agent'){const checked=await inspectionRecordInput(env.DB,actor,auth.authority,input);result=await execute(env.DB,actor as any,command,checked.input,checked.authority)}
    else result=await execute(env.DB,actor as any,command,input,auth.authority)
    if(actor.role!=='owner')result=withoutFleetApproval(result)
-   if(actor.staff){if(isApi)return json(result);return redirect('/app/staff')}
+   if(actor.staff){if(isApi)return json(result);if(!staffCounterCommands.includes(command))return redirect('/app/staff')}
    if(command.startsWith('woocommerce.')){if(isApi)return json(result);return redirect('/app/connectors')}
    if(command.startsWith('staff.')){if(isApi)return json(result);return redirect('/app/staff-access')}
    if(isApi){if(!human(actor)&&result&&typeof result==='object'&&'billing' in result){const {billing,...rest}=result;result=rest}return json(actor.role==='agent'?withoutSubletCosts(withoutInspectionSource(result)):result)}
@@ -551,6 +584,9 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command==='ar.saveBalanceReviewPolicy')return redirect('/app/settings/balance-reviews')
    if(command.startsWith('ar.'))return redirect('/app/receivables?'+new URLSearchParams({accountId:String(result.accountId??input.accountId??''),...(command==='ar.resolveBalanceReminder'?{recovery:'balance'}:{})}))
    if(command==='tender.clearance'||command==='tax.creditBasis')return redirect('/app/tax/filing')
+   if(command==='counter.sale'||command==='counter.return')return redirect(counterReceiptUrl(result.id))
+   if(command==='drawer.close'||command==='drawer.move')return redirect(drawerCloseUrl(input.drawerId))
+   if(command.startsWith('drawer.')||command.startsWith('counter.'))return redirect('/app/counter')
    if(command.startsWith('deposit.'))return redirect('/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}))
    if(command==='customer.mergePreview')return page('Review duplicate merge',mergePreviewPage(result,input),actor,200,{section:'customers'})
    if(command==='inspectionReport.send')return page('Inspection report email',`<section class="card"><p>${e(result.status==='accepted'?'Handed to the mail provider; delivery is not confirmed.':result.status==='development'?'Saved to the development outbox; not sent.':'Send failed or is uncertain. Contact the customer; no automatic retry will occur.')}</p><a href="${e(result.url)}">Open reviewed customer report</a><p><a href="/app/jobs/${e(result.jobId)}#inspection-reports">Return to repair</a></p></section>`,actor,200,{section:'jobs'})
@@ -626,7 +662,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(!job)throw new HttpError(404,'not_found')
    return page('Declined-work review',declinedReviewPage(raw,job),actor,200,{section:'jobs'})
   }
-  const state=visible(await load(env.DB),actor)
+  const fullState=await load(env.DB),state=visible(fullState,actor)
   if(path==='/app/retention'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Retention & erasure',retentionPage(state,url.searchParams.get('customerId')??''),actor,200,{section:'data'})}
   if(path==='/api/mallet/catalogue'){if(actor.role==='member')throw new HttpError(403,'manager_required');return json(await catalogue(env,await connectorSecret(env,'pier','PIER_SESSION')))}
   if(path==='/app/calendar'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Resource calendar',calendarPage(state,(await operators(env.DB)).names,url.searchParams),actor,200,{section:'jobs'})}
@@ -700,6 +736,49 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(['/app/inventory/cores','/api/mallet/cores'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');return path.startsWith('/api/')?json(coreReport(state,undefined,actor.role==='owner')):page('Core deposits & returns',coresPage(state,actor.role==='owner'),actor,200,frame('inventory'))}
   if(['/app/inventory/replenishment','/api/mallet/replenishment'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');return path.startsWith('/api/')?json(replenishmentReport(state)):page('Replenishment',replenishmentPage(state),actor,200,frame('inventory'))}
   if(['/app/inventory/trace','/api/mallet/trace'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');const q=url.searchParams.get('q')??'';return path.startsWith('/api/')?json(traceReport(state,q)):page('Parts catalog & traceability',tracePage(state,q),actor,200,frame('inventory'))}
+  if(counterPath(path)){
+   if(!human(actor)&&!counterStaff(actor))throw new HttpError(403,'counter_role_required')
+   if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'manager_required')
+   const grant=actor.staff,cashierId=actor.id
+   const counterState=grant?{...fullState,records:{...fullState.records,
+    stockBin:rows(fullState,'stockBin').filter(bin=>binLocation(bin)===grant.location),
+    counterReceipt:rows(fullState,'counterReceipt').filter(r=>r.location===grant.location),
+    counterDrawer:rows(fullState,'counterDrawer').filter(d=>d.location===grant.location&&d.cashier.id===cashierId),
+   }}:fullState
+   const withinGrant=(r:Row)=>!grant||r.location===grant.location
+   if(path==='/app/counter')return page('Retail counter',counterPage(counterState,actor,url.searchParams),actor,200,frame('counter'))
+   if(path==='/app/counter/sales')return page('Daily counter sales',dailyCounterPage(salesReport(counterState,url.searchParams)),actor,200,frame('counter'))
+   if(path==='/api/mallet/counter/quote'){
+    const drawer=openDrawer(counterState,actor.id)
+    if(!drawer)throw new HttpError(409,'drawer_required','Open a drawer to review the transaction.')
+    const saleId=url.searchParams.get('saleId')
+    const sale=saleId?find(fullState,'counterReceipt',saleId):null
+    if(sale&&!withinGrant(sale))throw new HttpError(403,'staff_location_denied')
+    const quote=sale?returnQuote(counterState,drawer,sale,counterJson(url.searchParams.get('lines'),'return lines')):
+     saleQuote(counterState,drawer,counterJson(url.searchParams.get('cart'),'cart'))
+    if(actor.role!=='owner'&&'tenders' in quote&&quote.tenders.some(t=>t.credit))throw new HttpError(403,'owner_required','The owner must record the return of existing customer credit.')
+    return json({drawerId:drawer.id,...quote})
+   }
+   const receipt=path.match(/^\/app\/counter\/receipts\/([^/]+)(\/(print|return))?$/)
+   if(receipt){
+    const record=find(fullState,'counterReceipt',receipt[1])
+    if(!withinGrant(record))throw new HttpError(403,'staff_location_denied')
+    if(receipt[3]==='return'){
+     if(record.kind!=='sale')throw new HttpError(404,'not_found')
+     return page('Retail return',counterReturnPage(counterState,actor,record,url.searchParams),actor,200,frame('counter'))
+    }
+    return page(record.kind==='sale'?'Sale receipt':'Return receipt',receiptPage(record,receipt[3]==='print'),actor,200,frame('counter'))
+   }
+   const drawerPath=path.match(/^\/(app|api\/mallet)\/counter\/drawers\/([^/]+)(\/print)?$/)
+   if(drawerPath){
+    const drawer=find(fullState,'counterDrawer',drawerPath[2])
+    if(!withinGrant(drawer)||((actor.staff||!drawer.close)&&drawer.cashier.id!==actor.id))throw new HttpError(403,'drawer_cashier_required')
+    if(drawerPath[3]&&!drawer.close)throw new HttpError(404,'not_found')
+    if(drawerPath[1]!=='app')return json({...drawer,ledger:drawer.close??drawerLedger(state,drawer)})
+    return page(drawer.close?'Drawer close':'Cash drawer',drawerPage(state,actor,drawer,!!drawerPath[3]),actor,200,frame('counter'))
+   }
+   throw new HttpError(404,'not_found')
+  }
   if(['/app/inventory','/app/inventory/count','/api/mallet/inventory'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');if(path.startsWith('/api/'))return json(stockReport(state));return page(path.endsWith('/count')?'Blind stock count':'Stock & receiving',path.endsWith('/count')?countPage():inventoryPage(state),actor,200,frame('inventory'))}
   if(path==='/app/time'){if(actor.role==='agent')throw new HttpError(403,'staff_required');return page('Time & attendance',`<div class="narrow">${timePanel(state,actor,(await operators(env.DB)).names)}</div>`,actor,200,frame('jobs'))}
   if(path==='/app/check-ins'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Counter & after-hours check-ins',checkInQueuePage(state,(await operators(env.DB)).list,actor),actor,200,frame('jobs'))}
@@ -755,7 +834,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(isApi)return json({error:code,message:known?error.message:'The operation failed.',details:error instanceof MalletError?error.details:undefined},status)
   if(code==='second_factor_required'||code==='step_up_required') {
    // A person is taken to confirm, then returns to the page they were on to repeat the action.
-   const input=submitted?.input??{},back=request.method==='GET'?path+url.search:String(submitted?.command).startsWith('ar.')?'/app/receivables?'+new URLSearchParams({accountId:String(input.accountId??'')}):submitted?.command==='tender.clearance'?'/app/tax/filing':String(submitted?.command).startsWith('deposit.')?'/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}):typeof input.jobId==='string'?'/app/jobs/'+encodeURIComponent(input.jobId):retentionCommands.includes(String(submitted?.command))?'/app/retention':String(submitted?.command).startsWith('agent.')?'/app/data':submitted?.command==='asset.erase'?'/app/customers':'/app'
+   const input=submitted?.input??{},command=String(submitted?.command),back=request.method==='GET'?path+url.search:command.startsWith('counter.')||command.startsWith('drawer.')?counterActionBack(command,input):String(submitted?.command).startsWith('ar.')?'/app/receivables?'+new URLSearchParams({accountId:String(input.accountId??'')}):submitted?.command==='tender.clearance'?'/app/tax/filing':String(submitted?.command).startsWith('deposit.')?'/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}):typeof input.jobId==='string'?'/app/jobs/'+encodeURIComponent(input.jobId):retentionCommands.includes(String(submitted?.command))?'/app/retention':String(submitted?.command).startsWith('agent.')?'/app/data':submitted?.command==='asset.erase'?'/app/customers':'/app'
    return redirect('/app/security?'+(code==='step_up_required'?'stepUp=1&':'')+'returnTo='+encodeURIComponent(back))
   }
   if(status===401)return redirect('/signin?returnTo='+encodeURIComponent(path))

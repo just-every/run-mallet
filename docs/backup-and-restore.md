@@ -6,6 +6,8 @@ A backup holds your workshop records: assets, jobs, estimates and their frozen a
 
 Each saved VIN lookup travels with its vehicle, including the staff-reviewed specifications, original NHTSA vPIC response and lookup time. A lookup still awaiting review exists only in the registration form.
 
+Retail backups preserve receipts, original tender and credit references, traced stock movements, cashier drawers, counted cash and checks, and printable deposit batches. A recovered closed drawer retains the original cashier and amounts. A drawer that was open at backup time stays in the archive as history under the original cashier. The new owner opens a fresh drawer.
+
 Keep backups private. They contain your customers' names and contact details.
 
 ## Download a backup

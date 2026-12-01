@@ -127,7 +127,7 @@ body.app{margin:0;min-height:100vh;background:color-mix(in srgb,var(--page-alt) 
 }
 @media print{
  body.app{background:var(--card)}
- .rail,.topbar,.app form,.app details{display:none}
+ .rail,.topbar,.app form,.app details,.counter-print-hide{display:none}
  .shell{display:block;background:none}
  .card{box-shadow:none}
 }

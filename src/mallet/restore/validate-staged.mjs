@@ -1,3 +1,4 @@
+import {validateCounter} from './validate-counter.mjs'
 import {validateCostRates} from './validate-cost-rates.mjs'
 import { PortabilityError } from '@runeditrun/rer/modules/portability/storage'
 import { validateRecords } from './validate-records.mjs'
@@ -28,6 +29,7 @@ export async function validateStaged({ db, tables, manifest }) {
  await validateCostRates(context)
  await validateFinance(context)
  await validateStock(context)
+ await validateCounter(context)
  await validateMedia(context)
  // Native CTAS staging drops source indexes. These indexes only accelerate
  // the companion search validator; archive projection contents stay exact.

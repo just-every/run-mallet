@@ -6,18 +6,22 @@ import {purchaseInShop} from './purchasing'
 import {e,field,select,form,box,rows,money} from './ui/common'
 import {purchasingPage} from './ui/purchasing'
 export type StaffGrant={revision:number;role:'advisor'|'manager'|'purchaser'|'cashier'|'accountant';location:string;discount_bps:number;spend_cents:number;refund_cents:number;cost_right:number}
+export const counterStaff=(actor:Actor)=>actor.staff?.role==='cashier'||actor.staff?.role==='manager'
+export const counterPath=(path:string)=>path==='/app/counter'||path.startsWith('/app/counter/')||path.startsWith('/api/mallet/counter/')
+export const staffCounterCommands=['counter.sale','counter.return','drawer.open','drawer.move','drawer.close']
 export async function staffGrant(db:D1Database,id:string) {
  return db.prepare(`SELECT g.* FROM mallet_staff_grants g JOIN oa_operators o ON o.id=g.operator_id JOIN oa_operators owner ON owner.id=g.granted_by WHERE g.operator_id=? AND g.revoked_at IS NULL AND o.status='active' AND o.role='member' AND o.version=g.operator_version AND owner.status='active' AND owner.role='owner' AND owner.version=g.owner_version`).bind(id).first<StaffGrant>()
 }
 export function staffRoute(request:Request,actor:Actor) {
  if(!actor.staff)return
  const path=new URL(request.url).pathname
- if(!actor.staff.discount_bps&&!actor.staff.spend_cents&&!actor.staff.refund_cents&&path!=='/app/security'&&!path.startsWith('/api/mallet/security/')&&!path.startsWith('/auth/'))throw new HttpError(403,'staff_limits_required')
+ const security=path==='/app/security'||path.startsWith('/app/security/')||path.startsWith('/api/mallet/security/')||path.startsWith('/auth/')
+ if(security)return
+ if(!actor.staff.discount_bps&&!actor.staff.spend_cents&&!actor.staff.refund_cents)throw new HttpError(403,'staff_limits_required')
  if(path==='/app'&&['GET','HEAD'].includes(request.method))return
  if(['/app/staff','/api/mallet/staff/state'].includes(path)&&['GET','HEAD'].includes(request.method))return
+ if(counterStaff(actor)&&counterPath(path)&&['GET','HEAD'].includes(request.method))return
  if(['/app/actions','/api/mallet/commands'].includes(path)&&request.method==='POST')return
- // The person's own authentication door stays available; its existing owner-only gates still apply.
- if(path==='/app/security'||path.startsWith('/api/mallet/security/')||path.startsWith('/auth/'))return
  throw new HttpError(403,'staff_scope','Use your delegated staff workspace. This door is outside your grant.')
 }
 export function staffAuthority(actor:Actor,authority:Authority):Authority {
@@ -27,7 +31,8 @@ export function staffAuthority(actor:Actor,authority:Authority):Authority {
 const advisor=['asset.create','job.book','estimate.prepare','estimate.revise','estimate.approve','estimate.markSent','estimate.authorise'],purchaser=['stock.item','stock.bin','stock.receive','stock.count','stock.approveCount','purchase.create','purchase.approve','purchase.receive','purchase.bill','purchase.shortClose','purchase.close'],finance=['payment.record','credit.preview','credit.issue','refund.record']
 export async function staffCommand(db:D1Database,actor:Actor,authority:Authority,command:string,input:any) {
  const grant=actor.staff!;if(!grant.discount_bps&&!grant.spend_cents&&!grant.refund_cents)throw new HttpError(403,'staff_limits_required');const allowed=grant.role==='manager'?[...advisor,...purchaser,...finance]:grant.role==='advisor'?[...advisor,'credit.preview','credit.issue','refund.record']:grant.role==='purchaser'?purchaser:grant.role==='cashier'?finance:[]
- if(!allowed.includes(command))throw new HttpError(403,'staff_command_denied')
+ if(!allowed.includes(command)&&!(counterStaff(actor)&&staffCounterCommands.includes(command)))throw new HttpError(403,'staff_command_denied')
+ if(command==='counter.sale'&&input.accountId)throw new HttpError(403,'staff_customer_account_denied')
  if(command.startsWith('purchase.')&&!grant.cost_right)throw new HttpError(403,'staff_cost_right_required')
  if(input.location!==undefined&&input.location!=='shop'||input.locationId!==undefined&&input.locationId!=='shop')throw new HttpError(403,'staff_location_denied')
  if(command.startsWith('estimate.'))for(const line of input.lines??[]){
@@ -35,7 +40,12 @@ export async function staffCommand(db:D1Database,actor:Actor,authority:Authority
   if(!Number.isSafeInteger(line.unitCents)||!Number.isSafeInteger(line.unitDiscountCents??0)||(line.unitDiscountCents??0)*10000>line.unitCents*grant.discount_bps)throw new HttpError(403,'staff_discount_limit')
  }
  // Limits are evaluated inside the same optimistic state transaction as the business action.
- return redact(await execute(db,{...actor,role:'admin',staffRole:grant.role} as any,command,input,authority,undefined,{spendCents:grant.spend_cents,refundCents:grant.refund_cents,discountBps:grant.discount_bps}),!!grant.cost_right)
+ const result=await execute(db,{...actor,role:'admin',staffRole:grant.role} as any,command,input,authority,undefined,{spendCents:grant.spend_cents,refundCents:grant.refund_cents,discountBps:grant.discount_bps})
+ if(command==='counter.sale'||command==='counter.return'){
+  const {accountId,...receipt}=result
+  return redact(receipt,!!grant.cost_right)
+ }
+ return redact(result,!!grant.cost_right)
 }
 const number=(v:any,max=1000000000)=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<0||n>max)throw new HttpError(400,'invalid_staff_limit');return n}
 export async function grantStaff(db:D1Database,actor:Actor,authority:Authority,command:string,input:any) {

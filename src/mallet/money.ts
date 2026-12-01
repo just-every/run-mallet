@@ -43,3 +43,12 @@ export function totals(priced: Pick<Line, 'subtotalCents' | 'salesTaxCents' | 't
   }
   return { currency: 'USD', ...sum }
 }
+
+export function sumCents(values: Iterable<number>) {
+  let sum = 0
+  for (const value of values) {
+    sum += value
+    if (!Number.isSafeInteger(sum)) fail('MONEY', 'The amount is too large.', null, 400)
+  }
+  return sum
+}

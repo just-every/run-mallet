@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 79 | 50 | 152 |
+| Core | 23 | 80 | 49 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 92 | 55 | 170 |
+| Full target | 23 | 93 | 54 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -980,19 +980,19 @@ Core · target · **partial** · Rules D-1, D-2, D-3
 3. The fleet statement, the REPORT-005 close and the deposit batch tie out to the cent.
 
 **Evidence.** `tests/sales-tax.test.mjs`; `tests/support/filing-tax-journey.mjs`; `tests/mallet.test.mjs`; `tests/receivables-browser.mjs`
-**Gap.** Existing recorded check and other-tender payments and deposits now have an immutable owner-observed clearing-evidence journal, privately retained and restored. Structured check number, payer, bank and date capture, named manual-tender configuration, returned-check reversal and fees, drawer and daily-close reconciliation, deposit batches and printable slips, and QBO or Xero posting remain unbuilt. BOOKS-001 requires an authorized QBO sandbox for the named acceptance receipt.
+**Gap.** Existing recorded check and other-tender payments and deposits now have an immutable owner-observed clearing-evidence journal, privately retained and restored. POS-001 supplies structured counter checks, named manual tender settings, cashier close and printable deposit slips. Structured checks for repair invoices and fleet terms, returned-check reversals and fees, shop-wide daily close, and QBO or Xero posting remain open. BOOKS-001 requires an authorized QBO sandbox for the named acceptance receipt.
 
 #### POS-001 — Retail counter and cash drawer
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Sell accessories/parts without a repair, apply barcode scanning, customer credits and tax, issue receipts, and reconcile opening float, cash in/out, checks and each shop-defined tender by count and total (PAY-007), drawer close and variance by cashier/location, ending in a bank deposit batch that separates cash from checks.
 
 **Acceptance.**
 1. Sell a scanned accessory, return one, split tender between cash and a check and close the drawer with a variance; cash movement, check list, deposit batch and daily sales reports reconcile.
 
-**Evidence.** None.
-**Gap.** No retail checkout, cash drawer, cashier tender or closeout workflow.
+**Evidence.** `tests/mallet.test.mjs`; `tests/counter-browser.mjs`; `tests/support/counter-journey.mjs`
+**Gap.** The native counter scans and sells stocked parts without a repair, applies shop tax and existing same-account credit with fresh enrolled owner proof, records split tender, and issues printable sale and return receipts. Lot and serial returns restore the original stock provenance. Opening float, paid-ins, paid-outs, cash variance, counted checks, and received and refunded manual tender totals reconcile by cashier and stock location. Delegated cashiers and managers operate their own drawer within the installation's shop and their refund and paid-out limits. Cash and paper checks have separate deposit totals on a printable batch. Daily counter sales and taxes reconcile to retained receipts, including after installation restore. Delegation across multiple shops, correction of missing checks, and the shop-wide REPORT-005 close remain open.
 
 #### AR-001 — Terms statements and payment follow-up
 

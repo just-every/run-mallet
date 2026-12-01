@@ -961,3 +961,8 @@ test('RETURN-002: reviewed CA and TX storage versions, notice clocks, disposal r
 test('RETURN-002: native storage rules, notices, legal refusal and released ledger at 1440 and 390',async()=>{const {storageBrowser}=await import('./storage-browser.mjs');await storageBrowser()})
 
 test('agent preparation resources retain exact outcomes and enforce current native authority with attributable browser readback',resourceAuthorityJourney)
+
+test('POS-001: exact customer credit, original tender, cashier authority and portable drawer records',async()=>{const {counterCreditJourney}=await import('./support/counter-journey.mjs');await run(counterCreditJourney)})
+test('POS-001: scan a split sale, print receipts, return stock and close a short drawer at 1440 and 390',async()=>{const {counterBrowser}=await import('./counter-browser.mjs');await counterBrowser()})
+test('POS-001: whole serial sale and return preserve stock provenance through recovery',async()=>{const {counterTrackedJourney}=await import('./support/counter-journey.mjs');await run(counterTrackedJourney)})
+test('POS-001: delegated cashier takes payment and closes within shop, refund and spend limits',async()=>{const {delegatedCounterJourney}=await import('./support/counter-journey.mjs');await run(delegatedCounterJourney)})
