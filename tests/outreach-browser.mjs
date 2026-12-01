@@ -83,7 +83,15 @@ export async function outreachBrowser(){
    await shopSetup(fresh)
    await fresh.cron('2026-11-01T14:20:00Z');assert.equal(fresh.messages.filter(m=>m.subject==='Your declined-work follow-up').length,0)
    const recovered=await browser.newContext({ignoreHTTPSErrors:true})
-   try{await recovered.addCookies(fresh.owner.split('; ').map(pair=>({name:pair.slice(0,pair.indexOf('=')),value:pair.slice(pair.indexOf('=')+1),url:fresh.origin})));const restored=await recovered.newPage();await restored.goto(fresh.origin+'/app/jobs/'+declined.job.id);assert.match(await restored.locator('main').innerText(),/authority unavailable/);await shot('declined-inert-recovery',restored)}finally{await recovered.close()}
+   try{
+    await recovered.addCookies(fresh.owner.split('; ').map(pair=>({name:pair.slice(0,pair.indexOf('=')),value:pair.slice(pair.indexOf('=')+1),url:fresh.origin})))
+    const restored=await recovered.newPage()
+    await restored.goto(fresh.origin+'/app/jobs/'+declined.job.id)
+    assert.match(await restored.locator('main').innerText(),/authority unavailable.*historical/)
+    await shot('declined-inert-recovery',restored)
+    await restored.getByRole('link',{name:'Message history',exact:true}).click()
+    assert.match(await restored.locator('#message-history').innerText(),/Declined-work follow-up · pending[\s\S]*Historical approval. No email will be sent./)
+   }finally{await recovered.close()}
   }finally{await fresh.close()}
   const scheduled=(await h.state()).records.outreach.findLast(r=>r.kind==='declined'&&r.status==='pending')
   const withdrawalPath=new URL(scheduled.content.match(/Stop declined-work emails: (https?:[^\s]+)/)[1]).pathname
