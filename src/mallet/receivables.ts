@@ -1,8 +1,8 @@
 import {creditAccount} from './credits'
 import {invoiceBalance} from './payments'
-import {event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type State,type Row} from './model'
+import {event,expectVersion,fail,find,integer,put,rows,text,who,type Context,type Handler,type State,type Row} from './model'
 export const latestLedger=(s:State,kind:string,predicate:(row:Row)=>boolean)=>rows(s,kind).filter(predicate).sort((a,b)=>(a.stateVersion??0)-(b.stateVersion??0)||a.id.localeCompare(b.id)).at(-1)
-export const receivableCommands=['ar.terms','ar.invoice','ar.dispute','ar.promise','ar.remind','ar.reminderClaim','ar.reminderOutcome']
+export const receivableCommands=['ar.terms','ar.invoice','ar.dispute','ar.promise','ar.remind','ar.reminderClaim','ar.reminderOutcome','ar.issueFleetStatement']
 export function utcDate(value:unknown){const v=text(value,'UTC date',10);if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)fail('INPUT','Use a valid UTC calendar date.',null,400);return v}
 /** Read retained custody evidence without inferring physical off-road time. */
 function recordedCustody(s:State,job:Row,invoice:Row){
@@ -33,16 +33,86 @@ function recordedCustody(s:State,job:Row,invoice:Row){
  if(Date.parse(source.at)>Date.parse(comparison.at)||Date.parse(comparison.at)>Date.parse(handover.at))return result('unknown','Custody source times conflict; elapsed custody is unknown.')
  return result('recorded','Signed before-condition observation to staff-recorded handover.',source,handover,comparison)
 }
+function repairEvidence(s:State,job:Row,invoice:Row){
+ return {downtime:{from:job.startAt as string,to:(job.completedAt??null) as string|null,label:'Booked start to recorded completion; actual off-road time is not verified.'},recordedCustody:recordedCustody(s,job,invoice)}
+}
 export function accountStatement(s:State,accountId:string,asOf:string){
  const account=find(s,'customerAccount',accountId);if(account.mergedInto)fail('AR_ACCOUNT','Review the surviving account explicitly.')
  const invoices=rows(s,'invoice').filter(i=>['approved','exported'].includes(i.status)&&creditAccount(s,i.billing?.accountId)===account.id).map(i=>{
   const terms=rows(s,'arInvoice').find(r=>r.invoiceId===i.id),balance=invoiceBalance(s,i),dispute=latestLedger(s,'arDispute',r=>r.invoiceId===i.id),promise=latestLedger(s,'arPromise',r=>r.invoiceId===i.id),job=find(s,'job',i.jobId)
   const overdueDays=terms?Math.max(0,Math.floor((Date.parse(asOf)-Date.parse(terms.dueOn))/86400000)):null
   const bucket=overdueDays===null?'No terms':overdueDays===0?'Current':overdueDays<=30?'1–30':overdueDays<=60?'31–60':overdueDays<=90?'61–90':'91+'
-  return {invoiceId:i.id,number:i.number,jobId:i.jobId,assetId:job.assetId,vehicle:job.asset.label,terms,balance,dispute,promise,overdueDays,bucket,chaseEligible:!!terms&&overdueDays!==null&&balance.outstandingCents>0&&dispute?.status!=='open'&&(!promise||promise.promisedOn<asOf),recordedCostCents:i.totals.totalCents,downtime:{from:job.startAt,to:job.completedAt??null,label:'Booked start to recorded completion; actual off-road time is not verified.'},recordedCustody:recordedCustody(s,job,i)}
+  return {invoiceId:i.id,number:i.number,jobId:i.jobId,assetId:job.assetId,vehicle:job.asset.label,terms,balance,dispute,promise,overdueDays,bucket,chaseEligible:!!terms&&overdueDays!==null&&balance.outstandingCents>0&&dispute?.status!=='open'&&(!promise||promise.promisedOn<asOf),recordedCostCents:i.totals.totalCents,...repairEvidence(s,job,i)}
  })
  const ageing=Object.fromEntries(['Current','1–30','31–60','61–90','91+','No terms'].map(b=>[b,invoices.filter(i=>i.bucket===b).reduce((n,i)=>n+i.balance.outstandingCents,0)]))
  return {accountId:account.id,accountName:account.name,asOf,currency:'USD',invoices,ageing,outstandingCents:invoices.reduce((n,i)=>n+i.balance.outstandingCents,0),basis:'Current ledger balances aged at the selected UTC date; this is not a historical balance snapshot. Recorded checks reduce balances without claiming clearance. Promises due today suppress chasing through today. A statement read sends no reminder. An owner may explicitly send a consented balance reminder before or after its due date; no overdue claim is inferred.'}
+}
+type StatementAmounts={invoicedCents:number;creditedCents:number;paidCents:number;excessAppliedCents:number;outstandingCents:number}
+type StatementRepair=StatementAmounts&ReturnType<typeof repairEvidence>&{
+ invoiceId:string;invoiceRevision:number;number:string;jobId:string;assignmentId:string;dueOn:string;po:string
+}
+type StatementVehicle={assetId:string;vehicle:string;repairs:StatementRepair[];totals:StatementAmounts}
+export type FleetStatement={
+ id:string;version:number;accountId:string;accountName:string;issuedAt:string;issuedOn:string;currency:'USD';
+ vehicles:StatementVehicle[];totals:StatementAmounts;reference:string;by:ReturnType<typeof who>
+}
+function sumAmounts(items:StatementAmounts[]):StatementAmounts {
+ return items.reduce((sum,item)=>({
+  invoicedCents:sum.invoicedCents+item.invoicedCents,
+  creditedCents:sum.creditedCents+item.creditedCents,
+  paidCents:sum.paidCents+item.paidCents,
+  excessAppliedCents:sum.excessAppliedCents+item.excessAppliedCents,
+  outstandingCents:sum.outstandingCents+item.outstandingCents,
+ }),{invoicedCents:0,creditedCents:0,paidCents:0,excessAppliedCents:0,outstandingCents:0})
+}
+export const fleetStatements=(s:State,accountId:string)=>(rows(s,'arFleetStatement') as FleetStatement[])
+ .filter(r=>r.accountId===accountId).sort((a,b)=>b.issuedAt.localeCompare(a.issuedAt)||b.id.localeCompare(a.id))
+export const fleetStatement=(s:State,id:string)=>find(s,'arFleetStatement',id) as FleetStatement
+export function fleetTermInvoices(s:State,accountId:string){
+ const assignments=new Map(rows(s,'arInvoice').filter(r=>r.accountId===accountId).map(r=>[r.invoiceId,r]))
+ return rows(s,'invoice').flatMap(invoice=>{
+  const terms=assignments.get(invoice.id)
+  if(!terms||!['approved','exported'].includes(invoice.status)||
+     terms.invoiceRevision!==invoice.revision||terms.invoiceTotalCents!==invoice.totals.totalCents||
+     creditAccount(s,invoice.billing?.accountId)!==accountId)return []
+  return [{invoice,terms}]
+ })
+}
+
+function issueFleetStatement(c:Context,p:any){
+ const account=find(c.s,'customerAccount',p.accountId),reference=text(p.reference,'statement issue reference')
+ const prior=rows(c.s,'arFleetStatement').find(r=>r.accountId===account.id&&r.reference===reference)
+ if(prior)return prior
+ expectVersion(account,p.version)
+ if(account.kind!=='fleet'||account.mergedInto)fail('FLEET_STATEMENT','Select a current fleet account.')
+
+ const vehicles=new Map<string,StatementVehicle>()
+ for(const {invoice,terms} of fleetTermInvoices(c.s,account.id)){
+  const job=find(c.s,'job',invoice.jobId),balance=invoiceBalance(c.s,invoice)
+  const repair:StatementRepair={
+   invoiceId:invoice.id,invoiceRevision:invoice.revision,number:invoice.number,jobId:job.id,
+   assignmentId:terms.id,dueOn:terms.dueOn,po:terms.po,
+   invoicedCents:balance.totalCents,creditedCents:balance.creditedCents,paidCents:balance.paidCents,
+   // Open balances are floored at zero. Keep any excess visible so a pending refund still ties out.
+   excessAppliedCents:Math.max(0,balance.paidCents-balance.adjustedTotalCents),outstandingCents:balance.outstandingCents,
+   ...repairEvidence(c.s,job,invoice),
+  }
+  const vehicle=vehicles.get(job.assetId)
+  if(vehicle)vehicle.repairs.push(repair)
+  else vehicles.set(job.assetId,{assetId:job.assetId,vehicle:invoice.customer.label,repairs:[repair],totals:sumAmounts([])})
+ }
+ if(!vehicles.size)fail('FLEET_STATEMENT','Assign terms to an approved invoice for this fleet before issuing a statement.')
+ const vehicleRows=[...vehicles.values()].sort((a,b)=>a.vehicle.localeCompare(b.vehicle)||a.assetId.localeCompare(b.assetId))
+ for(const vehicle of vehicleRows){
+  vehicle.repairs.sort((a,b)=>a.number.localeCompare(b.number)||a.invoiceId.localeCompare(b.invoiceId))
+  vehicle.totals=sumAmounts(vehicle.repairs)
+ }
+ const row=put(c.s,'arFleetStatement',{
+  accountId:account.id,accountName:account.name,issuedAt:c.now,issuedOn:c.now.slice(0,10),currency:'USD',
+  vehicles:vehicleRows,totals:sumAmounts(vehicleRows.map(v=>v.totals)),reference,by:who(c),
+ })
+ event(c,'ar.issueFleetStatement',null,row.id,{})
+ return row
 }
 export const receivables:Handler=(c,command,p)=>{
  if(!receivableCommands.includes(command)||command==='ar.remind')return
@@ -54,7 +124,8 @@ export const receivables:Handler=(c,command,p)=>{
   const result={...reminder,version:reminder.version+1,status:p.status,provider:text(p.provider,'mail provider'),providerMessageId:p.providerMessageId??null,outcomeAt:c.now}
   rows(c.s,'arReminder')[rows(c.s,'arReminder').findIndex(r=>r.id===reminder.id)]=result;event(c,command,reminder.jobId,reminder.id,{status:result.status});return result
  }
- if(c.actor.role!=='owner')fail('FORBIDDEN','Only the current owner manages commercial terms, disputes and promises.',null,403)
+ if(c.actor.role!=='owner')fail('FORBIDDEN','Only the current owner manages commercial receivables.',null,403)
+ if(command==='ar.issueFleetStatement')return issueFleetStatement(c,p)
  const evidence=text(p.evidence,'explicit account instruction and owner review evidence',2000)
  if(command==='ar.reminderClaim'){
   const {invoice,accountId,terms,item,contact}=balanceReminderReview(c.s,c.actor,p,c.now)
