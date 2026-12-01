@@ -23,15 +23,16 @@ rer dev
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
 - Never run install, setup, reset or deploy for this, and never ask for an
   email, port, password or answers file.
-- Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
-  nothing. `RER_OPEN` is a credential: share it only with the owner, in this
-  chat.
+- Give the owner the `RER_READY` address. `RER_OPEN` is a credential for
+  a private browser session on the machine running Mallet. Keep it out of
+  shared terminal output, transcripts and files tracked by Git.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
   the cause and the next command: run that command.
 
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+If a pinned runtime fetch fails, see the [npm registry fallback](RUN-LOCALLY.md#runtime-downloads).
 
 ## Run it locally
 
@@ -108,9 +109,9 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on this foundation
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and silent development
-mail suppression. It has no product domain or background jobs.
+Mallet's workshop domain is in `src/mallet/`. The product uses native
+owner/operator auth, D1 and scheduled jobs. Development mail is suppressed.
+Verify the installed app journey you plan to adapt before changing it.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

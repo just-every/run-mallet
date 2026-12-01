@@ -5,6 +5,12 @@ the exact pnpm version declared in `package.json` when it is missing, using
 `$HOME/.rer/pnpm`; no global pnpm installation or sudo is needed.
 Package-mode seeds pin an exact `@runeditrun/rer` devDependency. The checkout's `OPERATIONS.json` argv and `package.json` aliases select the version that `rer VERB` runs.
 
+If you already cloned the branch you want to adapt, use that checkout.
+Install the user-local launcher with `npx -y @runeditrun/rer cli install` if
+needed, then put `$HOME/.local/bin` on the current shell's `PATH` before
+running `rer dev`. The install command can succeed before `rer` is on
+your shell's path.
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs
@@ -54,6 +60,27 @@ rer install
 rer setup --owner-email you@example.com
 rer dev
 ```
+
+### Runtime downloads
+
+RER normally fetches the pinned runtimes itself. If that fetch fails but the
+npm registry is reachable, install the versions declared in this checkout
+into a user-owned directory and put both binaries ahead of the existing
+ones. Run these commands at the checkout root with Node and npm available:
+
+```sh
+node_version=$(node -p 'require("./package.json").engines.node')
+pnpm_version=$(node -p 'require("./package.json").packageManager.split("@")[1]')
+runtime_dir="$HOME/.rer/mallet-runtimes/node-$node_version-pnpm-$pnpm_version"
+npm install --prefix "$runtime_dir" --no-save "node@$node_version" "pnpm@$pnpm_version"
+export PATH="$runtime_dir/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+Keep the same PATH for later commands in this checkout, including
+`rer dev --stop` and `rer verify`.
 
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
