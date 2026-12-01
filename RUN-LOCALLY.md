@@ -228,6 +228,8 @@ setup then establishes the owner and private local configuration excluded from
 the archive. Start development to use the restored installation.
 
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
+Use `SEED_VERIFY_SHARD=core rer verify` for checks scoped to this checkout.
+Full verification includes the Pier and Crank external integration journeys.
 
 Use `rer dev --stop` or `rer preview --stop` (or Ctrl-C) before `rer build`,
 `rer verify`, `rer reset` and data transfer. Reset removes only the

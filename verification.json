@@ -52,11 +52,12 @@
       ]
     },
     {
-      "name": "pier",
+      "name": "external-integrations",
       "browser": false,
       "hosted": false,
       "commands": [
-        "node --test --test-concurrency=1 tests/pier-journey.mjs"
+        "node --test --test-concurrency=1 tests/pier-journey.mjs",
+        "node --test --test-concurrency=1 tests/crank-journey.mjs"
       ]
     },
     {

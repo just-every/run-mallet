@@ -931,9 +931,6 @@ test('API-002: signed business outbox, bounded delivery, rotation, replay and in
  const {webhookJourney}=await import('./support/webhook-journey.mjs');await webhookJourney()
 })
 
-test('API-002: pinned public Crank workflow receives signed events and applies replay once',async()=>{
- const {crankWebhookJourney}=await import('./support/webhook-journey.mjs');await crankWebhookJourney()
-})
 const assistantProof=await import('./support/assistant-journey.mjs')
 test('ADV-008: separate scoped authority refuses unsafe roles, channels, spending, expiry and preparation-key expansion',()=>run(assistantProof.assistantAuthorityJourney))
 test('ADV-008: disclosed receptionist captures requested intake, reserves actual capacity and escalates to a person',()=>run(assistantProof.assistantIntakeJourney))

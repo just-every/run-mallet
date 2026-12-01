@@ -54,7 +54,7 @@ function balancedPush(push) {
   shard('work-graph-core', 1),
   shard('journeys-2', 2, [...take('media'), 'node --test --test-concurrency=1 tests/demo.test.mjs']),
   shard('journeys-3', 3, tax('^shop setup|^pre-US|1440|390', true)),
-  shard('journeys-4', 4, take('pier')),
+  shard('journeys-4', 4, take('external-integrations')),
   shard('journeys-5', 5, tax('1440|390')),
   shard('journeys-6', 6, take('restore')),
   shard('journeys-7', 7, take('sales-report')),

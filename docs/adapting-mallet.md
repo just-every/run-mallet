@@ -78,5 +78,6 @@ node scripts/edition-authoring/cli.mjs check
 SEED_VERIFY_SHARD=core rer verify
 ```
 
-The core shard covers the main build and runtime checks. Full `rer verify`
-also runs the other shards, including journeys that clone external repositories.
+The core shard covers the main build and runtime checks using the Mallet
+checkout. Full `rer verify` also runs other shards, including the Pier and
+Crank journeys that fetch pinned external repositories.
