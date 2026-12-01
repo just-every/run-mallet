@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -152,15 +152,15 @@ Core · target · **partial** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3
 
 #### VEH-001 — Vehicle identity and VIN decode
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Store VIN, plate/state, year/make/model, engine, trim, drivetrain, fuel and vehicle-specific fitment; scan VIN/plate from a phone and decode through NHTSA vPIC and a licensed US plate provider such as CarMD. A staff correction keeps raw decode provenance and never conflates two vehicles.
 
 **Acceptance.**
 1. Scan a VIN and state plate through intake, compare decoded engine/trim with provider evidence, correct an ambiguous result and show duplicate warnings and manual entry when decode is unavailable.
 
-**Evidence.** None.
-**Gap.** No structured vehicle fields, camera VIN/plate scan or decode provider connection.
+**Evidence.** `tests/media.test.mjs`; `tests/vin-check-in-browser.mjs` — an advisor decodes a queued VIN through a vPIC fixture, corrects engine and trim, reads back the original response, matches the VIN to one vehicle and saves manual details when lookup fails.
+**Gap.** Phone VIN/plate scanning, structured plate/state fields, licensed plate lookup and vehicle-specific fitment remain open.
 
 #### VEH-002 — Mileage and service intervals
 

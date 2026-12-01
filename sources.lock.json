@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95b16e275283e02bb6156ea7a68f56aaecdaf39e9a2f8f9dee786119e54e9e51",
+      "sha256": "68a754eaf907d587bee5732f3876996dbc1038f065bfb16cf5b02eb8fa0df0fc",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "107fa2fe0a49f2cd3ecc46e4c8ac2a2ae8670e7e136a6f265fb4b23efcefd8ff",
+      "sha256": "9af743734b416760d29b5eeddf82baa05f507bf7c16665ea9fb347b61e70f3e9",
       "executable": false
     },
     "deploy-demo.json": {
@@ -628,7 +628,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "9a421f24e72baf389c31f270dd993c0bafd6485989401119a8ec83bd12dadaa9",
+      "sha256": "24e1286892cf8f93443ad18efd4326c2dbe55bfcb6fa09f303fd9ac2e60a6cd2",
       "executable": false
     },
     "docs/complete-a-repair.md": {
@@ -1720,7 +1720,7 @@
       "executable": false
     },
     "src/mallet/asset-types.ts": {
-      "sha256": "263c606df448df3ca26621d57653305a1302011cd82e2794471578b7f10e5f65",
+      "sha256": "d5ed82f2528c359bb2b617d5e1146e141a7884ad115988159843f45ed70f9df5",
       "executable": false
     },
     "src/mallet/assistant-door.ts": {
@@ -1784,7 +1784,7 @@
       "executable": false
     },
     "src/mallet/check-in.ts": {
-      "sha256": "cc980ebbcd45b5dc7175684d1f5117a042a55bfd5461843cbb6edd734b108659",
+      "sha256": "b85444f1ec7c52ae9e8fc6ed8145e4a112283c5cc7b8de948e0c9000607cc5b2",
       "executable": false
     },
     "src/mallet/collaboration.ts": {
@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "4382bf1389da6d68d7364b6f8ab272f4b40ac4bb4e198b0b6a465346d9e3d125",
+      "sha256": "d78884da8d8f0db58c45e1306e862f63f211ed5ea50a58970f1534153db8d331",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2652,7 +2652,7 @@
       "executable": false
     },
     "src/mallet/ui/asset-types.ts": {
-      "sha256": "787cf63ba01308cec7e088e45cf05fe5041eeff577a2ab99c3027efc56bce3e8",
+      "sha256": "c810767db5e3996af2d35d832aec7671c02b1d887dcf20877db4223e349ff487",
       "executable": false
     },
     "src/mallet/ui/assistants.ts": {
@@ -2680,7 +2680,7 @@
       "executable": false
     },
     "src/mallet/ui/check-in.ts": {
-      "sha256": "f93cb07b537fe6e33a480c6d17073c1d774374356a73bd8659404207d2e81ed8",
+      "sha256": "cb3f1a629ae1cb9247f2f91b79dacef325e259d42139e6d1797d387137175dcb",
       "executable": false
     },
     "src/mallet/ui/collaboration.ts": {
@@ -2944,7 +2944,7 @@
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
-      "sha256": "f3bf99db7f39e9aff3323f9739ec07799883294cded63521628d695bc2dfccc8",
+      "sha256": "3cb2a7c487621c1f8e9bd927097656814b82c2333c90fe9f9c4415fef31da5f4",
       "executable": false
     },
     "src/mallet/waitlist-door.ts": {
@@ -2980,7 +2980,7 @@
       "executable": false
     },
     "src/mallet/workshop.ts": {
-      "sha256": "9f45d10d65338170d260f287fcccf8094d14eb971183f7968cb773f411be1e2e",
+      "sha256": "1e37ffe1a0ee464c59555206c948fa1f1094b4bcf2d72822ba643a5ada5da427",
       "executable": false
     },
     "src/modules/agent-door/admission.ts": {
@@ -5431,6 +5431,10 @@
       "sha256": "c64ff537c3ff76f08037503db423cfbcc60df70c11ffeb0841c61c71ee418263",
       "executable": false
     },
+    "tests/fixtures/vpic/cr-v.json": {
+      "sha256": "52c0a92dd87b7c03c861dae74134ef04f7e76f0a27564b0ad12b6a09dafbfd58",
+      "executable": false
+    },
     "tests/flow-browser.mjs": {
       "sha256": "d94795455d637ee1b674de7f37b79ff9a087cd59f18a93128512ddd523569c6f",
       "executable": false
@@ -5484,7 +5488,7 @@
       "executable": false
     },
     "tests/media.test.mjs": {
-      "sha256": "309e6516c39012998b1f0b63192f68e0453ba9e9626b8315bcc0e6e747d3d18c",
+      "sha256": "77b08c9b7a11da7eb80117f33373fbdee8cd91e01b8f58f5507a10e0b495a66a",
       "executable": false
     },
     "tests/open-source-journey.mjs": {
@@ -6045,6 +6049,10 @@
     },
     "tests/transfers-browser.mjs": {
       "sha256": "a021aa701a0f226477f721802c7113009e3de0a08d2d4129e745774d2d3058eb",
+      "executable": false
+    },
+    "tests/vin-check-in-browser.mjs": {
+      "sha256": "96c911f8d5df19e6fd7287098518a92802eaf12aa7edecc0a594a64b3e657c68",
       "executable": false
     },
     "tests/warranty-browser.mjs": {

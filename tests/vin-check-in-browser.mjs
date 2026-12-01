@@ -82,6 +82,19 @@ export async function vinCheckInBrowser(){
   assert.deepEqual(lookups,[vin],'Duplicate lookup does not call the provider')
   const duplicateSave=await h.command('asset.create',{identifier:vin,customerName:'Different name',label:'Other vehicle'},{status:409})
   assert.equal(duplicateSave.details.assetId,asset.id)
+  const confirmed=await h.command('checkin.confirm',{
+   requestId:queued.id,version:queued.version,assetId:asset.id,assetVersion:asset.version,
+   contactEvidence:'Verified customer at the counter.',vehicleEvidence:'Matched the physical VIN and emissions label.',keyReceipt:'Received one key.',
+   bayId:'Bay 1',technicianId:state.actor.id,startAt:'2026-10-23T09:00:00-04:00',endAt:'2026-10-23T10:00:00-04:00',
+   confirmBooking:true,confirmDiagnosticSpend:true,reviewedDiagnosticTotalCents:invitation.quote.totals.totalCents
+  })
+  const booked=await h.state(),job=booked.records.job.find(row=>row.id===confirmed.jobId),bookedAsset=booked.records.asset[0]
+  assert.equal(job.assetId,asset.id)
+  assert.deepEqual(job.asset.specifications,corrected)
+  await h.command('asset.update',{...bookedAsset,assetId:asset.id,specifications:{...corrected,trim:'EX-L AWD'}})
+  const amended=await h.state()
+  assert.deepEqual(amended.records.asset[0].vinDecode,asset.vinDecode)
+  assert.deepEqual(amended.records.job[0].asset.specifications,corrected)
 
   await page.goto(h.origin+registerPath)
   await page.getByLabel('VIN or plate').fill(manualVin)

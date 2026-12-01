@@ -25,7 +25,7 @@ export type VinReview={message:string;vin?:string;specifications?:Record<string,
 
 export async function reviewVin(env:Bindings,authority:Authority,operatorId:string,identifier:unknown):Promise<VinReview>{
  const vin=normalizedVin(identifier)
- if(!vin)return {message:'Enter a 17-character VIN using letters and numbers. You can also enter vehicle details manually.'}
+ if(!vin)return {message:'Enter a 17-character VIN without I, O or Q. You can also enter vehicle details manually.'}
  if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${authority.sql})`).bind(...authority.params).first())fail('FORBIDDEN','A current advisor session is required.',null,403)
  const existing=assetByIdentifier(await load(env.DB),vin)
  if(existing&&assetType(existing)==='vehicle')fail('DUPLICATE_VIN','This VIN is already on file.',{assetId:existing.id})
@@ -60,9 +60,10 @@ export async function reviewedVinDecode(env:Bindings,operatorId:string,identifie
  fail('VIN_REVIEW','Look up this VIN again before saving its decoded details.',null,400)
 }
 
-export function checkInVehicle(c:Row){
- if(c.revoked||c.status!=='queued'||!c.submission)fail('CHECKIN_STATE','Choose a submitted check-in from the queue.')
- return {customerName:c.submission.contactName,customerEmail:c.submission.email,identifier:c.submission.vehicleIdentifier}
+export function checkInVehicle(checkIn:Row){
+ if(checkIn.revoked||checkIn.status!=='queued'||!checkIn.submission)fail('CHECKIN_STATE','Choose a submitted check-in from the queue.')
+ const {contactName:customerName,email:customerEmail,vehicleIdentifier:identifier}=checkIn.submission
+ return {customerName,customerEmail,identifier}
 }
 
 function taxSnapshot(c:Context){
