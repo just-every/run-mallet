@@ -1603,8 +1603,8 @@ Core · target · **partial** · Cites BASE-INPUT-003, BASE-OPS-003, BASE-OPS-00
 **Acceptance.**
 1. Preview a multi-batch source with duplicate VINs and broken media, change a mapping after review and require refusal, then apply/resume/replay and selectively undo untouched records.
 
-**Evidence.** `src/mallet/imports/service.ts`; `src/mallet/imports/context.ts`; `tests/mallet.test.mjs`
-**Gap.** RepairShopr register fingerprint/journal/resume/undo exist with small bounds; no full-category schemas, mappings, volume or media coverage.
+**Evidence.** `src/mallet/imports/service.ts`; `tests/mallet.test.mjs`; `tests/support/tekmetric-import-journey.mjs`
+**Gap.** RepairShopr and Tekmetric register imports have reviewed fingerprints, retained originals, bounded continuation and guarded undo. Full-category schemas, full-volume exports and media remain unproved.
 
 #### MOVE-011 — Historical reports and opening balances
 

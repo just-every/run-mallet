@@ -8,8 +8,9 @@ import { reject, type TekmetricInput } from './types.ts'
 const artifactName = 'tekmetric-customers.csv'
 const sourceActor = { id: 'tekmetric-import', name: 'Tekmetric import', role: 'system' }
 const nameHeaders = ['company', 'company name', 'business name', 'business', 'name', 'full name', 'first name', 'last name', 'firstname', 'lastname']
+export const tekmetricRowLimit = 500
 
-export function tekmetricSource(input: TekmetricInput): { source: SourceBundle; mapping: ImportMapping } {
+export function tekmetricSource(input: TekmetricInput) {
   const { csvBase64 } = input
   if (typeof csvBase64 !== 'string' || !csvBase64)
     reject('IMPORT_CSV_FILE', 'Choose a Tekmetric Customers CSV.', 400)
@@ -23,8 +24,8 @@ export function tekmetricSource(input: TekmetricInput): { source: SourceBundle; 
   catch { return reject('IMPORT_CSV_ENCODING', 'The Tekmetric CSV must use UTF-8 encoding.', 400) }
   const [header, ...rows] = csvRows(text)
   if (!header || !rows.length) reject('IMPORT_EMPTY', 'Supply a Tekmetric CSV with a header and at least one customer.', 400)
-  if (rows.length > snapshotLimits.records)
-    reject('IMPORT_LIMIT', `This importer accepts at most ${snapshotLimits.records} customer rows per review.`, 400)
+  if (rows.length > tekmetricRowLimit)
+    reject('IMPORT_LIMIT', `This importer accepts at most ${tekmetricRowLimit} customer rows per review.`, 400)
 
   // Tekmetric publishes a lowercase template. Exports may capitalize headings
   // or prefix contact fields with "Customer".
@@ -40,6 +41,7 @@ export function tekmetricSource(input: TekmetricInput): { source: SourceBundle; 
   const byId = new Map<string, { hash: string; line: number }>()
   const results = new Map<string, ReturnType<ImportMapping['map']>>()
   const unmapped = new Set<string>()
+  const reviewNotes: SourceBundle['diagnostics'] = []
 
   for (const { line, cells } of rows) {
     if (cells.length !== keys.length)
@@ -54,10 +56,15 @@ export function tekmetricSource(input: TekmetricInput): { source: SourceBundle; 
       reject('IMPORT_LIMIT', `CSV line ${line} exceeds the 16 KiB row limit.`, 400)
     const hash = sha256(serialized)
     const used = new Set<string>()
+    const alternate = new Set<string>()
     const read = (...names: string[]) => {
       const matches = names.flatMap(name => [name, `customer ${name}`]).filter(name => Object.hasOwn(payload, name))
       matches.forEach(name => used.add(name))
-      return matches.map(name => payload[name].trim()).find(Boolean) ?? ''
+      const selected = matches.find(name => payload[name].trim())
+      if (selected === undefined) return ''
+      const value = payload[selected].trim()
+      for (const name of matches) if (payload[name].trim() && payload[name].trim() !== value) alternate.add(name)
+      return value
     }
     const explicitId = read('id')
     if (explicitId.length > 100 || /[\u0000-\u001f]/.test(explicitId))
@@ -83,6 +90,11 @@ export function tekmetricSource(input: TekmetricInput): { source: SourceBundle; 
     const kind = type === 'fleet' ? 'fleet' : company || type === 'business' ? 'business' : 'person'
     const base = { namespace: tekmetric.namespace, sourceId, artifactHash: artifact.sha256, location }
     const account = { ...base, kind: 'customer', payload, payloadHash: hash }
+    if (type && type !== kind) for (const key of ['type', 'customer type']) if (payload[key]?.trim()) alternate.add(key)
+    if (alternate.size) reviewNotes.push({
+      severity: 'warning', code: 'ALTERNATE_COLUMNS', location,
+      message: `CSV line ${line} has alternate values preserved only in the source: ${[...alternate].sort().join(', ')}.`,
+    })
 
     if (!name || name.length > 200 || person.length > 200 || /[\u0000-\u001f]/.test(name + person)) {
       records.push(account)
@@ -115,7 +127,8 @@ export function tekmetricSource(input: TekmetricInput): { source: SourceBundle; 
     message: `Retained in the CSV and source rows only: ${[...unmapped].sort().join(', ')}.`,
   })
   return {
-    source: { records, artifacts: [artifact], diagnostics },
-    mapping: { version: tekmetric.mappingVersion, map: record => results.get(`${record.kind}:${record.sourceId}`)! },
+    source: { records, artifacts: [artifact], diagnostics } satisfies SourceBundle,
+    mapping: { version: tekmetric.mappingVersion, map: record => results.get(`${record.kind}:${record.sourceId}`)! } satisfies ImportMapping,
+    reviewNotes,
   }
 }

@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "055f93c9a7a6bd9896f17ee999907bf4c355c5620ed90207b68b50e5017ca677",
+      "sha256": "63de90d0a0e4ffd05d8bb9a22aafaaee25cc69456b8d6aa13e21e2183f1dc7da",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0057958bddd0a0d529d4b78a0f58b5ef683cd6d229d472af8c1a14359804ce09",
+      "sha256": "c2d456a17a3f8c7a67ccf3845011661df3c5d136c09868bc13c33577bb1194f3",
       "executable": false
     },
     "deploy-demo.json": {
@@ -692,7 +692,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "72ed9b4205b18435224e260f6fe95c207053786fc52f47532a9179d1db5c4b71",
+      "sha256": "82ec8f7a6db5637dc5713fa082dc52def1fdff3dfe996c2ac63a8503d6bcc1da",
       "executable": false
     },
     "docs/operations.md": {
@@ -1980,7 +1980,7 @@
       "executable": false
     },
     "src/mallet/imports/service.ts": {
-      "sha256": "607e6b2f2d257c315463ec85e64dd53663fb67a950bb396303fa1e8ceba948d8",
+      "sha256": "2d5d7d8f31d69a2e4f2ab43d194e7c16eddf9149722d4ad6531374a64be958cb",
       "executable": false
     },
     "src/mallet/imports/snapshots.ts": {
@@ -2000,7 +2000,7 @@
       "executable": false
     },
     "src/mallet/imports/tekmetric.ts": {
-      "sha256": "aa17f9bc31380dbb9b2a0ef2eb81383fe050ffb4be22cf371ba5a619363202aa",
+      "sha256": "3a051b139ae284043dc76f344b2e1bfc497ad14c0432f935cee2921079687a95",
       "executable": false
     },
     "src/mallet/imports/types.ts": {
@@ -5496,7 +5496,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "29e749a715dd6242e09985285ea085fa960e0bfada8804720ec5e43423503e62",
+      "sha256": "097cc47545124835dd2d60364ab427ed4ec6452deb450af18e01c4811d5b610e",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -6016,7 +6016,7 @@
       "executable": false
     },
     "tests/support/tekmetric-import-journey.mjs": {
-      "sha256": "1797c73d0275a756d25a8d41084f7350679d5b83fe73fdabb70373e42c89c00a",
+      "sha256": "8e01c1f8ff178d75e1a86f003dea3a45ed356d6f340a86ccedbadda86d72e208",
       "executable": false
     },
     "tests/support/terminal-browser-steps.mjs": {

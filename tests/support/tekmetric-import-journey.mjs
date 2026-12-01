@@ -33,13 +33,16 @@ export function tekmetricImportJourney(){
   assert.equal(posted.status,200,html.match(/role="alert">([^<]+)/)?.[1])
   assert.match(html,/12 customer accounts · 12 contacts/)
   assert.match(html,/CSV line 15 repeats line 2/)
+  assert.match(html,/Retained in the CSV and source rows only: address1, address2, city, created date, state, zip/)
   const fingerprint=html.match(/name="fingerprint" value="([a-f0-9]{64})"/)?.[1]
   assert.ok(fingerprint)
   assert.equal((await h.state()).records.customerAccount,undefined)
 
   const changed=inputFor(contents.replace('Monarch Courier','Monarch Delivery'))
   assert.equal((await h.api(door+'apply',{...changed,fingerprint},{status:409})).error,'IMPORT_REVIEW_CHANGED')
-  const apply=new URLSearchParams({...input,fingerprint,confirm:'yes'})
+  const csvBase64=html.match(/name="csvBase64" value="([^"]+)"/)?.[1]
+  assert.equal(csvBase64,input.csvBase64)
+  const apply=new URLSearchParams({source:'tekmetric',csvBase64,fingerprint,confirm:'yes'})
   const saved=await h.mf.dispatchFetch(h.origin+'/app/move-in/apply',{
    method:'POST',headers:{cookie:h.owner,origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:apply.toString(),redirect:'manual',
   })
@@ -106,6 +109,10 @@ export function tekmetricImportCorrections(){
   assert.equal((await h.api(door+'preview',inputFor('Name,Email\nKen'),{status:400})).error,'IMPORT_CSV_COLUMNS')
   assert.equal((await h.state()).records.customerAccount,undefined)
   const valid=inputFor('Customer ID,Customer Name,Customer Email\n094,Kei Ono,kei@example.test\n')
+  const alternate=inputFor('Customer ID,Name,Email,Primary Email,Type\n094,Kei Ono,kei@example.test,alternate@example.test,other\n')
+  const reviewedAlternate=await h.api(door+'preview',alternate)
+  assert.match(reviewedAlternate.diagnostics.find(item=>item.code==='ALTERNATE_COLUMNS').message,/line 2.*primary email, type/)
+  assert.equal(reviewedAlternate.plan.entries.find(entry=>entry.source.kind==='customer').source.payload['primary email'],'alternate@example.test')
   const reviewed=await h.api(door+'preview',valid)
   const job=await finish(h,'resume',await h.api(door+'apply',{...valid,fingerprint:reviewed.fingerprint}),'completed')
   const amended=inputFor('Customer ID,Customer Name,Customer Email\n094,Kei Ono,new@example.test\n')
@@ -127,9 +134,26 @@ export function tekmetricEditedUndo(){
   const first=(await h.state()).records.contact.find(contact=>contact.name==='Account 0')
   await h.command('contact.save',{...first,contactId:first.id,phone:'555-0101'})
   const before=(await h.state()).records
+  assert.equal((await h.api(door+'preview',input)).diagnostics.find(item=>item.code==='EXISTING_JOB').severity,'warning')
+  assert.deepEqual(await h.api(door+'apply',{...input,fingerprint:reviewed.fingerprint}),job)
+  const overlap=inputFor(csv+'\n999,New Account,new@example.test')
+  assert.equal((await h.api(door+'preview',overlap,{status:409})).error,'IMPORT_CSV_NATIVE_CONFLICT')
   assert.equal((await h.api(door+'undo',{id:job.id},{status:409})).error,'NATIVE_EDIT_CONFLICT')
   assert.deepEqual((await h.state()).records,before)
   assert.equal((await h.api(door+'journal?id='+job.id)).job.state,'completed')
+ })
+}
+
+export function tekmetricLargerRegister(){
+ return run(async h=>{
+  const rows=Array.from({length:120},(_,i)=>`Customer ${i},person${i}@example.test`)
+  const input=inputFor(['Name,Email',...rows].join('\n'))
+  const {fingerprint,counts}=await h.api(door+'preview',input)
+  assert.equal(counts.effects,240)
+  const job=await h.api(door+'apply',{...input,fingerprint})
+  assert.equal(job.state,'applying')
+  await finish(h,'resume',job,'completed')
+  assert.equal((await h.state()).records.customerAccount.length,120)
  })
 }
 
@@ -142,6 +166,7 @@ export function tekmetricImportErasure(){
   const jo=accounts.find(account=>account.name==='Jo Marin'),other=accounts.find(account=>account.name==='Other Customer')
   const revisedInput=inputFor('Company,First Name,Last Name,Phone,Email,Notes\n,Jo,Marin,555-0134,jo@example.test,Private entry\n,Another,Customer,,another@example.test,Unrelated entry\n')
   const revised=await h.api(door+'preview',revisedInput)
+  assert.match(revised.diagnostics.find(item=>item.code==='REUSED_CUSTOMERS').message,/1 customer row/)
   const revisedJob=await finish(h,'resume',await h.api(door+'apply',{...revisedInput,fingerprint:revised.fingerprint}),'completed')
   const exported=await h.command('customer.export',{customerId:jo.id})
   assert.deepEqual(exported.imports.map(entry=>entry.jobId).sort(),[job.id,revisedJob.id].sort())
