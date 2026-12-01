@@ -38,7 +38,7 @@ import {returns,returnCommands} from './returns'
 import {warranty,warrantyCommands} from './warranty'
 import {payments,paymentCommands} from './payments'
 import {intake,intakeCommands} from './intake'
-import {stockTrace,traceCommands} from './stock-trace'
+import {shopLocation,stockTrace,traceCommands} from './stock-trace'
 import {customers,accountCommands} from './customers'
 import {purchasing,purchasingCommands,purchaseInShop} from './purchasing'
 import {inventory,inventoryCommands} from './inventory'
@@ -173,7 +173,12 @@ export async function execute(db: Database, actor: Actor, command: string, paylo
   const at=now??new Date().toISOString()
   if(limits){
     for(const [kind,field] of [['job','jobId'],['estimate','estimateId'],['invoice','invoiceId'],['purchaseOrder','purchaseId'],['stockBin','binId'],['stockCount','countId'],['refund','refundId'],['counterDrawer','drawerId'],['counterReceipt','saleId']]){
-      if(!payload[field])continue;const row=find(s,kind,payload[field]);if((row.location??row.locationId??'shop')!=='shop')fail('LOCATION_SCOPE','This record belongs to another location.',null,403);if(row.binId){const bin=find(s,'stockBin',row.binId);if((bin.location??bin.locationId??'shop')!=='shop')fail('LOCATION_SCOPE','This record belongs to a bin at another location.',null,403)}
+      if(!payload[field])continue
+      const row=find(s,kind,payload[field])
+      if(shopLocation(row)!=='shop'||(kind==='estimate'&&shopLocation(find(s,'job',row.jobId))!=='shop'))
+        fail('LOCATION_SCOPE','This record belongs to another location.',null,403)
+      if(row.binId&&shopLocation(find(s,'stockBin',row.binId))!=='shop')
+        fail('LOCATION_SCOPE','This record belongs to a bin at another location.',null,403)
     }
     if(payload.binBarcode){const bin=rows(s,'stockBin').find(b=>b.barcode===payload.binBarcode);if(bin?.location&&bin.location!=='shop')fail('LOCATION_SCOPE','This bin belongs to another location.',null,403)}
   }

@@ -99,6 +99,7 @@ import {warrantyPage,warrantyFormInput} from './ui/warranty'
 import {intakePage,intakeFormInput} from './ui/intake'
 import {intakeSecret,expireIntakeSecrets,purgeIntakeSecrets} from './intake-secrets'
 import {tracePage,traceFormInput} from './ui/stock-trace'
+import {tireQuoteFormInput,tireQuoteSummary} from './ui/estimates'
 import {traceReport} from './stock-trace'
 import {accountsPage,customerFormInput} from './ui/customers'
 import {accountResultsPage} from './ui/account-results'
@@ -281,7 +282,8 @@ function formInput(data:FormData) {
  if(retentionCommands.includes(input.command)){input.consent=input.consent==='yes';if(['retention.preview','customer.erase','retention.run'].includes(input.command))input.categories=data.getAll('categories');for(const key of ['mediaDays','personalDays','auditMinimumDays'])if(key in input)input[key]=input[key]===''?null:Number(input[key])}
  for(const name of ['packetVersion','taskVersion','accountVersion','flowVersion','version','itemVersion','revision','quantity','value','dueValue'])if(input[name]!==undefined&&input[name]!=='')input[name]=Number(input[name])
  if(data.has('lineIds') || input.command==='estimate.authorise')input.lineIds=data.getAll('lineIds')
- if(['estimate.prepare','estimate.revise'].includes(input.command)) {
+ if(['estimate.prepare','estimate.revise'].includes(input.command)&&input.tireStockSource!==undefined)tireQuoteFormInput(input)
+ else if(['estimate.prepare','estimate.revise'].includes(input.command)) {
   input.lines=['part','labor'].map(kind=>({kind,description:input[`${kind}Description`],quantity:Number(input[`${kind}Quantity`]),unitCents:Math.round(Number(input[`${kind}Price`])*100),...(input[`${kind}Discount`]?{unitDiscountCents:Math.round(Number(input[`${kind}Discount`])*100)}:{}),...(kind==='part'&&input.partCost?{costCents:Math.round(Number(input.partCost)*100)}:{})}))
   if(input.feeDescription)input.lines.push({kind:'fee',description:input.feeDescription,quantity:1,unitCents:Math.round(Number(input.feePrice)*100),feeTaxable:input.feeTaxable==='yes'})
   if(input.rateProfileSource){let source:any;try{source=JSON.parse(input.rateProfileSource)}catch{throw new HttpError(400,'invalid_rate_profile')};input.rateProfileId=source.id;input.rateProfileVersion=source.version}
@@ -377,7 +379,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    throw new HttpError(403,'api_transport_scope')
   }
   if(path==='/app'&&actor.staff)return redirect('/app/staff')
-  if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const view=staffState(await load(env.DB),actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view),actor,200,{section:'data'}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
+  if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const state=await load(env.DB),view=staffState(state,actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view,state),actor,200,{section:'data'}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
   if(path==='/app/settings/assistants'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Assistant settings',assistantsPage(await load(env.DB),new Set((await env.DB.prepare('SELECT grant_id FROM mallet_assistant_keys').all<{grant_id:string}>()).results.map(k=>k.grant_id))),actor,200,{section:'data'})}
   if(path==='/app/staff-access'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Staff roles & limits',await staffSettings(env.DB),actor,200,{section:'data'})}
   if(path==='/api/mallet/woocommerce'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');if(request.method!=='GET')throw new HttpError(405,'method_not_allowed');return json(await wooView(env))}
@@ -894,7 +896,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const view=asset?assetPage(state,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)]))):job?jobPage(jobAssetId?await declinedOutreachState(env,state,jobAssetId):state,job[1],actor,people!.names,photos,actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list,url.searchParams.getAll('pickupCost'),inspectionLinks):null
   if(view)return page(view.title,view.body,actor,200,frame(asset?'customers':'jobs',{subtitle:view.subtitle}))
   const print=path.match(/^\/app\/estimates\/([^/]+)\/print$/)
-  if(print){const estimate=rows(state,'estimate').find(x=>x.id===print[1]);if(!estimate)throw new HttpError(404,'not_found');const rev=estimate.revisions.at(-1);return page('Repair estimate',`<section class="card print-sheet"><p class="sub">${estimate.supplementOf?`Supplement ${e(estimate.sequence)} · incremental scope · `:''}Revision ${e(rev.n)} · ${status(estimate.status)}</p>${estimate.supplementOf?`<p>${e(estimate.reason)}</p><p>Prior accepted scope and completed work remain unchanged. Decide only the incremental lines below.</p>`:''}<ul class="list">${rev.lines.map((l:any)=>`<li class="plain"><span class="row-name">${e(l.description)}</span><span class="row-meta">${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax · ${lineTax(l)}</span></li>`).join('')}</ul>${invoiceTotals(rev.totals)}<p>Tell the shop exactly which lines you authorize. The shop records your decision and its evidence against this revision.</p></section>`,actor,200,frame('jobs'))}
+  if(print){const estimate=rows(state,'estimate').find(x=>x.id===print[1]);if(!estimate)throw new HttpError(404,'not_found');const rev=estimate.revisions.at(-1);return page('Repair estimate',`<section class="card print-sheet"><p class="sub">${estimate.supplementOf?`Supplement ${e(estimate.sequence)} · incremental scope · `:''}Revision ${e(rev.n)} · ${status(estimate.status)}</p>${estimate.supplementOf?`<p>${e(estimate.reason)}</p><p>Prior accepted scope and completed work remain unchanged. Decide only the incremental lines below.</p>`:''}${tireQuoteSummary(rev)}<ul class="list">${rev.lines.map((l:any)=>`<li class="plain"><span class="row-name">${e(l.description)}</span><span class="row-meta">${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax · ${lineTax(l)}</span></li>`).join('')}</ul>${invoiceTotals(rev.totals)}<p>Tell the shop exactly which lines you authorize. The shop records your decision and its evidence against this revision.</p></section>`,actor,200,frame('jobs'))}
   throw new HttpError(404,'not_found')
  } catch(error:any) {
   const kitCode=error instanceof Error && /^[A-Z][A-Z0-9_]{1,100}$/.test(error.message)?error.message:null
@@ -933,6 +935,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(submitted&&dailyCloseCommands.includes(submitted.command)&&typeof submitted.input.day==='string') {
    const back=dailyCloseHref(submitted.input.day)+(submitted.command==='dailyClose.correct'?'#close-corrections':'')
    return page('Could not complete the daily close',`<section class="card"><p role="alert">${e(known?errorMessage(code,error.message):'The action could not be completed. Try again from the daily close.')}</p><p><a href="${e(back)}">Return to the daily close</a></p></section>`,actor,status,{section:'jobs'})
+  }
+  if(error instanceof MalletError&&['TIRE_FITMENT','STOCK_SHORTAGE','VERSION','REVISION','INPUT','DISCOUNT_LIMIT','CONCURRENT_CHANGE'].includes(code)&&submitted?.input?.tireQuote&&submitted.input.jobId) {
+   const back=actor?.staff?'/app/staff':'/app/jobs/'+encodeURIComponent(String(submitted.input.jobId))
+   return page('Could not save the tire quote',`<section class="card"><p role="alert">${e(error.message)}</p><p><a href="${e(back)}">Return to the tire quote form</a></p></section>`,actor,status,{section:actor?.staff?'data':'jobs'})
   }
   const details=error instanceof MalletError&&error.details?`<pre>${e(JSON.stringify(error.details,null,2))}</pre>`:''
   return page('Could not complete that action',refused(known?errorMessage(code,error.message):'The action could not be completed. Check what you entered and try again.',details,path.startsWith('/app/move-in')),actor,status,{section:path.startsWith('/app/move-in')?'move-in':path==='/app/data'?'data':path==='/app/tax'?'tax':path.startsWith('/app/actions')?'board':null})

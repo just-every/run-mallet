@@ -14,6 +14,8 @@ Workshop backups include issued daily close snapshots and their separately recor
 
 It also keeps Mallet label codes, counter print jobs and their recorded outcomes. Existing labels resolve to the same repair or part after restore. A pending attempt opens for staff review and printing still requires the browser print dialog.
 
+It also retains tire fitment in stock catalog history and the selected SKU, declared fitment and placard ratings on each saved tire quote revision.
+
 Keep backups private. They contain your customers' names and contact details.
 
 Backups retain reviewed inspection reports and their question threads, including draft citations and approved replies. On restore, staff can read the historical thread. Customers need a new private link, which starts a new thread. The owner’s customer export includes the thread, and eligible personal-data erasure removes it.

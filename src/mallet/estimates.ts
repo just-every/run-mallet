@@ -1,19 +1,38 @@
 import {assertAlternativeDecision} from './part-alternatives'
 import {fleetApproval} from './fleet-authority'
 import {resolveRateProfile} from './rate-profiles'
-import { approval, bump, choice, event, expectVersion, fail, find, integer, put, selfApproval, text, who, type Context, type Handler, type Row } from './model'
+import { approval, bump, choice, event, expectVersion, fail, find, integer, object, put, selfApproval, text, who, type Context, type Handler, type Row } from './model'
 import { lines, totals } from './money'
 import { openJob } from './workshop'
 import { configuredTax } from './tax'
 import { jobEstimates, normalizeReplacements, validateReplacements } from './supplement-scope'
+import { selectTireStock, shopLocation } from './stock-trace'
+import { assetType } from './asset-types'
 
 export const current = (estimate: Row) => estimate.revisions[estimate.revisions.length - 1]
-function revision(c: Context, p: any, n: number, job: Row) {
-  const rateProfile = resolveRateProfile(c, p)
-  const raw = rateProfile && Array.isArray(p.lines) ? p.lines.map((line:any)=>line.kind==='labor'||line.kind==='labour'?{...line,unitCents:rateProfile.snapshot.laborRateCents}:line) : p.lines
+function tireQuote(c:Context, job:Row, p:unknown, original?:Row) {
+  if (!['owner','admin'].includes(c.actor.role) || (c.actor.staffRole && shopLocation(job)!=='shop'))
+    fail('FORBIDDEN','Tire quotes require advisor access to this shop.',null,403)
+  if (assetType(job.asset)!=='vehicle')
+    fail('TIRE_FITMENT','Choose a vehicle repair to quote tires.')
+  const input=object(p,'Tire quote')
+  const {item, quantity, snapshot}=selectTireStock(c.s,job,input)
+  const {tire}=snapshot
+  const raw=[
+    {kind:'part',description:`${item.sku} · ${item.name} · ${tire.size} ${tire.loadIndex}${tire.speedRating}`,quantity,unitCents:item.sellCents},
+    {kind:'labor',description:'Mount and balance tires',quantity,unitCents:integer(input.installCents,'Installation price per tire')},
+    {kind:'fee',description:'Tire disposal',quantity,unitCents:integer(input.disposalCents,'Disposal fee per tire'),feeTaxable:input.disposalTaxable},
+  ]
+  // Retain the original line identities so delegated revisions use the existing discount floor.
+  return {snapshot, lines: original?.tireQuote ? raw.map((line,index)=>({...line,id:original.lines[index].id})) : raw}
+}
+function revision(c: Context, p: any, n: number, job: Row, original?:Row) {
+  const tires=p.tireQuote===undefined?null:tireQuote(c,job,p.tireQuote,original)
+  const rateProfile = tires?null:resolveRateProfile(c, p)
+  const raw = tires?.lines ?? (rateProfile && Array.isArray(p.lines) ? p.lines.map((line:any)=>line.kind==='labor'||line.kind==='labour'?{...line,unitCents:rateProfile.snapshot.laborRateCents}:line) : p.lines)
   const priced = normalizeReplacements(c, job, raw, lines(raw, configuredTax(c.s,job.asset.assetType)))
   validateReplacements(c, job, priced, p.estimateId)
-  return { n, ...(rateProfile?{rateProfile}:{}), lines: priced, totals: totals(priced), notes: text(p.notes, 'notes', 4000, true), preparedBy: who(c), preparedAt: c.now, approval: null }
+  return { n, ...(rateProfile?{rateProfile}:{}), ...(tires?{tireQuote:tires.snapshot}:{}), lines: priced, totals: totals(priced), notes: text(p.notes, 'notes', 4000, true), preparedBy: who(c), preparedAt: c.now, approval: null }
 }
 function exact(c: Context, p: any) {
   const estimate = find(c.s, 'estimate', p.estimateId)
@@ -43,7 +62,7 @@ export const estimates: Handler = (c, command, p) => {
       if (estimate.authorisation) fail('ESTIMATE_FROZEN', 'A customer authorized estimate is immutable. Prepare a separate supplement on this repair for additional work or a prospective price change.')
       const job = find(c.s, 'job', estimate.jobId)
       if (!['booked', 'working'].includes(job.status)) fail('JOB_STATE', 'Completed jobs cannot have new estimates.')
-      const next = revision(c, p, rev.n + 1, job)
+      const next = revision(c, p, rev.n + 1, job, estimate.revisions[0])
       const row = bump(c.s, 'estimate', estimate, { status: 'draft', revisions: [...estimate.revisions, next] })
       event(c, command, job.id, row.id, { revision: next.n, totals: next.totals })
       return row

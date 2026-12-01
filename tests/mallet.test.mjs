@@ -767,6 +767,7 @@ test('CUS-001: admin intake, merge preview and payer-only account billing throug
 
 test('PART-001 / OPS-001: declared catalog, two supplier lots, serial identity, exact installed costs, affected repairs, count reconciliation and recovery',async()=>{const {traceJourney}=await import('./support/stock-trace-journey.mjs');await run(traceJourney)})
 test('PART-001: maintain catalog, receive two lots, identify installation and find only affected vehicles at 1440/390',async()=>{const {traceBrowser}=await import('./stock-trace-browser.mjs');await traceBrowser()})
+test('TIRE-001: reject incompatible tires and quote four from local stock through native forms at 1440/390',async()=>{const {tireQuoteBrowser}=await import('./tire-quote-browser.mjs');await tireQuoteBrowser()})
 
 test('WARRANTY-001 / OPS-001: paid original, linked lot and no-charge comeback, coverage decision, supplier claim and preserved invoice recovery',async()=>{
  let outboundCalls=0
