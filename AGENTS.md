@@ -11,8 +11,7 @@ CONTRACT.md remains the source; generated documents do not change acceptance poi
 
 ## Launch for review
 
-When asked to launch, run or review this app, run this from the checkout root
-and nothing else:
+When asked to launch, run or review this app, run this from the checkout root:
 
 ```sh
 rer dev
@@ -33,6 +32,8 @@ Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
 If a pinned runtime fetch fails, see the [npm registry fallback](RUN-LOCALLY.md#runtime-downloads).
+If setup claims the owner and stalls during cleanup in a container, use the
+process reaper invocation in [Run it locally](RUN-LOCALLY.md#launch-with-one-command).
 
 ## Run it locally
 
@@ -112,6 +113,8 @@ flags, private state, deployment inputs and remote limitations.
 Mallet's workshop domain is in `src/mallet/`. The product uses native
 owner/operator auth, D1 and scheduled jobs. Development mail is suppressed.
 Verify the installed app journey you plan to adapt before changing it.
+Use [ADAPTING.md](ADAPTING.md) for business branding, register categories,
+booking defaults and the local verification target.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

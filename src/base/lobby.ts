@@ -5,8 +5,7 @@ import { rejectedResponse } from './rejected-response'
 // seed's floor art. Claimed, the button is Sign in; before the owner's claim it
 // is Finish setup. It reveals nothing but that state, is the same for every
 // visitor and works without JavaScript. Visual authority: the 12ui Lobby.
-// This file is copied unchanged to src/base by both maintained exporters.
-import { checkIdentity, type EditionIdentity } from './identity'
+import { checkIdentity, deploymentLine, type EditionIdentity } from './identity'
 import { admitted, baseOwnerClaim, setupState, type ClaimRead, type SetupState } from './setup-state'
 import { ink } from './theme-frame'
 
@@ -48,7 +47,8 @@ const accentStyle = (identity: EditionIdentity) => identity.accentColor ? `:root
 export function lobbyHtml(identity: EditionIdentity, state: SetupState, loginHint?: string, local = false): string {
   checkIdentity(identity)
   const claimed = state === 'claimed', product = escape(identity.product)
-  const line = claimed ? 'The owner is set up. Sign in to continue.' : `This ${product} is waiting for its owner.`
+  const claimedLine = identity.showLobbyPurpose ? escape(deploymentLine(identity)) : 'The owner is set up. Sign in to continue.'
+  const line = claimed ? claimedLine : `This ${product} is waiting for its owner.`
   const action = claimed ? `<a class="btn" href="${escape(identity.signInPath)}${loginHint ? `?login_hint=${encodeURIComponent(loginHint)}` : ''}">Sign in${ARROW}</a>` : `<a class="btn" href="/setup">Finish setup${ARROW}</a>`
   const ownerHelp = claimed && local ? '<p class="credit">Owners can also run <code>rer signin</code> from the project folder.</p>' : ''
   const credit = claimed

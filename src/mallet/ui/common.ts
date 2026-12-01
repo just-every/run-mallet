@@ -1,3 +1,5 @@
+import {edition} from '../profile'
+
 export const e=(v:unknown):string=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 export const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol'}).format((cents??0)/100)
 export const hidden=(name:string,value:unknown)=>`<input type="hidden" name="${e(name)}" value="${e(value)}">`
@@ -13,7 +15,7 @@ export const person=(names:Names,id:unknown)=>(Object.hasOwn(names,String(id))?n
 // A text whose hyphenated words (CR-V, F-150, 45,000-mile) never break at the hyphen.
 export const nobr=(value:unknown)=>e(value).replace(/\S*-\S*/g,word=>`<span class="nobr">${word}</span>`)
 // How a person's role reads on screen.
-const roleNames:Record<string,string>={owner:'Owner',admin:'Service advisor',member:'Technician',agent:'Agent'}
+const roleNames:Record<string,string>={owner:'Owner',admin:edition.copy.adminRole,member:edition.copy.memberRole,agent:'Agent'}
 export const role=(value:unknown)=>roleNames[String(value)]??'Team member'
 export const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]!.toUpperCase()).join('')
 // A status pill; its tone picks one of the board's chip colours (cyan selection, amber waiting, green done, violet working).

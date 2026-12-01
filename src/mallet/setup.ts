@@ -4,6 +4,8 @@ import {execute,load,MalletError} from './model'
 import {e,rows} from './ui/common'
 import {page} from './ui/shell'
 import {taxFields} from './ui/tax'
+import {edition} from './profile'
+import branding from '../branding.json'
 
 /** Mallet's owner setup adds shop tax without changing Base's reusable account setup. */
 export async function firstRunResponse(request:Request,bindings:any,auth:any,options:any={}) {
@@ -20,14 +22,16 @@ export async function firstRunResponse(request:Request,bindings:any,auth:any,opt
    const fields=await request.formData()
    if(fields.get('confirm')!=='yes')throw new HttpError(400,'confirmation_required')
    const rate=fields.get('ratePercent')
-   await execute(bindings.DB,actor,'tax.configure',{ratePercent:typeof rate==='string'&&rate.trim()!==''?Number(rate):null,partsTaxable:fields.has('partsTaxable'),laborTaxable:fields.has('laborTaxable')},authority)
+   if(!edition.registerHome)await execute(bindings.DB,actor,'tax.configure',{ratePercent:typeof rate==='string'&&rate.trim()!==''?Number(rate):null,partsTaxable:fields.has('partsTaxable'),laborTaxable:fields.has('laborTaxable')},authority)
    const name=fields.get('displayName')
    if(typeof name==='string'&&name.trim()!==actor.name)await auth.changeDisplayName(request,{displayName:name})
    await bindings.DB.prepare('INSERT INTO oa_first_run (singleton, completed_by, completed_at) VALUES (1, ?, ?) ON CONFLICT(singleton) DO NOTHING').bind(actor.id,Date.now()).run()
    return redirect()
   }
-  const settings=rows(await load(bindings.DB),'taxSettings')[0]
-  const response=await page('Finish setup',`<section class="card"><p>Review your owner account and set your shop's sales tax before opening Mallet.</p><p>${e(session.operator.email)}</p><p>Protect your owner account: <a href="/app/security?returnTo=%2Fsetup">enrol your own authenticator app or passkey</a>. You can require one for everyone later in Security; it starts optional.</p><form method="post" action="/setup"><label>Your name<input name="displayName" required maxlength="120" autocomplete="name" value="${e(actor.name)}"></label>${taxFields(settings)}<p><label class="check"><input type="checkbox" name="confirm" value="yes" required> I confirm this owner account is ready to use.</label></p><button>Finish setup</button></form><p><a href="/restore">Restore a workshop backup before finishing setup</a></p></section>`)
+  const tax=edition.registerHome?'':taxFields(rows(await load(bindings.DB),'taxSettings')[0])
+  const instructions=edition.registerHome?'Review your owner account before opening ':'Review your owner account and set your shop’s sales tax before opening '
+  const restore=edition.registerHome?'Restore a backup before finishing setup':'Restore a workshop backup before finishing setup'
+  const response=await page('Finish setup',`<section class="card"><p>${instructions}${e(branding.name)}.</p><p>${e(session.operator.email)}</p><p>Protect your owner account: <a href="/app/security?returnTo=%2Fsetup">enrol your own authenticator app or passkey</a>. You can require one for everyone later in Security; it starts optional.</p><form method="post" action="/setup"><label>Your name<input name="displayName" required maxlength="120" autocomplete="name" value="${e(actor.name)}"></label>${tax}<p><label class="check"><input type="checkbox" name="confirm" value="yes" required> I confirm this owner account is ready to use.</label></p><button>Finish setup</button></form><p><a href="/restore">${restore}</a></p></section>`)
   return request.method==='HEAD'?new Response(null,response):response
  } catch(error) {
   if(error instanceof HttpError&&error.status===401)return new Response(null,{status:303,headers:{location:'/signin?returnTo=%2Fsetup','cache-control':'no-store'}})

@@ -153,7 +153,8 @@ import {e,rows,money,when,status,type Names} from './ui/common'
 import {page,type Section,type Counts} from './ui/shell'
 import {conflictPage} from './ui/conflict'
 import {errorMessage,notFound,refused} from './ui/errors'
-import {repairOrders,customers,approvals,assetPage} from './ui/workshop'
+import {repairOrders,customers,approvals,assetPage,registerBookingPage} from './ui/workshop'
+import {edition} from './profile'
 import {shopBoard} from './ui/board'
 import {repair,waiting} from './ui/repair'
 import {qualityFormInput} from './ui/quality'
@@ -555,6 +556,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const historyMatch=path.match(/^\/api\/mallet\/assets\/([^/]+)\/history.csv$/)
   if(historyMatch)return csv(assetHistoryCsv(state,historyMatch[1]),'mallet-service-history')
   const counts:Counts={board:waiting(state).total,jobs:rows(state,'job').filter(j=>repair(state,j).column!=='closed').length},frame=(section:Section,more={})=>({section,counts,...more})
+  if(path==='/app'&&edition.registerHome)return redirect('/app/customers')
   if(path==='/app'){const board=shopBoard(state,actor,(await operators(env.DB)).names,url.searchParams.get('ro'),boardFilter(url.searchParams));return page('Shop Board',taxNotice(state,actor)+board.body.replace('id="board"',`id="board" data-board-version="${state.version}"`).replace('class="empty-board"',`class="empty-board" data-board-version="${state.version}"`),actor,200,frame('board',{subtitle:board.subtitle,aside:board.aside,liveBoard:true}))}
   if(['/api/mallet/reports/profitability','/app/reports/profitability','/app/settings/profitability'].includes(path)) {
    if(actor.role!=='owner')throw new HttpError(403,'owner_required')
@@ -612,8 +614,9 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(['/app/inventory','/app/inventory/count','/api/mallet/inventory'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');if(path.startsWith('/api/'))return json(stockReport(state));return page(path.endsWith('/count')?'Blind stock count':'Stock & receiving',path.endsWith('/count')?countPage():inventoryPage(state),actor,200,frame('inventory'))}
   if(path==='/app/time'){if(actor.role==='agent')throw new HttpError(403,'staff_required');return page('Time & attendance',`<div class="narrow">${timePanel(state,actor,(await operators(env.DB)).names)}</div>`,actor,200,frame('jobs'))}
   if(path==='/app/check-ins'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Counter & after-hours check-ins',checkInQueuePage(state,(await operators(env.DB)).list,actor),actor,200,frame('jobs'))}
+  if(path==='/app/jobs'&&edition.registerHome)return page(edition.copy.bookings,repairOrders(state,(await operators(env.DB)).names),actor,200,frame('jobs'))
   if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
-  if(path==='/app/customers')return page('Customers',customers(state,actor,url.searchParams.get('type')??'vehicle'),actor,200,frame('customers',{subtitle:'Every customer’s asset and its visits.'}))
+  if(path==='/app/customers')return page(edition.copy.register,customers(state,actor,url.searchParams.get('type')??'vehicle',url.searchParams.get('q')??''),actor,200,frame('customers',{subtitle:e(edition.copy.registerIntro)}))
   if(path==='/app/approvals')return page('Approvals',(human(actor)?chasePage(state):'')+approvals(state),actor,200,frame('approvals',{subtitle:'Every price, dispatch plan and invoice a person approved, at its exact revision.'}))
   if(path==='/app/tax/custody'||path==='/api/mallet/tax/report'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return path.startsWith('/api/')?json(jurisdictionReport(state)):page('Tax certificates & invoice report',taxCustodyPage(state),actor,200,frame('tax'))}
   if(path==='/app/tax'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Shop sales tax',`<div class="narrow">${taxPage(state,url.searchParams.has('saved'))}</div>`,actor,200,frame('tax',{subtitle:'The sales tax rate Mallet applies to new estimates, in USD.'}))}
@@ -646,6 +649,11 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(mediaMatch){if(actor.role==='agent')throw new HttpError(403,'manager_required');const job=rows(state,'job').find(j=>j.id===mediaMatch[1]);if(!job)throw new HttpError(404,'not_found');return page('Inspection photos & video',mediaPage(job),actor,200,frame('jobs',{subtitle:e(job.title)+' · '+e(job.asset.label),media:true}))}
   const asset=path.match(/^\/app\/assets\/([^/]+)$/),job=path.match(/^\/app\/jobs\/([^/]+)$/)
   const people=asset||job?await operators(env.DB):undefined
+  if(job&&edition.registerHome){
+   const view=registerBookingPage(state,job[1],people!.names)
+   if(!view)throw new HttpError(404,'not_found')
+   return page(view.title,view.body,actor,200,frame('jobs',{subtitle:view.subtitle}))
+  }
   const photos=job&&actor.role!=='agent'&&rows(state,'inspection').some(i=>i.jobId===job[1])?await inspectionPhotos(env.DB,actor,auth.authority,job[1]):[]
   const view=asset?assetPage(state,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)]))):job?jobPage(state,job[1],actor,people!.names,photos,job&&actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list):null
   if(view)return page(view.title,view.body,actor,200,frame(asset?'customers':'jobs',{subtitle:view.subtitle}))

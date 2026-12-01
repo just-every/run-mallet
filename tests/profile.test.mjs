@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import test from 'node:test'
+import {fileURLToPath} from 'node:url'
+import {run} from './harness.mjs'
+
+const example = new URL('../examples/juniper-legal/', import.meta.url)
+const substitutions = {
+  [fileURLToPath(new URL('../src/branding.json', import.meta.url))]: new URL('branding.json', example),
+  [fileURLToPath(new URL('../src/mallet/profile.json', import.meta.url))]: new URL('profile.json', example),
+}
+const juniperEdition = {
+  name: 'juniper-legal-profile',
+  setup(plugin) {
+    plugin.onLoad({filter: /\/(?:branding|profile)\.json$/}, async ({path}) => {
+      if (substitutions[path]) return {contents: await readFile(substitutions[path], 'utf8'), loader: 'json'}
+    })
+  },
+}
+
+test('a business profile supplies branding, matter categories and consultation defaults', () => run(async h => {
+  const form = (path, body) => h.mf.dispatchFetch(h.origin + path, {
+    method: 'POST', redirect: 'manual',
+    headers: {origin: h.origin, 'content-type': 'application/x-www-form-urlencoded', cookie: h.owner},
+    body: new URLSearchParams(body),
+  })
+
+  const setup = await (await h.request('/setup')).text()
+  assert.match(setup, /Review your owner account before opening Juniper Legal/)
+  assert.doesNotMatch(setup, /Sales tax rate/)
+  assert.equal((await form('/setup', {displayName: 'Morgan Workshop', confirm: 'yes'})).status, 303)
+  assert.equal((await h.request('/app')).headers.get('location'), '/app/customers')
+
+  const register = await (await h.request('/app/customers')).text()
+  assert.match(register, /Matter register · Juniper Legal/)
+  assert.match(register, /--plum:#175444/)
+  assert.match(register, /<select name="category">/)
+  assert.doesNotMatch(register, /Plate or VIN/)
+
+  const input = {customerName: 'Sample Client', label: 'Dismissal intake', identifier: 'JL-001'}
+  await h.command('asset.create', {...input, category: 'Unknown option'}, {status: 400})
+  const created = await form('/app/actions', {command: 'asset.create', ...input, category: 'Wrongful dismissal'})
+  assert.equal(created.status, 303)
+  const matterPath = created.headers.get('location')
+  assert.match(matterPath, /^\/app\/assets\//)
+  const assetId = matterPath.split('/').at(-1)
+  const other = await h.command('asset.create', {
+    customerName: 'Other Client', label: 'Contract review', identifier: 'JL-002', category: 'Employment contracts',
+  })
+  const unclassified = await h.command('asset.create', {
+    customerName: 'Unclassified Client', label: 'Unclassified inquiry', identifier: 'JL-003',
+  })
+  assert.equal(unclassified.category, undefined)
+
+  const search = await (await h.request('/app/customers?q=wrongful%20DISMISSAL')).text()
+  assert.match(search, /<th>Practice area<\/th>/)
+  assert.match(search, /Dismissal intake/)
+  assert.doesNotMatch(search, /Contract review/)
+  const member = await h.person('lawyer@example.test')
+  const memberSearch = await (await h.request('/app/customers?q=wrongful', {as: member.cookie})).text()
+  assert.doesNotMatch(memberSearch, /Dismissal intake/)
+
+  const detail = await (await h.request(matterPath)).text()
+  assert.match(detail, /<dt>Practice area<\/dt><dd>Wrongful dismissal<\/dd>/)
+  assert.match(detail, /Leave the end blank for a 45-minute booking/)
+  const historyUrl = '/api/mallet/assets/' + assetId + '/history.csv'
+  const history = await (await h.request(historyUrl)).text()
+  assert.match(history.split('\r\n')[0], /"Practice area"$/)
+  assert.match(history, /,"Wrongful dismissal"\r\n/)
+  assert.equal((await h.request(historyUrl, {as: member.cookie})).status, 404)
+
+  const state = await h.state()
+  const booking = {
+    command: 'job.book', assetId, version: '1', title: 'Initial consultation',
+    technicianId: state.actor.id, bayId: 'Toronto consultation room', startAt: '2026-12-15T09:00:00-05:00', endAt: '',
+  }
+  const booked = await form('/app/actions', booking)
+  assert.equal(booked.status, 303)
+  const consultation = await (await h.request(booked.headers.get('location'))).text()
+  assert.match(consultation, /Initial consultation · Juniper Legal/)
+  assert.match(consultation, /Assigned lawyer/)
+  const saved = (await h.state()).records.job[0]
+  assert.equal(saved.startAt, '2026-12-15T14:00:00.000Z')
+  assert.equal(saved.endAt, '2026-12-15T14:45:00.000Z')
+
+  const {command, ...overlap} = booking
+  await h.command(command, {...overlap, assetId: other.id, version: other.version}, {status: 409})
+  const explicit = await h.command(command, {
+    ...overlap, assetId: other.id, version: other.version,
+    startAt: '2026-12-15T10:00:00-05:00', endAt: '2026-12-15T11:00:00-05:00',
+  })
+  assert.equal(explicit.endAt, '2026-12-15T16:00:00.000Z')
+
+  const current = (await h.state()).records.asset.find(record => record.id === assetId)
+  const updated = await h.command('asset.update', {...input, assetId, version: current.version})
+  assert.equal(updated.category, 'Wrongful dismissal')
+}, {plugins: [juniperEdition]}))

@@ -2,7 +2,6 @@
 // Each seed keeps one value of this shape in its own config (default-seed:
 // src/core/app/identity.ts; a foundation edition: src/identity.ts reading
 // src/branding.json). Nothing in Base's renderers is written per seed.
-// This file is copied unchanged to src/base by both maintained exporters.
 export interface EditionIdentity {
   /** The seed's name, as its wordmark: "Cradle". */
   product: string
@@ -10,6 +9,8 @@ export interface EditionIdentity {
   deployment: string
   /** One line about this installation; `{deployment}` is replaced by its name. */
   purpose: string
+  /** Use the purpose text on the claimed Lobby. */
+  showLobbyPurpose?: boolean
   /** One line about the seed itself, for the run site's homepage. */
   tagline: string
   /** The seed's sign-in route on an installed instance. */
@@ -41,6 +42,7 @@ const servedPath = /^\/(?!\/)[A-Za-z0-9._~/-]{1,200}$/
 export function checkIdentity(identity: EditionIdentity): EditionIdentity {
   for (const key of ['product', 'deployment', 'purpose', 'tagline'] as const) if (typeof identity[key] !== 'string' || !identity[key].trim()) throw new Error(`Edition identity needs ${key}.`)
   if (!identity.purpose.includes('{deployment}')) throw new Error('Edition identity purpose names the deployment as {deployment}.')
+  if (identity.showLobbyPurpose !== undefined && typeof identity.showLobbyPurpose !== 'boolean') throw new Error('Edition identity showLobbyPurpose is a boolean.')
   if (!['lobby', 'page'].includes(identity.installedHome)) throw new Error('Edition identity installedHome is lobby or page.')
   if (identity.manualSetupTokenClaim !== undefined && typeof identity.manualSetupTokenClaim !== 'boolean') throw new Error('Edition identity manualSetupTokenClaim is a boolean.')
   for (const path of [identity.signInPath, identity.theme, identity.mark, ...(identity.band ? [identity.band] : []), ...(identity.fonts ? [identity.fonts] : [])]) if (!servedPath.test(path) || path.includes('/.')) throw new Error('Edition identity paths are same-origin paths.')

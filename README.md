@@ -24,6 +24,14 @@ Open the printed `RER_OPEN` link on this computer. It signs you in as the local 
 
 Stop with `rer dev --stop` or Ctrl-C. For a deliberate installation with your own owner mailbox, run `npx -y @runeditrun/rer install just-every/run-mallet`, then `rer setup` and its prompts from the checkout, then `rer dev`. [RUN-LOCALLY.md](RUN-LOCALLY.md) describes private answers, runtime selection and recovery; `rer describe` shows supported commands.
 
+## Adapt Mallet for a business
+
+Start with the [adaptation guide](ADAPTING.md). It shows where to change the
+installed branding and register wording, add a searchable category to the
+register and its history CSV, and set a default booking duration. The
+[Juniper Legal example](examples/juniper-legal/README.md) uses those settings
+for an employment-law firm's matter intake and consultations.
+
 ## Docs and the run site
 
 The owner guides live in [`docs/`](docs/) as Markdown, listed in [`docs/site.json`](docs/site.json): [getting started](docs/getting-started.md), [completing a repair](docs/complete-a-repair.md), [bookings and history](docs/bookings-and-history.md), [people and agent keys](docs/people-and-agents.md), [move-in](docs/move-in.md), [backup and restore](docs/backup-and-restore.md) and [deploying](docs/deploy.md).

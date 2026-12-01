@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 
 export async function verificationPlan() {
  const plan = JSON.parse(await readFile(new URL('../verification.json', import.meta.url), 'utf8'));
- const names = new Set();
+ const names = new Set(['local']);
  for (const tier of ['push', 'nightly']) {
   if (!Array.isArray(plan[tier])) throw Error(`Missing verification tier: ${tier}`);
   for (const shard of plan[tier]) {
@@ -13,7 +13,14 @@ export async function verificationPlan() {
   }
  }
  if (!plan.push.length || plan.push.filter(shard => shard.hosted).length !== 1) throw Error('Push verification must include the hosted production build');
- return { ...plan, push: balancedPush(plan.push) };
+ const push = balancedPush(plan.push);
+ // The local target uses the checkout's checks and emitted Worker. Integration
+ // journeys remain on the usual push and nightly plans.
+ const local = {
+  name: 'local',
+  commands: ['source', 'typecheck', 'runtime'].flatMap(name => plan.push.find(shard => shard.name === name).commands),
+ };
+ return { ...plan, push, local };
 }
 
 // The source plan keeps the assertions and standalone journey commands together.
@@ -74,7 +81,7 @@ if (process.argv[1] === import.meta.filename) {
  const plan = await verificationPlan();
  const all = [...plan.push, ...plan.nightly];
  const selected = process.env.SEED_VERIFY_SHARD;
- const shards = selected ? all.filter(shard => shard.name === selected) : all;
+ const shards = selected === 'local' ? [plan.local] : selected ? all.filter(shard => shard.name === selected) : all;
  if (!shards.length) throw Error(`Unknown verification shard: ${selected}`);
  for (const shard of shards) for (const command of shard.commands) run(command);
 }

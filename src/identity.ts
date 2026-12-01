@@ -1,14 +1,16 @@
 // This edition's identity: what its installed Lobby and its run site say.
-// The name and colour are the ones setup saves in src/branding.json; replace
-// the purpose and tagline with the product's own when it has one.
+// Setup saves the name and colour in src/branding.json. A business profile can
+// set its own purpose on the installed Lobby.
 import type { EditionIdentity } from './base/identity'
 import branding from './branding.json'
 import site from '../deploy-site.json'
+import { edition } from './mallet/profile'
 
 export const identity: EditionIdentity = {
   product: branding.name,
   deployment: branding.name,
-  purpose: '{deployment} keeps your shop’s repair orders, customer approvals and service history in your account.',
+  purpose: edition.copy.purpose,
+  showLobbyPurpose: edition.showLobbyPurpose,
   tagline: 'Free, open source shop management for independent repair shops. Full bays, cars out on time.',
   signInPath: '/signin',
   // The run site `rer deploy --site` publishes (deploy-site.json).

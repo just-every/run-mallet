@@ -23,7 +23,7 @@ is set up. A required setup answer with no value and no `localDefault` stops it
 with exit 3 and a message naming the field.
 
 - **Port.** The first port from 8787 that is free on both `127.0.0.1` and `::1`
-  and held by no registered server. Override with `rer dev --port N`; start the
+  and held by no registered server. Override with `rer dev --port N` or start the
   search elsewhere with `RER_DEV_PORT_FROM=N`.
 - **Detaching.** Without a terminal (an agent's shell tool) `rer dev` returns once
   the app is ready and leaves it running in the background, printing its
@@ -34,6 +34,13 @@ with exit 3 and a message naming the field.
   If the calling command is killed the launch carries on; run `rer dev` again to
   reattach or to finish an install or setup that stopped. A second `rer dev`
   reprints the ready lines.
+- **Containers.** If setup claims the owner and then ends with
+  `Your application is running locally failed (Error).`, check whether the
+  container's PID 1 reaps exited children. A process reaper is needed in
+  containers that leave Vite or workerd children as zombies. In Codex Cloud
+  use `docker-init -s -- rer dev --foreground`. With Tini installed elsewhere
+  use `tini -s -- rer dev --foreground`. Run the same command after an
+  interrupted setup to keep the saved owner and port.
 - **Server limit.** Up to 10 dev or preview servers run on one computer. Set
   `RER_SERVER_LIMIT=N` to change it.
 - **Idle timeout.** A server stops after 12 hours (43200 seconds) without
@@ -106,6 +113,14 @@ uses the same automatic sign-in. Treat `RER_OPEN` as a credential; do not share 
 Until first-run completion is stored durably, app routes send the signed-in owner
 to `/setup`; signed-out visitors sign in and return there. Once complete,
 `/setup` opens the app or settings.
+
+The human-readable launch output also includes the credential on the
+`Open your app, already signed in on this computer` line. For scripted
+launches, use `rer dev --json` and keep the ready event's `openUrl` private.
+
+If a browser test reports a missing Chromium executable, install the browser
+expected by this checkout's Playwright with
+`pnpm exec playwright install chromium --only-shell`, then repeat the check.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
