@@ -16,6 +16,10 @@ export async function customerExport(env:Bindings,actor:Actor,authority:Authorit
  for(let pass=0;pass<3;pass++)for(const [kind,values]of Object.entries(snap.state.records))for(const row of values){
   if(owned.has(row.id)||['customerId','accountId','assetId','jobId','invoiceId','estimateId','subjectId','declinedWorkId','declinedConsentId','reportId','intakeId','linkId','refundId','creditNoteId'].some(k=>owned.has(row[k]))){owned.add(row.id);(records[kind]??=[]);if(!records[kind].some(r=>r.id===row.id))records[kind].push(row)}
  }
+ const repairHistory=await env.DB.prepare(`SELECT value FROM mallet_records WHERE kind='tekmetricOrder'
+  AND json_extract(value,'$.assetId') IN (SELECT value FROM json_each(?)) ORDER BY id`)
+  .bind(JSON.stringify([...scope.assetIds])).all<{value:string}>()
+ if(repairHistory.results.length)records.tekmetricOrder=repairHistory.results.map(row=>JSON.parse(row.value))
  const uploadIds=JSON.stringify(media.uploads.map(u=>u.id)),chunks=(await env.DB.prepare('SELECT * FROM mallet_media_chunks WHERE upload_id IN (SELECT value FROM json_each(?)) ORDER BY upload_id,ordinal').bind(uploadIds).all()).results
  const background=await customerJobHistory(env.DB,scope.jobIds,new Set((records.invoice??[]).map(i=>i.id)))
  const receipt={id:crypto.randomUUID(),version:1,action:'customer.export',customerId:scope.customerId,at:new Date().toISOString(),by:actor,counts:{records:Object.values(records).reduce((n,r)=>n+r.length,0),findings:media.findings.length,uploads:media.uploads.length,chunks:chunks.length,importJournals:imports.length,jobs:background.jobs.length,jobRecoveries:background.recoveries.length}}

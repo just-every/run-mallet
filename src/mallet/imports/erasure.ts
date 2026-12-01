@@ -22,7 +22,8 @@ export async function erase(db: D1Database, actor: ImportActor, assetId: string,
   const row = await assetTargets.read(db, destination, 'asset', assetId)
   if (!row) reject('NOT_FOUND', 'That vehicle does not exist.', 404)
   const visits = (row.value as Record<string, Json>).visits
-  if (!Array.isArray(visits) || visits.length) reject('ASSET_IN_USE', 'Vehicles with visits retain their service and financial history and cannot be erased.')
+  const history = await db.prepare("SELECT 1 FROM mallet_records WHERE kind='tekmetricOrder' AND json_extract(value,'$.assetId')=? LIMIT 1").bind(assetId).first()
+  if (!Array.isArray(visits) || visits.length || history) reject('ASSET_IN_USE', 'Vehicles with visits retain their service and financial history and cannot be erased.')
   const imported = await db.prepare("SELECT id FROM mallet_import_revisions WHERE kind='asset' AND id=?").bind(assetId).first()
   if (!imported) {
     // An ordinary native asset has no kit custody to rewrite. Its deletion still

@@ -54,7 +54,7 @@ import {assetNativeInput} from './ui/asset-types'
 import {workshopPortabilityResponse} from './portability-door'
 import {timedMalletResponse} from './request-timing'
 import {loadRepairState} from './read-model/repair'
-import {searchAccounts} from './read-model/search'
+import {searchAccounts,searchRepairHistory} from './read-model/search'
 import {jobsResponse} from './jobs/door'
 import {retentionCommand,retentionCommands} from './retention'
 import {retentionPage} from './ui/retention'
@@ -160,18 +160,33 @@ import {qualityFormInput} from './ui/quality'
 import {jobPage} from './ui/job'
 import {taxPage,taxNotice,invoiceTotals,lineTax} from './ui/tax'
 import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
+import {previewTekmetric,applyTekmetric} from './imports/tekmetric'
+import {decodeTekmetricFile,tekmetricLimits} from './imports/tekmetric-source'
+import {repairHistoryPage,tekmetricReview,tekmetricApplied} from './ui/tekmetric'
 import * as imports from './imports/index'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
 const redirect=(path:string)=>new Response(null,{status:303,headers:{...headers,location:path}})
 const csv=(value:string,name:string)=>new Response(value,{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="${name}.csv"`}})
 const xlsx=(value:string,name:string)=>new Response(reportXlsx(value),{headers:{...headers,'content-type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','content-disposition':`attachment; filename="${name}.xlsx"`}})
-async function textBody(request:Request) {
- const reader=request.body?.getReader();if(!reader)return ''
+async function bodyBytes(request:Request,limit=1024*1024) {
+ const reader=request.body?.getReader();if(!reader)return new Uint8Array()
  const chunks:Uint8Array[]=[];let length=0
- try {for(;;){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>1024*1024)throw new HttpError(413,'body_too_large');chunks.push(value)}}finally{await reader.cancel();reader.releaseLock()}
+ try {for(;;){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>limit)throw new HttpError(413,'body_too_large');chunks.push(value)}}finally{await reader.cancel();reader.releaseLock()}
  const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
- return new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+ return bytes
+}
+const textBody=async(request:Request)=>new TextDecoder('utf-8',{fatal:true}).decode(await bodyBytes(request))
+async function tekmetricUpload(request:Request) {
+ const contentType=request.headers.get('content-type')??''
+ if(!contentType.toLowerCase().startsWith('multipart/form-data;'))throw new HttpError(415,'form_required')
+ const bytes=await bodyBytes(request,tekmetricLimits.bytes+4096)
+ let data:FormData
+ try{data=await new Response(bytes,{headers:{'content-type':contentType}}).formData()}
+ catch{throw new HttpError(400,'invalid_tekmetric_upload','Choose a Tekmetric JSON file and try again.')}
+ const files=data.getAll('file')
+ if(files.length!==1||typeof files[0]==='string')throw new HttpError(400,'invalid_tekmetric_upload','Choose one Tekmetric JSON file.')
+ return {raw:decodeTekmetricFile(new Uint8Array(await files[0].arrayBuffer())),fingerprint:data.get('fingerprint'),confirm:data.get('confirm')}
 }
 async function body(request:Request) {
  if(!request.headers.get('content-type')?.startsWith('application/json'))throw new HttpError(415,'json_required')
@@ -358,6 +373,11 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(coreRepair&&['GET','HEAD'].includes(request.method))return json({actor,...visible(await loadRepairState(env.DB,actor,auth.authority,coreRepair[1]),actor)})
   if(path==='/api/mallet/accounts'&&['GET','HEAD'].includes(request.method))return json(await searchAccounts(env.DB,actor,auth.authority,url.searchParams.get('q')??'',url.searchParams.get('cursor')??undefined))
   if(path==='/app/accounts'&&['GET','HEAD'].includes(request.method)&&!url.searchParams.has('manage')){const q=url.searchParams.get('q')??'';return page('Customer accounts',accountResultsPage(q,await searchAccounts(env.DB,actor,auth.authority,q,url.searchParams.get('cursor')??undefined)),actor,200,{section:'customers'})}
+  if(path==='/app/repair-history'||path==='/api/mallet/repair-history'){
+   if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
+   const result=await searchRepairHistory(env.DB,actor,auth.authority,url.searchParams)
+   return isApi?json(result):page('Repair history',repairHistoryPage(result),actor,200,{section:'customers'})
+  }
   if(path.startsWith('/api/mallet/media/'))return await mediaResponse(request,env,actor,auth.authority)
   if(!['GET','POST','PUT','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
   if(path.startsWith('/api/portability/')) {
@@ -376,6 +396,18 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
     return api?json(result):page('Import journal',importJournal(result),actor,200,{section:'move-in'})
    }
    if(request.method!=='POST')throw new HttpError(405,'post_required')
+   if(action==='tekmetric-preview'||action==='tekmetric-apply'){
+    if(actor.role!=='owner')throw new HttpError(403,'owner_required')
+    if(action==='tekmetric-preview'){
+     const {raw}=api?await body(request):await tekmetricUpload(request)
+     const result=await previewTekmetric(env.DB,actor,auth.authority,raw)
+     return api?json(result):page('Review move-in',tekmetricReview(result),actor,200,{section:'move-in'})
+    }
+    const input=api?await body(request):await tekmetricUpload(request)
+    if(!api&&input.confirm!=='yes')throw new HttpError(400,'confirmation_required')
+    const result=await applyTekmetric(env.DB,actor,auth.authority,input.raw,input.fingerprint)
+    return api?json(result):page('Move-in complete',tekmetricApplied(result),actor,200,{section:'move-in'})
+   }
    const data=api?await body(request):Object.fromEntries(await nativeForm(request))
    if(action==='resume'){const result=await imports.resume(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
    if(action==='undo') {const result=await imports.undo(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}

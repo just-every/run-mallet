@@ -1027,6 +1027,10 @@
       "sha256": "6282904674d90bd91e2c5967bf0046ad0c4c0f80c98d2fad2e283f03e0eced6e",
       "executable": false
     },
+    "migrations/core/0125_mallet_tekmetric_history.sql": {
+      "sha256": "f2272019178c824ad302289c8f6583030b73db69736286b4420a1e383536206d",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "88521152eb3432814d1eb04f20dc7780e77a163590b7b91813d389e9f8b73a6a",
       "executable": false
@@ -1952,7 +1956,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "4382bf1389da6d68d7364b6f8ab272f4b40ac4bb4e198b0b6a465346d9e3d125",
+      "sha256": "6594a41452c4047e03aa55b503019519f07254644563765203f8a70d0cd303a6",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -1960,7 +1964,7 @@
       "executable": false
     },
     "src/mallet/imports/erasure.ts": {
-      "sha256": "4c4cbfead472996ebaac23ea23503bb1610a8a7be7f907ee211433f3bbba21f4",
+      "sha256": "733055e86ffcd70c89d537fd2f65668f19792f470d12316318d84e78681529ff",
       "executable": false
     },
     "src/mallet/imports/index.ts": {
@@ -1985,6 +1989,14 @@
     },
     "src/mallet/imports/targets.ts": {
       "sha256": "4ba37ba90bfce563013187ac3d823def353e8ea76bd40cd80a6b07a46018ca96",
+      "executable": false
+    },
+    "src/mallet/imports/tekmetric-source.ts": {
+      "sha256": "547ccee4c419fa93effbfff5468b78f8ef3b5d66866021fea2c97d31a750dd29",
+      "executable": false
+    },
+    "src/mallet/imports/tekmetric.ts": {
+      "sha256": "e7f194f9e50046052602285f0187eb1d9786e6e6bc04a0457a35a0e7a4b0c0f3",
       "executable": false
     },
     "src/mallet/imports/types.ts": {
@@ -2144,7 +2156,7 @@
       "executable": false
     },
     "src/mallet/model.ts": {
-      "sha256": "236247395bbf1b46606db98f69ac9c09595293b2b26a0d3802f11633feb3dc3e",
+      "sha256": "85d413e119bb4949f869d7f9b08f9125151e18df74995832066fd7440aaf8479",
       "executable": false
     },
     "src/mallet/money.ts": {
@@ -2236,7 +2248,7 @@
       "executable": false
     },
     "src/mallet/read-model/search.ts": {
-      "sha256": "ea9ae3220043c5ab37d5105bc2d76e577d5c1b13a71b348544894f8effc1ff72",
+      "sha256": "b0bedaabdecd7abe84d8348c605bd62f0d1f3e9b348f5acdb0b37c3162ff7a54",
       "executable": false
     },
     "src/mallet/receivables-mail.ts": {
@@ -2376,7 +2388,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "ece15b4b125521a66779074a4d9ff5f1356b269ae55dab65fb2e8d9227e9d20f",
+      "sha256": "ed9b17551ac9c24876346afd101ddc538437b29f268dc55004082b5d9275a249",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2420,7 +2432,7 @@
       "executable": false
     },
     "src/mallet/retention/export.ts": {
-      "sha256": "79d85aba3237f8ba87287ba779b89474e4fc50912f173fabe0bdd125c04bc09c",
+      "sha256": "144a87615740cd255114ec8c89105c1c13647996edbd4321ee502a79ed194b88",
       "executable": false
     },
     "src/mallet/retention/import-custody.ts": {
@@ -2712,7 +2724,7 @@
       "executable": false
     },
     "src/mallet/ui/data.ts": {
-      "sha256": "02fadfb1edbc9d26efe4161f614d2fecc2c12fd3966d390540382cbbd9bfcd86",
+      "sha256": "11680b9954fcc7c812183bdf33febdf29e6290b9391f4470852563d906d05b65",
       "executable": false
     },
     "src/mallet/ui/declined-outreach.ts": {
@@ -2744,7 +2756,7 @@
       "executable": false
     },
     "src/mallet/ui/errors.ts": {
-      "sha256": "33eea898c97882fef2bee3bddbbf9843daa095ea58220ce45993e6aa63f9a574",
+      "sha256": "dc540b1dac48f257796042aca841c38f26c2a43161c0af1a70325959251e7b4a",
       "executable": false
     },
     "src/mallet/ui/estimates.ts": {
@@ -2923,6 +2935,10 @@
       "sha256": "0452239ca32e0f081492a8b39a8aae7144e04248ab8557a77cd4559d385b4b63",
       "executable": false
     },
+    "src/mallet/ui/tekmetric.ts": {
+      "sha256": "7997fc2a144e39c0a94de0e7656467851a7d0408b7d94c195b81e5dd2b9fd0c8",
+      "executable": false
+    },
     "src/mallet/ui/time.ts": {
       "sha256": "f2272c498679440f3e478c4acc923c53f2c2dac7c9b201e815a5a5ff99b9f4f5",
       "executable": false
@@ -2944,7 +2960,7 @@
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
-      "sha256": "f3bf99db7f39e9aff3323f9739ec07799883294cded63521628d695bc2dfccc8",
+      "sha256": "e253d40d4f15d10b16aae76b40fffcae7341b2103da4f432eb6a321a745f0944",
       "executable": false
     },
     "src/mallet/waitlist-door.ts": {
