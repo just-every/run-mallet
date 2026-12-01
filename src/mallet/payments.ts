@@ -1,23 +1,47 @@
 import {utcDate} from './receivables'
 import {returnedPrincipal} from './stripe/return-ledger'
-import {event,expectVersion,fail,find,integer,put,rows,text,who,choice,type Handler,type State,type Row} from './model'
+import {event,expectVersion,fail,find,integer,put,rows,text,who,choice,type Context,type Handler,type State,type Row} from './model'
 export const depositReferenceUsed=(s:State,reference:string)=>rows(s,'deposit').some(d=>d.reference===reference||(d.refunds??[]).some((r:any)=>r.reference===reference))
-export const paymentCommands=['payment.record','payment.verified'] as const
+export const paymentCommands=['payment.record','payment.verified','tender.returnCheck'] as const
 export const publicInvoiceSnapshot=(invoice:Row)=>{const {billing,...snapshot}=invoice;return structuredClone(snapshot)}
+export const checkReturnFor=(s:State,paymentId:string)=>s.records.checkReturn?.find(r=>r.paymentId===paymentId)
+export function isDirectCheckPayment(payment:Row,invoice:Row){
+ return payment.method==='check'&&payment.verified===false&&!payment.depositId&&
+  payment.invoiceId===invoice.id&&payment.jobId===invoice.jobId&&
+  payment.invoiceRevision===invoice.revision&&payment.invoiceTotalCents===invoice.totals.totalCents
+}
 export const invoiceBalance=(s:State,i:Row)=>{
  const payments=rows(s,'payment').filter(p=>p.invoiceId===i.id),credits=rows(s,'creditNote').filter(n=>n.invoiceId===i.id),refunds=rows(s,'refund').filter(r=>r.invoiceId===i.id)
  const returnedCents=payments.reduce((n,p)=>n+returnedPrincipal(s,p.id),0)
- const creditedCents=credits.reduce((n,r)=>n+r.totals.totalCents,0),refundedCents=refunds.filter(r=>(r.redirect?.status??r.status)==='refunded').reduce((n,r)=>n+r.amountCents,0),accountCreditCents=credits.filter(n=>n.destination==='account-credit'||refunds.some(r=>r.creditNoteId===n.id&&r.redirect?.destination==='account-credit')).reduce((n,r)=>n+r.totals.totalCents,0),paidCents=payments.reduce((n,p)=>n+p.amountCents,0)-refundedCents-accountCreditCents-returnedCents
- return {totalCents:i.totals.totalCents,creditedCents,refundedCents,returnedCents,adjustedTotalCents:i.totals.totalCents-creditedCents,paidCents,outstandingCents:Math.max(0,i.totals.totalCents-creditedCents-paidCents),payments}
+ const returnedCheckCents=(s.records.checkReturn??[]).filter(r=>r.invoiceId===i.id).reduce((n,r)=>n+r.amountCents,0)
+ const creditedCents=credits.reduce((n,r)=>n+r.totals.totalCents,0),refundedCents=refunds.filter(r=>(r.redirect?.status??r.status)==='refunded').reduce((n,r)=>n+r.amountCents,0),accountCreditCents=credits.filter(n=>n.destination==='account-credit'||refunds.some(r=>r.creditNoteId===n.id&&r.redirect?.destination==='account-credit')).reduce((n,r)=>n+r.totals.totalCents,0),paidCents=payments.reduce((n,p)=>n+p.amountCents,0)-refundedCents-accountCreditCents-returnedCents-returnedCheckCents
+ return {totalCents:i.totals.totalCents,creditedCents,refundedCents,returnedCents,returnedCheckCents,adjustedTotalCents:i.totals.totalCents-creditedCents,paidCents,outstandingCents:Math.max(0,i.totals.totalCents-creditedCents-paidCents),payments}
 }
 /** Only staff tender allocated to this exact immutable price revision opens handover. */
 export function handoverTender(s:State,invoice:Row){
- const payments=rows(s,'payment').filter(p=>p.invoiceId===invoice.id&&p.invoiceRevision===invoice.revision&&p.invoiceTotalCents===invoice.totals.totalCents&&p.verified===false&&['cash','check','other'].includes(p.method))
+ const payments=rows(s,'payment').filter(p=>p.invoiceId===invoice.id&&p.invoiceRevision===invoice.revision&&p.invoiceTotalCents===invoice.totals.totalCents&&p.verified===false&&['cash','check','other'].includes(p.method)&&!checkReturnFor(s,p.id))
  const balance=invoiceBalance(s,invoice),recordedCents=Math.max(0,Math.min(payments.reduce((n,p)=>n+p.amountCents-rows(s,'refund').filter(r=>r.paymentId===p.id&&(r.redirect?.status??r.status)==='refunded').reduce((sum,r)=>sum+r.amountCents,0),0),balance.paidCents))
  return {recordedCents,payments,label:'Tender recorded by staff; Mallet did not verify funds'+(payments.some(p=>p.method==='check')?'; check not cleared':'')}
 }
+function recordCheckReturn(c:Context,p:any){
+ if(c.actor.role!=='owner')fail('FORBIDDEN','Only the current owner records a returned check.',null,403)
+ const invoice=find(c.s,'invoice',p.invoiceId),payment=find(c.s,'payment',p.paymentId)
+ if(!isDirectCheckPayment(payment,invoice))fail('CHECK_RETURN_SOURCE','Choose an original paper check recorded directly against this invoice revision.')
+ const returnedOn=utcDate(p.returnedOn),reason=text(p.reason,'reason for the returned check',2000)
+ if(returnedOn<payment.at.slice(0,10)||returnedOn>c.now.slice(0,10))fail('CHECK_RETURN_DATE','Use a return date between the original payment and today.')
+ const prior=checkReturnFor(c.s,payment.id)
+ if(prior){
+  if(prior.returnedOn===returnedOn&&prior.reason===reason)return prior
+  fail('CHECK_RETURN_REPLAY','A return is already recorded for this original check.')
+ }
+ if(rows(c.s,'refund').some(r=>r.paymentId===payment.id)||rows(c.s,'taxCreditBasis').some(b=>b.allocations.some((a:any)=>a.paymentId===payment.id)))fail('CHECK_RETURN_CONFLICT','This payment already has a related refund or reviewed credit. Reconcile that record before reversing the check.')
+ const row=put(c.s,'checkReturn',{jobId:invoice.jobId,invoiceId:invoice.id,invoiceRevision:invoice.revision,paymentId:payment.id,amountCents:payment.amountCents,returnedOn,reason,by:who(c),at:c.now})
+ event(c,'tender.returnCheck',invoice.jobId,row.id,{paymentId:payment.id,amountCents:row.amountCents})
+ return row
+}
 export const payments:Handler=(c,command,p)=>{
  if(!(paymentCommands as readonly string[]).includes(command))return
+ if(command==='tender.returnCheck')return recordCheckReturn(c,p)
  if(!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only an owner or service advisor records tender.',null,403)
  const invoice=find(c.s,'invoice',p.invoiceId);expectVersion(invoice,p.version)
  if(!['approved','exported'].includes(invoice.status))fail('PAYMENT_INVOICE','Approve the exact invoice before allocating tender.')
@@ -35,7 +59,14 @@ export const payments:Handler=(c,command,p)=>{
  }:undefined
  if(check&&check.date>c.now.slice(0,10))fail('INPUT','Use a check date on or before today.',null,400)
  const prior=rows(c.s,'payment').find(x=>x.reference===reference)
- if(prior){if(prior.invoiceId===invoice.id&&prior.invoiceRevision===invoice.revision&&prior.invoiceTotalCents===invoice.totals.totalCents&&prior.amountCents===amountCents&&prior.method===method&&prior.evidence===evidence&&JSON.stringify(prior.check)===JSON.stringify(check))return prior;fail('PAYMENT_REPLAY','This tender reference already has different allocation or evidence.')}
+ if(prior){
+  const sameCheck=check
+   ? prior.check?.number===check.number&&prior.check.payer===check.payer&&prior.check.bank===check.bank&&prior.check.date===check.date
+   : !prior.check
+  if(prior.invoiceId===invoice.id&&prior.invoiceRevision===invoice.revision&&prior.invoiceTotalCents===invoice.totals.totalCents&&
+   prior.amountCents===amountCents&&prior.method===method&&prior.evidence===evidence&&sameCheck)return prior
+  fail('PAYMENT_REPLAY','This tender reference already has different allocation or evidence.')
+ }
  if(depositReferenceUsed(c.s,reference))fail('PAYMENT_REPLAY','This reference already records a deposit operation.')
  if(amountCents>invoiceBalance(c.s,invoice).outstandingCents)fail('PAYMENT_AMOUNT','Do not allocate more than this invoice’s outstanding balance.')
  const row=put(c.s,'payment',{jobId:invoice.jobId,invoiceId:invoice.id,invoiceNumber:invoice.number,invoiceRevision:invoice.revision,invoiceTotalCents:invoice.totals.totalCents,amountCents,method,reference,evidence,...(check?{check}:{}),verified:false,label:'Tender recorded by staff; Mallet did not verify funds'+(method==='check'?'; check not cleared':''),by:who(c),at:c.now});event(c,command,invoice.jobId,row.id,{amountCents,method});return row

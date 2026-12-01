@@ -1,4 +1,5 @@
 import {clearance} from './tender-clearance'
+import {checkReturnFor} from './payments'
 import {utcDate} from './receivables'
 import {fail,find,rows,type State,type Row} from './model'
 const portion=(tax:number,paid:number,total:number)=>total>0?Number((BigInt(tax)*BigInt(Math.min(total,paid))*2n+BigInt(total))/(2n*BigInt(total))):0
@@ -12,7 +13,12 @@ export function filingTax(s:State,fromValue:unknown,toValue:unknown){
   const recognized: {payment:Row;date:string}[]=[]
   for(const p of payments){
    if(p.creditNoteId){const basis=rows(s,'taxCreditBasis').find(r=>r.creditNoteId===p.creditNoteId&&r.at.slice(0,10)<=to);if(basis){recognized.push({payment:p,date:[p.at.slice(0,10),basis.at.slice(0,10)].sort().at(-1)!});continue}excluded.push({date:p.at.slice(0,10),invoiceId:invoice.id,paymentId:p.id,amountCents:p.amountCents,reason:'Customer-credit transfer: original cash basis requires review; no new cash recognized.'});continue}
-   const clear=clearance(s,p),eligible=p.method==='cash'||p.method==='stripe'&&p.verified===true||['check','other'].includes(p.method)&&!!clear
+   const clear=clearance(s,p),returned=checkReturnFor(s,p.id)
+   if(returned&&returned.returnedOn<=to){
+    if(!clear)continue
+    excluded.push({date:returned.returnedOn,invoiceId:invoice.id,paymentId:p.id,amountCents:returned.amountCents,reason:'Returned check with prior clearance evidence: review the tax reversal separately.'})
+   }
+   const eligible=p.method==='cash'||p.method==='stripe'&&p.verified===true||['check','other'].includes(p.method)&&!!clear
    if(!eligible){excluded.push({date:p.at.slice(0,10),invoiceId:invoice.id,paymentId:p.id,amountCents:p.amountCents,reason:'Uncleared '+p.method+' tender.'});continue}
    // Deposit allocations recognize the invoice basis only when allocated; receipt time remains disclosed.
    const date=[p.at.slice(0,10),clear?.observedOn??''].sort().at(-1)!

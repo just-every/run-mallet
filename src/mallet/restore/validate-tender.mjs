@@ -1,4 +1,4 @@
-import { insist, whole, same, portion, sumLines } from './finance-values.mjs'
+import { actor, insist, whole, same, portion, sumLines } from './finance-values.mjs'
 
 /** Credit portions use cumulative original-line rounding (credits.ts), not
  * freshly repriced quantities. Failed/uncertain refunds remain reserved. */
@@ -7,7 +7,9 @@ export async function validateTender({db,records,get,each}){
   const row=await db.prepare(`SELECT COALESCE(SUM(${expression}),0) AS amount FROM ${records} WHERE kind=? AND json_extract(value,'$.${field}')=? ${extra}`).bind(kind,id,...params).first()
   insist(whole(row.amount),'aggregate_amount');return row.amount
  }
- for(const [kind,fields]of [['payment',"json_extract(value,'$.reference')"],['creditNote',"json_extract(value,'$.reference')"],['creditNote',"json_extract(value,'$.invoiceId'),json_extract(value,'$.stateVersion')"],['refund',"json_extract(value,'$.creditNoteId')"]]){
+ const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value
+ const text=(value,max)=>typeof value==='string'&&value.trim().length>0&&value.length<=max
+ for(const [kind,fields]of [['checkReturn',"json_extract(value,'$.paymentId')"],['payment',"json_extract(value,'$.reference')"],['creditNote',"json_extract(value,'$.reference')"],['creditNote',"json_extract(value,'$.invoiceId'),json_extract(value,'$.stateVersion')"],['refund',"json_extract(value,'$.creditNoteId')"]]){
   const duplicate=await db.prepare(`SELECT 1 FROM ${records} WHERE kind=? GROUP BY ${fields} HAVING COUNT(*)>1 LIMIT 1`).bind(kind).first()
   insist(!duplicate,'duplicate_'+kind)
  }
@@ -26,6 +28,10 @@ export async function validateTender({db,records,get,each}){
   insist(whole(payment.amountCents,1,1_000_000_000)&&['cash','check','other','stripe','customer-credit'].includes(payment.method)&&typeof payment.reference==='string'&&payment.reference.length>0,'payment_shape')
   const invoice=await get('invoice',payment.invoiceId)
   insist(['approved','exported'].includes(invoice.status)&&payment.jobId===invoice.jobId&&payment.invoiceNumber===invoice.number,'payment_invoice')
+  if(payment.check!==undefined){
+   const check=payment.check
+   insist(payment.method==='check'&&!payment.depositId&&check&&text(check.number,100)&&text(check.payer,200)&&text(check.bank,200)&&date(check.date)&&Number.isFinite(Date.parse(payment.at))&&check.date<=payment.at.slice(0,10),'paper_check')
+  }
   if(payment.depositId){const deposit=await get('deposit',payment.depositId);insist(payment.method===deposit.method&&payment.verified===false&&await account(deposit.accountId)===await account(invoice.billing?.accountId)&&(!deposit.jobId||deposit.jobId===invoice.jobId),'deposit_allocation')}
   if(payment.method==='customer-credit'){
    const note=await get('creditNote',payment.creditNoteId)
@@ -77,9 +83,18 @@ export async function validateTender({db,records,get,each}){
    else insist(['cash','check','other'].includes(r.method)&&['unsubmitted','refunded','failed','disputed'].includes(r.status),'refund_redirect_tender')
   }
  }
+ for await(const returned of each('checkReturn')){
+  const payment=await get('payment',returned.paymentId)
+  insist(payment.method==='check'&&payment.verified===false&&!payment.depositId&&payment.invoiceId===returned.invoiceId&&payment.jobId===returned.jobId&&payment.invoiceRevision===returned.invoiceRevision&&payment.amountCents===returned.amountCents,'check_return_source')
+  insist(returned.version===1&&actor(returned.by,['owner'])&&text(returned.reason,2000)&&date(returned.returnedOn)&&Number.isFinite(Date.parse(returned.at))&&Number.isFinite(Date.parse(payment.at))&&payment.at<=returned.at&&payment.at.slice(0,10)<=returned.returnedOn&&returned.returnedOn<=returned.at.slice(0,10),'check_return_evidence')
+  const refunds=await aggregate('refund','paymentId',payment.id,"json_extract(value,'$.amountCents')")
+  const basis=await db.prepare(`SELECT 1 FROM ${records} b,json_each(b.value,'$.allocations') a WHERE b.kind='taxCreditBasis' AND json_extract(a.value,'$.paymentId')=? LIMIT 1`).bind(payment.id).first()
+  insist(!refunds&&!basis,'check_return_conflict')
+ }
  for await(const invoice of each('invoice')){
   const paid=await aggregate('payment','invoiceId',invoice.id,"json_extract(value,'$.amountCents')")
   const credits=await aggregate('creditNote','invoiceId',invoice.id,"json_extract(value,'$.totals.totalCents')")
-  insist(paid<=invoice.totals.totalCents&&credits<=paid,'invoice_allocation')
+  const returned=await aggregate('checkReturn','invoiceId',invoice.id,"json_extract(value,'$.amountCents')")
+  insist(paid-returned<=invoice.totals.totalCents&&credits<=paid,'invoice_allocation')
  }
 }
