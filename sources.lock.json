@@ -608,7 +608,7 @@
       "executable": false
     },
     "docs/adapting-mallet.md": {
-      "sha256": "888a1c1ddd8565eae3710e58f572247b31a8741ef3f85df32a1224906851501b",
+      "sha256": "9ee3c784c190f8fcfbeb2cb82d0f283dcd3c6098fd9ba57cd2b1b060ebbdda6b",
       "executable": false
     },
     "docs/agent-commands.md": {
@@ -624,7 +624,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df62e4f32b429fc9d7f988245fb94045b0ff8db90090c50b6ad73aeae26c9d8f",
+      "sha256": "df416b938b6cef2e7cb598081ed255a40f03a220526cde776da06882260a310f",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -796,7 +796,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/journey.mjs": {
-      "sha256": "8a48871cebf6714c1a783841ae8e3adb543128ce085d3b1cb22e749582aff8fd",
+      "sha256": "060033509254e92926e1dd31e76ab21f619b2dc9aa7e7bae7e6916da434e4cde",
       "executable": false
     },
     "examples/fernleaf-field-services/profile.json": {
@@ -804,7 +804,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "ee6accf5b83995b11c43be29e2221202708e3f51ec9b628e1ab003eacb0983c6",
+      "sha256": "fcd4777e937f6959f6c9e4898edb388f541a68e85ef4c47cbeeae6559f37fada",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -1520,7 +1520,7 @@
       "executable": false
     },
     "scripts/verify-app.mjs": {
-      "sha256": "7cd87c43a5fbdeb6071d64f4fa6089a9ee0480e0308da46b91d41dd99c00b4b9",
+      "sha256": "21f288c9ba0161755ae49f0306ef9477469bd939bf8565a56fb0e072c43c1158",
       "executable": false
     },
     "scripts/verify-ci.mjs": {
@@ -1796,7 +1796,7 @@
       "executable": false
     },
     "src/mallet/calendar-door.ts": {
-      "sha256": "c9d1759371edd7366d083e6b22b37214e29f8c0daf18ad7ff5a8f55d0bc598c3",
+      "sha256": "9195a8eb5c1752b2e588760f339536134591cce3839cae09459a85111ca3ca57",
       "executable": false
     },
     "src/mallet/check-in-door.ts": {
@@ -2404,7 +2404,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "4abe3098c37434ee3e406c1dbc3f7f43f9591442e5fdba816112a74fe1a433cc",
+      "sha256": "396f0ccce43a58736c5150640d24ad5825515550c88132081ae0dcb737d443af",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2972,7 +2972,7 @@
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
-      "sha256": "d7557eaae2e8acf5d444b00c92d25ffc63fedf5f2754d84e828fc57ac0894802",
+      "sha256": "9396cffbfb29d9e596b7c908dae950a6b04b2c02fbf1cee123672337bbce7d8d",
       "executable": false
     },
     "src/mallet/waitlist-door.ts": {
@@ -3008,7 +3008,7 @@
       "executable": false
     },
     "src/mallet/workshop.ts": {
-      "sha256": "765c2cf4187bc00b5536063dcfff69b1ecd08a7f9eceae25e5f864660a5a421b",
+      "sha256": "a04d64d871721d9d315c08b1f59fdafe3d0f695111e96dbb2c7502c37ae5d667",
       "executable": false
     },
     "src/modules/agent-door/admission.ts": {
@@ -5472,7 +5472,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "3de0e20c5eaf6437fedc638195bbf79e72845ae96a26eaf622e0e04397e0bf7f",
+      "sha256": "de77a98de913dff7202be7ff573375b84c9dd211cb6ee5188be549287332dbfc",
       "executable": false
     },
     "tests/inspection-browser.mjs": {
@@ -6068,7 +6068,7 @@
       "executable": false
     },
     "tests/support/worker-bundle.mjs": {
-      "sha256": "a48fa09768e1bdfb38bc94b12c38785d834345677f43e68c6fcce1bcb0007ad2",
+      "sha256": "98b134af468aff598acf1de1ee816f506fc9b4071a8420376dc3cd9b4fed5d0e",
       "executable": false
     },
     "tests/time-browser.mjs": {
@@ -6096,7 +6096,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "235db83dbae7952b35c985207e8a11138753dbad2eb7d6fb16ec98fbb14ce43a",
+      "sha256": "77de6e18462b46a940bb11aed96b83542cec03a953f841d2bd5c0eef2fa758a5",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

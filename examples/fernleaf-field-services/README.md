@@ -29,8 +29,9 @@ Open **Customers**, choose **Equipment**, then add a customer asset such as
 - Prepare and approve a grounds service estimate, then open its printable
   version to see the Fernleaf heading and customer wording.
 
-Run the repeatable journey from that checkout after dependencies and the
-pinned Playwright Chromium headless shell are installed.
+Run the repeatable journey from the checkout after dependencies and the pinned
+Playwright Chromium headless shell are installed. The test loads the two
+example files itself and uses isolated installations.
 
 ```sh
 node --test examples/fernleaf-field-services/journey.mjs

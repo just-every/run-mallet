@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { chromium, expect } from '@playwright/test'
 import { archive, installation, restore, run } from '../../tests/harness.mjs'
+
+const readConfig = async file => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8'))
+const branding = await readConfig('branding.json')
+const profile = await readConfig('profile.json')
 
 test('Fernleaf books service and shares an estimate using its installed profile', async () => {
   await run(async h => {
@@ -51,6 +56,7 @@ test('Fernleaf books service and shares an estimate using its installed profile'
       assert.equal(csv.status, 200)
       assert.equal(await csv.text(), '"Customer","Asset","Identifier","Service route","Visits"\r\n"Cedar Commons","Irrigation controller","CC-IRR-01","East Portland","0"\r\n')
       assert.equal((await h.request(exportPath, { as: '' })).status, 401)
+      assert.equal((await h.request(exportPath, { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403)
 
       await page.goto(assetUrl)
       const book = page.locator('#book')
@@ -59,8 +65,10 @@ test('Fernleaf books service and shares an estimate using its installed profile'
       await expect(crew.locator('option')).toHaveText(['Choose crew', 'North Crew', 'East Crew', 'West Crew'])
       await expect(crew).toHaveAttribute('required', '')
       await expect(crew).toHaveValue('')
+      const lead = await h.person('east-lead@example.test')
+      await page.reload()
       await crew.selectOption('East Crew')
-      await expect(book.getByLabel('Crew lead')).toBeVisible()
+      await book.getByLabel('Crew lead').selectOption(lead.id)
       await book.getByLabel('Work requested').fill('Replace valve and test irrigation zones')
       await book.getByLabel('Start (with timezone)').fill('2026-10-19T09:00:00-07:00')
       await book.getByLabel('End (with timezone)').fill('2026-10-19T11:00:00-07:00')
@@ -70,14 +78,26 @@ test('Fernleaf books service and shares an estimate using its installed profile'
       const saved = await h.state()
       const job = saved.records.job[0]
       assert.equal(job.bayId, 'East Crew')
+      assert.equal(job.technicianId, lead.id)
       assert.equal(job.asset.category, 'East Portland')
-      const lead = await h.person('another-lead@example.test')
+      const otherLead = await h.person('north-lead@example.test')
       assert.equal((await h.request(exportPath, { as: lead.cookie })).status, 403)
-      const overlap = await h.command('job.book', {
-        assetId: other.id, version: other.version, bayId: job.bayId, technicianId: lead.id,
+      const secondVisit = {
+        assetId: other.id, version: other.version, bayId: job.bayId, technicianId: otherLead.id,
         title: 'Overlapping visit', startAt: job.startAt, endAt: job.endAt,
-      }, { status: 409 })
+      }
+      assert.equal((await h.command('job.book', { ...secondVisit, bayId: 'Unlisted crew' }, { status: 400 })).error, 'INPUT')
+      assert.equal((await h.command('job.book', { ...secondVisit, technicianId: 'Unlisted lead' }, { status: 400 })).error, 'INPUT')
+      const overlap = await h.command('job.book', secondVisit, { status: 409 })
       assert.equal(overlap.error, 'DISPATCH_CONFLICT')
+      assert.equal((await h.command('job.book', { ...secondVisit, bayId: 'North Crew', technicianId: lead.id }, { status: 409 })).error, 'DISPATCH_CONFLICT')
+
+      const current = (await h.state()).records.asset.find(asset => asset.id === job.assetId)
+      await page.goto(assetUrl)
+      await page.getByLabel('Service route').selectOption('West Hills')
+      await page.getByRole('button', { name: 'Save asset details' }).click()
+      await expect(page.locator('dd')).toContainText('West Hills')
+      assert.equal((await h.state()).records.job[0].asset.category, 'East Portland')
 
       let estimate = await h.command('estimate.prepare', {
         jobId: job.id, version: job.version,
@@ -101,19 +121,33 @@ test('Fernleaf books service and shares an estimate using its installed profile'
       await expect(customer.getByRole('heading', { name: 'Grounds service estimate' })).toBeVisible()
       await expect(customer.locator('main')).toContainText(introduction)
       await expect(customer.getByRole('button', { name: 'Sign and submit decision' })).toHaveCSS('background-color', 'rgb(36, 86, 61)')
+      await customer.getByLabel(/Your choice for/).selectOption('approve')
+      await customer.getByLabel('Your full name').fill('Casey Grounds')
+      await customer.getByRole('checkbox').check()
+      await customer.getByRole('button', { name: 'Sign and submit decision' }).click()
+      await expect(customer.getByRole('heading', { level: 1, name: 'Decision recorded' })).toBeVisible()
 
       const backup = await archive(h)
-      const fresh = await installation()
+      const fresh = await installation({ malletConfig: { profile: {} } })
       try {
+        assert.equal((await fresh.request(exportPath)).status, 404)
+        assert.ok(!(await fresh.state()).records.asset?.length)
         await restore(fresh, backup)
         const recovered = await fresh.state()
-        assert.equal(recovered.records.asset.find(asset => asset.id === job.assetId).category, 'East Portland')
+        const equipment = recovered.records.asset.find(asset => asset.id === job.assetId)
+        assert.equal(equipment.category, 'West Hills')
         assert.equal(recovered.records.job[0].asset.category, 'East Portland')
+        const edited = await fresh.command('asset.update', {
+          assetId: equipment.id, version: equipment.version, customerName: current.customerName,
+          customerEmail: current.customerEmail, label: 'Irrigation controller with updated label',
+          identifier: current.identifier,
+        })
+        assert.equal(edited.category, 'West Hills')
       } finally {
         await fresh.close()
       }
     } finally {
       await browser.close()
     }
-  }, { network: true, assets: true, secureNetwork: true })
+  }, { network: true, assets: true, secureNetwork: true, malletConfig: { branding, profile } })
 })

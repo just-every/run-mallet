@@ -33,8 +33,11 @@ profile to add one optional category to equipment assets. In **Customers**,
 choose **Equipment** before adding an asset. The create and edit forms show
 the choices. The register displays the saved category and searches it by
 case-insensitive substring, alongside customer name, asset label and identifier.
-**Download asset register CSV** exports the same filtered list for owners and
-admins.
+**Download asset register CSV** gives owners and admins the customer name,
+asset label, identifier, category and visit count for each matching asset.
+Mallet imports complete installations through its [backup format](backup-and-restore.md).
+The register CSV is a report with no matching importer. It leaves out customer
+email, asset type and specifications, and the underlying visits and their history.
 
 The command API accepts an optional `category` string on `asset.create` and
 `asset.update`. An omitted value preserves the saved category on equipment.
@@ -42,7 +45,8 @@ An empty string clears it. Values are stored with the asset and copied into
 new visit snapshots. Existing records without the field display a blank
 category. Keep the choice strings stable because they are stored values.
 Retired choices remain readable and can be preserved when editing older assets.
-The existing D1 record format and native backups carry the field.
+Native backups retain it on assets and visit snapshots, even if the
+destination has different choices or has disabled the category.
 
 This search is the Customers asset register. The indexed **Customer and fleet
 accounts** page and service-history CSV have their own search and export formats.
@@ -51,13 +55,17 @@ accounts** page and service-history CSV have their own search and export formats
 
 Set `visitBooking.resources`, `resourceLabel`, `assigneeLabel`,
 `requestLabel` and `timeExample` to configure **Book in a visit** on an asset.
-The form requires a selection from those resources. Invite the people who lead
-the work using [Mallet's people roles](../README.md#people-and-agent-access),
-then select an existing operator when booking.
+The form requires a selection from those resources and an active assignee.
+Invite the people who lead the work using
+[Mallet's people roles](../README.md#people-and-agent-access). Once a person
+accepts, they appear in the booking form.
 
 Resource names are stored as `bayId` and the assignee is still an operator ID.
-Mallet checks overlaps for both. Keep resource names stable across bookings.
-Calendar capacity, online appointments and API clients keep their own inputs.
+Mallet checks overlaps for both. The `job.book` command accepts a configured
+name with an active operator or an existing registered calendar-bay ID.
+Keep resource names stable across bookings. If you also use the resource
+calendar or online appointments, use registered bays consistently for shared
+capacity. A free-text name and a registered bay ID are different resources.
 
 ## Verify an adaptation
 
