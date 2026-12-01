@@ -2748,11 +2748,11 @@
       "executable": false
     },
     "src/mallet/ui/estimate-line-script.ts": {
-      "sha256": "bfb3f78e0ddbb959ce916e141eb6340064d9125e7d87309b9f0d7d4edba5de89",
+      "sha256": "c39692369ab680e5edaf14bad24ff0a1aad85f1979930fdffdf61c34fa283bad",
       "executable": false
     },
     "src/mallet/ui/estimates.ts": {
-      "sha256": "3785d65e0dc6a0160b4f30d430bfb747438dbbec4bb35096107a334277b5f864",
+      "sha256": "0c5cd949682d128305d01895ca4f5d6753e5d76da2a5d7702736841b2621cc7f",
       "executable": false
     },
     "src/mallet/ui/flow.ts": {
@@ -2832,7 +2832,7 @@
       "executable": false
     },
     "src/mallet/ui/rate-profiles.ts": {
-      "sha256": "8d63304a8f6687533ec7e1b3aa8753b5089e5e5aee7a7430346f3db294ccc54b",
+      "sha256": "aec752195fe37db2709c741ce27f65ad6cdd0a6960a4442c03aa637aef281d68",
       "executable": false
     },
     "src/mallet/ui/receivables.ts": {
@@ -5404,11 +5404,11 @@
       "executable": false
     },
     "tests/estimate-editor-browser.mjs": {
-      "sha256": "1c21218c0ff8873f5693924a8e1c88ea2c69ac59238a855afd8ad795c82bcd02",
+      "sha256": "a1c8f55e85f14db2586d4e7a48491c2b382b8eeed6e417292f7893fd04827b27",
       "executable": false
     },
     "tests/estimate-pricing-browser.mjs": {
-      "sha256": "4ea16318c4a0ce9634c29563c8f432a371bcc78c14795f3a6eecea32c176cd4f",
+      "sha256": "1f26a9cc91b12d270495e398474e8b9ac1c1702daa16eaef2976402d7ed68fa8",
       "executable": false
     },
     "tests/fixtures/dvi/front-brake.png": {
@@ -5440,7 +5440,7 @@
       "executable": false
     },
     "tests/flow-browser.mjs": {
-      "sha256": "d94795455d637ee1b674de7f37b79ff9a087cd59f18a93128512ddd523569c6f",
+      "sha256": "12dc7e6fbb355a362a8abbe89707796d0a853bac3db8093ad5143f0b6d622c26",
       "executable": false
     },
     "tests/governance-browser.mjs": {

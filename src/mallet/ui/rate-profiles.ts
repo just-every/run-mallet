@@ -14,12 +14,13 @@ export function rateProfilePanel(state:any,jobId:string):string {
 }
 
 export function rateProfileFields(state:any,saved?:RateProfileSnapshot):string {
- const options:[string,string][]=[['','Use entered labor prices'],...rows(state,'rateProfile').map(profile=>{
+ const options = rows(state,'rateProfile').map(profile=>{
   const revision=profile.revisions.at(-1)
-  return [JSON.stringify({id:profile.id,version:profile.version}),`${revision.name} · ${revision.kind} · ${money(revision.laborRateCents)} per hour · revision ${revision.n}`] as [string,string]
- })]
+  return {value:JSON.stringify({id:profile.id,version:profile.version}),label:`${revision.name} · ${revision.kind} · ${money(revision.laborRateCents)} per hour · revision ${revision.n}`,rate:revision.laborRateCents/100}
+ })
  const previous = saved ? JSON.stringify({id:saved.id,version:saved.version}) : ''
- const available = options.some(([value])=>value===previous)
- return select('Labor rate profile','rateProfileSource',options,available?previous:'')
+ const available = options.some(option=>option.value===previous)
+ return `<label>Labor rate profile<select name="rateProfileSource"><option value="">Use entered labor prices</option>${options.map(({value,label,rate})=>`<option value="${e(value)}" data-rate="${e(rate)}"${value===previous?' selected':''}>${e(label)}</option>`).join('')}</select></label>`
   +(saved&&!available?'<p class="muted">The saved profile has changed. This revision starts with the quoted labor rates. Select a current profile to use its rate.</p>':'')
+  +(options.length?'<p class="muted">The selected profile sets every labor rate. Choose “Use entered labor prices” to edit rates individually.</p>':'')
 }

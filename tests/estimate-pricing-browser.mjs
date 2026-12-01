@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 import {mkdir} from 'node:fs/promises'
-import {chromium} from '@playwright/test'
+import {chromium,expect} from '@playwright/test'
 import {installation,booking,authorise} from './harness.mjs'
 import {publicDoor} from './support/portable-repair.mjs'
 import {qualityReady} from './support/quality-ready.mjs'
@@ -29,7 +29,11 @@ export async function estimatePricingBrowser(){
   await p.goto(h.origin+'/app/jobs/'+job.id);f=form('estimate.prepare')
   for(const [label,value] of [['Part description','Brake pads'],['Part quantity','2'],['Part unit price (before tax)','50'],['Labor description','Brake replacement'],['Labor hours','2.5'],['Labor rate (per hour, before tax)','150']])await f.getByLabel(label,{exact:true}).fill(value)
   const profile=(await h.state()).records.rateProfile[0]
-  await f.locator('select[name=rateProfileSource]').selectOption(JSON.stringify({id:profile.id,version:profile.version}))
+  const profileOption=JSON.stringify({id:profile.id,version:profile.version})
+  const laborRate='Labor rate (per hour, before tax)'
+  await f.getByLabel('Labor rate profile').selectOption(profileOption)
+  await expect(f.getByLabel(laborRate,{exact:true})).toHaveValue('100')
+  await expect(f.getByLabel(laborRate,{exact:true})).not.toBeEditable()
   await f.getByRole('button',{name:'Add fee',exact:true}).click()
   for(const [label,value] of [['Part unit cost (USD)','30'],['Discount per part unit (USD)','5'],['Discount per labor hour (USD)','10'],['Fee description','Disposal'],['Fee before tax (USD)','12.50']])await f.getByLabel(label,{exact:true}).fill(value)
   await f.getByLabel('Fee tax treatment').selectOption('yes')
@@ -37,6 +41,22 @@ export async function estimatePricingBrowser(){
   const panel=p.locator('section.card').filter({has:p.getByRole('heading',{name:'Estimate & customer authorization',exact:true})})
   assert.match(await panel.innerText(),/Metro fleet[\s\S]*\$45\.00[\s\S]*\$90\.00[\s\S]*\$12\.50[\s\S]*\$335\.19/)
   await shot('04-priced-estimate',panel)
+  await panel.getByText('Prepare a revised estimate',{exact:true}).click()
+  const revise=form('estimate.revise'),rates=revise.getByLabel(laborRate,{exact:true})
+  await expect(revise.getByLabel('Labor rate profile')).toHaveValue(profileOption)
+  await expect(rates.first()).not.toBeEditable()
+  await revise.getByRole('button',{name:'Add labor',exact:true}).click()
+  await expect(rates.last()).toHaveValue('100')
+  await expect(rates.last()).not.toBeEditable()
+  await revise.getByLabel('Labor rate profile').selectOption('')
+  await expect(rates.first()).toHaveValue('100')
+  await expect(rates.last()).toHaveValue('')
+  await expect(rates.first()).toBeEditable()
+  await rates.first().fill('105')
+  await revise.getByLabel('Labor rate profile').selectOption(profileOption)
+  await expect(rates.first()).toHaveValue('100')
+  await revise.getByLabel('Labor rate profile').selectOption('')
+  await expect(rates.first()).toHaveValue('105')
   await p.goto(h.origin+'/app?ro='+job.id);assert.match(await p.locator('#ro').innerText(),/2 × \$45\.00[\s\S]*2.5 × \$90\.00/);await shot('07-board-estimate',p.locator('#ro'))
   let q=(await h.state()).records.estimate[0]
   const print=await context.newPage();await print.goto(h.origin+'/app/estimates/'+q.id+'/print');assert.match(await print.locator('main').innerText(),/\$45\.00[\s\S]*\$90\.00[\s\S]*\$335\.19/)

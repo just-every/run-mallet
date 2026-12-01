@@ -27,7 +27,7 @@ function lineFields(kind:Line['kind'],showCost:boolean,index?:number,line?:Estim
   ${field(`${label} description`,name('lineDescription'),'text',line?.description??'','required maxlength="500"')}
   <div class="fields">
    ${field(quantity,name('lineQuantity'),'number',line?.quantity??1,'required min="0.001" max="1000000" step="0.001"')}
-   ${field(price,name('linePrice'),'number',line?line.unitCents/100:'','required min="0" step="0.01"')}
+   ${field(price,name('linePrice'),'number',line?line.unitCents/100:'','required min="0" step="0.01"'+(kind==='labor'?' data-labor-rate':''))}
    ${cost}
    ${field(discount,name('lineDiscount'),'number',line?.unitDiscountCents===undefined?'':line.unitDiscountCents/100,'min="0" step="0.01"')}
    ${kind==='fee'?select('Fee tax treatment',name('lineTaxable'),[['no','Not taxable'],['yes','Taxable at shop rate']],line?.taxable?'yes':'no'):''}
@@ -64,7 +64,7 @@ export function estimateCard(state:any,job:any,asset:any,estimate:any,actor:Acto
  let estimateBody=estimate?`<p class="sub">Revision ${e(rev?.n??rev?.revision)} · ${money(rev?.totals?.totalCents??rev?.totalCents)}</p>${rev.rateProfile?`<p>Rate profile: ${e(rev.rateProfile.snapshot.name)} · ${e(rev.rateProfile.snapshot.kind)} · revision ${e(rev.rateProfile.revision)} · ${money(rev.rateProfile.snapshot.laborRateCents)}/hour</p>`:''}${estimateAttribution(rev)}${table}${pricingEvidence(rev)}${invoiceTotals(rev.totals)}${estimate.authorisation?`<p class="total-line"><strong>Authorized total: ${money(estimate.authorisation.totals.totalCents)}</strong> including tax.</p>`:''}`:'<p>No estimate prepared.</p>'
  if(rev?.fleetReview&&!estimate.authorisation)estimateBody+=`<p role="status">${e(rev.fleetReview.reason)}${estimate.status==='draft'?' Earlier approval was voided; this revision needs fresh approval and customer authorization.':''}</p>`
  if(manager && !['completed','invoiced'].includes(job.status)) {
-  const canPrice=taxPolicy(state,job.asset?.assetType)
+  const canPrice=['booked','working'].includes(job.status)&&taxPolicy(state,job.asset?.assetType)
   if(!estimate&&canPrice) estimateBody+=form('estimate.prepare',estimateFields(state,job),'Prepare estimate',{jobId:id,version:job.version})
   if(estimate?.status==='draft') estimateBody+=form('estimate.approve','<p>Approve this exact revision and price before sharing it with the customer.</p>','Approve estimate',{estimateId:estimate.id,version:estimate.version,revision:rev.n})
   if(estimate?.status==='approved') estimateBody+=form('estimate.markSent',`<p><a href="/app/estimates/${e(estimate.id)}/print" target="_blank">Open printable estimate</a> to share or print for the customer. This records the handoff, without sending an email.</p><label>Shared by<select name="channel"><option>printed</option><option>email</option><option>in person</option><option>phone</option></select></label>${field('Handoff note','note')}`,'Record estimate shared',{estimateId:estimate.id,version:estimate.version,revision:rev.n})

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 import {chromium,expect} from '@playwright/test'
-import {installation,booking} from './harness.mjs'
+import {installation,booking,archive,restore} from './harness.mjs'
 import {publicDoor} from './support/portable-repair.mjs'
 import {qualityReady} from './support/quality-ready.mjs'
 
@@ -66,7 +66,10 @@ export async function estimateEditorBrowser(){
   const root=(await read()).estimate.find(quote=>quote.id===before.id)
   assert.deepEqual(root.revisions[0],before.revisions[0])
   assert.equal(root.authorisation.revision,2)
-  const [pads,labor,rotors]=root.revisions[1].lines
+  const [pads,labor,rotors,installationLabor]=root.revisions[1].lines
+  assert.deepEqual([pads.id,labor.id,rotors.id],before.revisions[0].lines.slice(0,3).map(line=>line.id))
+  assert.equal(installationLabor.description,'Install rotors')
+  assert.equal(installationLabor.unitCents,12100)
   assert.deepEqual(root.authorisation.lineIds,[pads.id,labor.id])
   assert.ok(!root.revisions[1].lines.some(line=>line.description==='Resurface rotors'))
 
@@ -121,5 +124,15 @@ export async function estimateEditorBrowser(){
   await expect(bill).toContainText('$280.91')
   await expect(bill).not.toContainText(/rotors|optional materials/i)
   assert.deepEqual(errors,[])
+
+  const saved=await archive(h),fresh=await installation({bindings:{OWNER_EMAIL:'brake-review-recovery@example.test'}})
+  try{
+   await restore(fresh,saved)
+   const recovered=(await fresh.state()).records
+   assert.deepEqual(recovered.estimate.find(quote=>quote.id===root.id),root)
+   assert.deepEqual(recovered.estimate.find(quote=>quote.id===extra.id),extra)
+   assert.deepEqual(recovered.invoice.find(bill=>bill.id===invoice.id),invoice)
+   await fresh.state({as:advisor.cookie,status:401})
+  }finally{await fresh.close()}
  }finally{await browser?.close();await h.close()}
 }
