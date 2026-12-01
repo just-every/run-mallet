@@ -2784,7 +2784,7 @@
       "executable": false
     },
     "src/mallet/ui/job.ts": {
-      "sha256": "65f8eea8f9d4cfe1303cfbc297ab01fb0a37ed9fb69b74cb11c4291f36f7bfbe",
+      "sha256": "2bae2ed32c89f3c74e8adc0b6bf31e610593eebeeafd043a97d0d86ffaa24ec3",
       "executable": false
     },
     "src/mallet/ui/jobs.ts": {
@@ -5688,7 +5688,7 @@
       "executable": false
     },
     "tests/support/check-return-journey.mjs": {
-      "sha256": "3afd7dcd88ebc0d4362a279e08e3e306f43bb7d47140db3a55458524e3ff1e4e",
+      "sha256": "013bf0311c1bef19ce39d2778e166b7526ba0f9cfbcb0ca4538bfff8f8fd781d",
       "executable": false
     },
     "tests/support/collaboration-journey.mjs": {

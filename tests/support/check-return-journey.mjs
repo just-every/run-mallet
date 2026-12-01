@@ -94,6 +94,7 @@ export async function checkReturnJourney(h){
  assert.ok(tax.excluded.some(e=>e.paymentId===payment.id&&e.reason.includes('Returned check')))
  assert.equal(tax.reviewRequired,true)
  assert.match(await (await h.request(statementPage)).text(),/Returned check.*Bank returned the check for insufficient funds/)
+ assert.match(await (await h.request('/app/jobs/'+job.id)).text(),/Recorded tender net of refunds, returns and account credit/)
 
  const fresh=await installation()
  try{
