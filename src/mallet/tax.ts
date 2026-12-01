@@ -9,10 +9,18 @@ export function taxRate(value: unknown): { ratePercent: number; rateMillionths: 
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100 || Math.abs(value * 10000 - Math.round(value * 10000)) > 0.000001) fail('INPUT', 'Sales tax rate must be from 0 to 100 percent with at most four decimal places.', null, 400)
   return { ratePercent: value, rateMillionths: Math.round(value * 10000) }
 }
-export function configuredTax(s: State, assetType?: string): TaxSettings {
+export function taxPolicy(s: State, assetType?: string): (Row & TaxSettings) | undefined {
   const settings = (assetType ? rows(s, 'taxSettings').find(row => row.id === settingsId+':'+assetType) : undefined) ?? rows(s, 'taxSettings').find(row => row.id === settingsId)
-  if (!settings || settings.ratePercent === null || settings.ratePercent === undefined) fail('TAX_NOT_CONFIGURED', 'Set the shop sales tax rate before preparing an estimate. Enter 0 if no sales tax applies.')
+  if (!settings || typeof settings.ratePercent !== 'number' ||
+      !Number.isInteger(settings.rateMillionths) || settings.rateMillionths < 0 || settings.rateMillionths > 1_000_000 ||
+      settings.rateMillionths !== Math.round(settings.ratePercent * 10000) ||
+      typeof settings.partsTaxable !== 'boolean' || typeof settings.laborTaxable !== 'boolean') return
   return settings as Row & TaxSettings
+}
+export function configuredTax(s: State, assetType?: string): TaxSettings {
+  const settings = taxPolicy(s, assetType)
+  if (!settings) fail('TAX_NOT_CONFIGURED', 'Set your tax policy in Shop tax (/app/tax) before preparing estimates or invoices. Enter 0 if no sales tax applies.')
+  return settings
 }
 /** Supplies use discounted pre-tax extension, half-up cents, then the saved cap. */
 export function suppliesCalculation(rule:Row,priced:any[]){
@@ -83,6 +91,7 @@ export const tax: Handler = (c, command, p) => {
    if(p.consent!==true)fail('TAX_CONSENT','Record explicit customer consent to the disclosed fee and exemption basis.')
    const evidence=text(p.evidence,'review and customer consent evidence',2000)
    if(!p.certificateId&&!p.feeRuleId&&!p.discountRuleId)fail('INPUT','Choose a certificate, shop fee or discount rule.',null,400)
+   const settings=configuredTax(c.s,job.asset?.assetType)
    let priced=structuredClone(old.lines),certificate:any=null,fee:any=null,discount:any=null
    if(p.discountRuleId){
     const rule=find(c.s,'taxDiscountRule',p.discountRuleId);expectVersion(rule,p.discountVersion)
@@ -93,7 +102,7 @@ export const tax: Handler = (c, command, p) => {
     const rule=find(c.s,'taxFeeRule',p.feeRuleId);expectVersion(rule,p.feeVersion)
     if(rule.mode==='fixed'&&rule.fixedCents>rule.capCents)fail('TAX_FEE_CAP','The fixed fee exceeds its saved cap; save a valid rule before applying it.')
     if(priced.length>=100)fail('INPUT','The supplies fee would exceed 100 estimate lines.',null,400)
-    const {baseCents,amountCents}=suppliesCalculation(rule,priced),settings=configuredTax(c.s,job.asset.assetType)
+    const {baseCents,amountCents}=suppliesCalculation(rule,priced)
     fee={ruleId:rule.id,category:rule.category??'supplies',mode:rule.mode??'percentage',fixedCents:rule.fixedCents??0,name:rule.name,basis:rule.basis,baseCents,rateBps:rule.rateBps,capCents:rule.capCents,amountCents,legalBasis:rule.legalBasis}
     const line={id:crypto.randomUUID(),kind:'fee',description:rule.name,quantity:1,quantityMilli:1000,unitCents:amountCents,taxable:rule.taxable,taxRatePercent:settings.ratePercent,taxRateMillionths:settings.rateMillionths,pierItemId:null,suppliesFee:fee}
     priced.push({...line,...price(line)})
