@@ -5,10 +5,12 @@ returned quantity, and original cash, check, or other manual tender. Record the
 return reason and the customer's instruction. Preview the exact before-tax amount,
 sales tax reversal, and total credit, then confirm and issue the credit note.
 
-After handling the refund with the customer, return to the invoice to record the
-observed outcome and evidence. Mallet records these facts without moving money.
+The pending refund lists the returned items and the original payment reference.
+After handling the refund with the customer, use that entry to record the observed
+outcome and evidence. Mallet records these facts without moving money.
 The owner and managers, cashiers, or advisors with a current refund grant can use
-this flow. Delegated staff open it from **Invoice refunds** in their workspace.
+this flow. Delegated staff open eligible invoices for their shop from
+**Invoice refunds** in their workspace.
 Issuing the note and recording the outcome each require fresh confirmation.
 
 The authenticated `POST /api/mallet/commands` door accepts

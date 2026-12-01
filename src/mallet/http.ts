@@ -26,7 +26,7 @@ import {reviewPanel} from './ui/reviews'
 import {internalOutreachCommands} from './outreach'
 import {outreachCommand} from './outreach-door'
 import {stripeResponse} from './stripe/door'
-import {staffCommand,grantStaff,staffSettings,staffState,staffPage,hasStaffRefundGrant,staffInvoiceInShop} from './staff'
+import {staffCommand,grantStaff,staffSettings,staffState,staffPage,hasStaffRefundGrant} from './staff'
 import {auditReport,auditPage,auditCsv} from './audit'
 import {receivablesPage,receivablesInput,filingPage,balanceReviewSettings} from './ui/receivables'
 import {filingTax} from './filing-tax'
@@ -82,7 +82,8 @@ import {bookingStaff,bookingFormInput} from './ui/bookings'
 import {checkInResponse,createCheckInLink} from './check-in-door'
 import {internalCheckInCommands} from './check-in'
 import {checkInQueuePage,checkInFormInput} from './ui/check-in'
-import {internalRefundCommands} from './credits'
+import {internalRefundCommands,isManualRefundTender} from './credits'
+import {invoiceInShop} from './invoices'
 import {refundDoor} from './refund-door'
 import {intakeFormResponse,createIntakeFormLink} from './intake-form-door'
 import {internalIntakeFormCommands} from './intake-forms'
@@ -548,8 +549,9 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(invoicePage){
    if(actor.role!=='owner'&&!hasStaffRefundGrant(actor.staff))throw new HttpError(403,'owner_required')
    const state=await load(env.DB),invoice=rows(state,'invoice').find(i=>i.id===invoicePage[1])
-   if(!invoice||invoice.status==='draft'||actor.staff&&!staffInvoiceInShop(invoice,actor.staff))throw new HttpError(404,'not_found')
+   if(!invoice||invoice.status==='draft')throw new HttpError(404,'not_found')
    if(actor.staff){
+    if(!invoiceInShop(state,invoice,actor.staff.location)||!rows(state,'payment').some(p=>p.invoiceId===invoice.id&&isManualRefundTender(p.method)))throw new HttpError(404,'not_found')
     if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required')
     return page('Invoice refunds',invoiceRefundPanel(state,invoice,actor.staff.refund_cents)+'<p><a href="/app/staff">Back to staff workspace</a></p>',actor,200,{section:'data'})
    }

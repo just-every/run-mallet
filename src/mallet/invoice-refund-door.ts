@@ -1,8 +1,9 @@
 import type {Bindings} from '../auth.server'
 import {HttpError,type Identity} from './auth'
 import {isManualRefundTender,refundableParts,type CreditPreview} from './credits'
+import {invoiceInShop} from './invoices'
 import {execute,find,load,rows,text} from './model'
-import {hasStaffRefundGrant,staffCommand,staffInvoiceInShop} from './staff'
+import {hasStaffRefundGrant,staffCommand} from './staff'
 import {requireStepUp} from './strong-auth/gate'
 import {open,seal} from './strong-auth/secret-box'
 import {invoiceRefundReview} from './ui/invoice-documents'
@@ -14,7 +15,7 @@ export async function invoiceRefundAction(env:Bindings,auth:Identity,command:str
  const {actor,session}=auth
  if(!session||actor.role!=='owner'&&!hasStaffRefundGrant(actor.staff))throw new HttpError(403,'refund_authority','Only the owner or delegated refund staff can do this.')
  const s=await load(env.DB),invoice=find(s,'invoice',invoiceId)
- if(!['approved','exported'].includes(invoice.status)||actor.staff&&!staffInvoiceInShop(invoice,actor.staff))throw new HttpError(404,'not_found')
+ if(!['approved','exported'].includes(invoice.status)||actor.staff&&!invoiceInShop(s,invoice,actor.staff.location))throw new HttpError(404,'not_found')
  const run=(action:string,input:unknown)=> {
   const authority=action==='credit.preview'?auth.authority:requireStepUp(auth)
   return actor.staff?staffCommand(env.DB,actor,authority,action,input):execute(env.DB,actor,action,input,authority)

@@ -1,10 +1,16 @@
 import {assertSubletsReady,jobSublets,subletMargin} from './sublet'
 import {assertQualityReady} from './quality'
-import { approval, bump, event, expectVersion, fail, find, put, rows, selfApproval, who, type Context, type Handler, type Row } from './model'
+import { approval, bump, event, expectVersion, fail, find, put, rows, selfApproval, who, type Context, type Handler, type Row, type State } from './model'
 import { price, totals, type Line } from './money'
 import { current } from './estimates'
 import { configuredTax } from './tax'
 import { authorizedCap, jobEstimates } from './supplement-scope'
+
+export function invoiceInShop(s: State, invoice: Row, location = 'shop') {
+  const job = rows(s, 'job').find(row => row.id === invoice.jobId)
+  return (invoice.location ?? invoice.locationId ?? 'shop') === location &&
+    !!job && (job.location ?? job.locationId ?? 'shop') === location
+}
 
 /** Invoice preparation freezes precisely the authorised estimate prices and actual quantities. */
 function suggested(c: Context, job: Row) {

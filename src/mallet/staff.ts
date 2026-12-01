@@ -1,15 +1,15 @@
 import {HttpError,type Actor,type Authority} from './auth'
-import {execute,load,type Row,type State} from './model'
+import {execute,load,type State} from './model'
 import {invoiceBalance} from './payments'
 import {stockBalance} from './inventory'
 import {purchaseInShop} from './purchasing'
 import {isManualRefundTender} from './credits'
+import {invoiceInShop} from './invoices'
 import {e,field,select,form,box,rows,money} from './ui/common'
 import {invoiceRefundPath} from './ui/invoice-documents'
 import {purchasingPage} from './ui/purchasing'
 export type StaffGrant={revision:number;role:'advisor'|'manager'|'purchaser'|'cashier'|'accountant';location:string;discount_bps:number;spend_cents:number;refund_cents:number;cost_right:number}
 export const hasStaffRefundGrant=(grant?:StaffGrant)=>!!grant&&grant.refund_cents>0&&['advisor','manager','cashier'].includes(grant.role)
-export const staffInvoiceInShop=(invoice:Row,grant:StaffGrant)=>(invoice.location??invoice.locationId??'shop')===grant.location
 export async function staffGrant(db:D1Database,id:string) {
  return db.prepare(`SELECT g.* FROM mallet_staff_grants g JOIN oa_operators o ON o.id=g.operator_id JOIN oa_operators owner ON owner.id=g.granted_by WHERE g.operator_id=? AND g.revoked_at IS NULL AND o.status='active' AND o.role='member' AND o.version=g.operator_version AND owner.status='active' AND owner.role='owner' AND owner.version=g.owner_version`).bind(id).first<StaffGrant>()
 }
@@ -73,12 +73,14 @@ function redact(value:any,cost=false):any {
 export function staffState(state:State,actor:Actor){
  const g=actor.staff!,records:Record<string,any[]>={}
  const bins=new Set(rows(state,'stockBin').filter(b=>(b.location??b.locationId??'shop')==='shop').map(b=>b.id)),purchases=new Set(rows(state,'purchaseOrder').filter(po=>purchaseInShop(state,po)).map(po=>po.id))
+ const invoices=rows(state,'invoice').filter(i=>invoiceInShop(state,i,g.location)),invoiceIds=new Set(invoices.map(i=>i.id))
  const permitted=(kind:string,r:any)=>(r.location??r.locationId??'shop')==='shop'&&(!['stockCount','stockMovement','stockReservation','purchaseReceipt'].includes(kind)||bins.has(r.binId))&&(kind!=='purchaseOrder'||purchases.has(r.id))&&(!['purchaseBill','purchaseReceipt'].includes(kind)||purchases.has(r.purchaseId))
+  &&(kind!=='invoice'||invoiceIds.has(r.id))&&(!['payment','creditNote','refund'].includes(kind)||invoiceIds.has(r.invoiceId))
  const kinds=g.role==='accountant'||g.role==='cashier'?['invoice','payment','creditNote','refund']:g.role==='purchaser'?['stockItem','stockBin','stockCount','stockMovement','stockReservation','purchaseOrder','purchaseReceipt','purchaseBill']:['asset','job','estimate',...(g.role==='manager'?['stockItem','stockBin','stockCount','stockMovement','stockReservation','purchaseOrder','purchaseReceipt','purchaseBill','invoice','payment']:[])]
  for(const kind of kinds){if(['purchaseOrder','purchaseBill'].includes(kind)&&!g.cost_right)continue;records[kind]=rows(state,kind).filter(r=>permitted(kind,r)).map(r=>redact(r,!!g.cost_right))}
  // Purchasing demand needs only the open repair's identity and title, never customer or diagnostic payloads.
  if(g.role==='purchaser'&&g.cost_right)records.job=rows(state,'job').filter(j=>(j.location??j.locationId??'shop')==='shop'&&['booked','working'].includes(j.status)).map(j=>({id:j.id,title:j.title,status:j.status,version:j.version}))
- return {actor:{id:actor.id,name:actor.name,role:g.role},location:'shop',limits:{discountBps:g.discount_bps,spendCents:g.spend_cents,refundCents:g.refund_cents,costRight:!!g.cost_right},records,stockBalances:['purchaser','manager'].includes(g.role)?(records.stockItem??[]).flatMap(item=>(records.stockBin??[]).map(bin=>({...stockBalance({records} as State,item.id,bin.id),item:item.name,bin:bin.code}))):[],balances:['accountant','cashier','manager'].includes(g.role)?rows(state,'invoice').filter(i=>i.status!=='draft').map(i=>({invoiceId:i.id,number:i.number,...redact(invoiceBalance(state,i))})):[]}
+ return {actor:{id:actor.id,name:actor.name,role:g.role},location:'shop',limits:{discountBps:g.discount_bps,spendCents:g.spend_cents,refundCents:g.refund_cents,costRight:!!g.cost_right},records,stockBalances:['purchaser','manager'].includes(g.role)?(records.stockItem??[]).flatMap(item=>(records.stockBin??[]).map(bin=>({...stockBalance({records} as State,item.id,bin.id),item:item.name,bin:bin.code}))):[],balances:['accountant','cashier','manager'].includes(g.role)?invoices.filter(i=>i.status!=='draft').map(i=>({invoiceId:i.id,number:i.number,...redact(invoiceBalance(state,i))})):[]}
 }
 export function staffPage(view:ReturnType<typeof staffState>,state:State,grant:StaffGrant) {
  const download='<p><a href="/api/mallet/staff/state?download=1">Download permitted records</a></p>',g=view.limits
@@ -92,7 +94,7 @@ export function staffPage(view:ReturnType<typeof staffState>,state:State,grant:S
  const estimates=['advisor','manager'].includes(view.actor.role)?box('Prepare an estimate',form('estimate.prepare',select('Repair order','staffJob',(view.records.job??[]).filter(j=>j.status==='booked').map(j=>[JSON.stringify({jobId:j.id,version:j.version}),j.title]))+field('Part description','partDescription','text','','required')+field('Part quantity','partQuantity','number',1,'required min="0.001" step="0.001"')+field('Part price in USD','partPrice','number',0,'required min="0" step="0.01"')+field('Part discount in USD','partDiscount','number',0,'min="0" step="0.01"')+field('Labor description','laborDescription','text','','required')+field('Labor quantity','laborQuantity','number',1,'required min="0.001" step="0.001"')+field('Labor price in USD','laborPrice','number',0,'required min="0" step="0.01"'),'Prepare estimate')):''
  const tender=['cashier','manager'].includes(view.actor.role)?box('Record staff tender',form('payment.record',select('Invoice','staffInvoice',(view.records.invoice??[]).filter(i=>['approved','exported'].includes(i.status)).map(i=>[JSON.stringify({invoiceId:i.id,version:i.version}),i.number]))+field('Amount (USD)','amountUsd','number',0,'required min="0.01" step="0.01"')+select('Tender method','method',[['cash','Cash'],['check','Check'],['other','Other']])+field('Tender reference','reference','text','','required')+field('Staff evidence','evidence','text','','required'),'Record tender')):''
  const paidInvoices=new Set(hasStaffRefundGrant(grant)?rows(state,'payment').filter(p=>isManualRefundTender(p.method)).map(p=>p.invoiceId):[])
- const refundLinks=rows(state,'invoice').filter(i=>paidInvoices.has(i.id)&&staffInvoiceInShop(i,grant)&&['approved','exported'].includes(i.status))
+ const refundLinks=rows(state,'invoice').filter(i=>paidInvoices.has(i.id)&&invoiceInShop(state,i,grant.location)&&['approved','exported'].includes(i.status))
   .map(i=>`<li><a href="${e(invoiceRefundPath(i.id))}">${e(i.number)}</a></li>`).join('')
  const refunds=refundLinks?box('Invoice refunds',`<ul>${refundLinks}</ul>`):''
  const approvals=['advisor','manager'].includes(view.actor.role)?box('Estimate handoff',`<ul class="list">${(view.records.estimate??[]).filter(q=>q.status==='draft').map(q=>`<li class="plain">${e(jobName(q.jobId))} · ${money(q.revisions.at(-1).totals.totalCents)}${form('estimate.approve','','Approve exact estimate',{estimateId:q.id,version:q.version,revision:q.revisions.at(-1).n})}</li>`).join('')}</ul>`):''

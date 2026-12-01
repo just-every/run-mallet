@@ -61,7 +61,7 @@ import { declinedWork } from './declined-work'
 import { mileage } from './mileage'
 import { workshop } from './workshop'
 import { estimates } from './estimates'
-import { invoices } from './invoices'
+import { invoiceInShop, invoices } from './invoices'
 import { tax, taxCommands, migrateSalesTax } from './tax'
 
 import {inspectionReports,reportCommands} from './inspection-reports'
@@ -167,7 +167,12 @@ export async function execute(db: Database, actor: Actor, command: string, paylo
   const at=now??new Date().toISOString()
   if(limits){
     for(const [kind,field] of [['job','jobId'],['estimate','estimateId'],['invoice','invoiceId'],['purchaseOrder','purchaseId'],['stockBin','binId'],['stockCount','countId'],['refund','refundId']]){
-      if(!payload[field])continue;const row=find(s,kind,payload[field]);if((row.location??row.locationId??'shop')!=='shop')fail('LOCATION_SCOPE','This record belongs to another location.',null,403);if(row.binId&&(find(s,'stockBin',row.binId).location??'shop')!=='shop')fail('LOCATION_SCOPE','This record belongs to a bin at another location.',null,403)
+      if(!payload[field])continue
+      const row=find(s,kind,payload[field])
+      if((row.location??row.locationId??'shop')!=='shop')fail('LOCATION_SCOPE','This record belongs to another location.',null,403)
+      if(row.binId&&(find(s,'stockBin',row.binId).location??'shop')!=='shop')fail('LOCATION_SCOPE','This record belongs to a bin at another location.',null,403)
+      const invoice=kind==='invoice'?row:kind==='refund'?find(s,'invoice',row.invoiceId):null
+      if(invoice&&!invoiceInShop(s,invoice))fail('LOCATION_SCOPE','This invoice or its repair belongs to another location.',null,403)
     }
     if(payload.binBarcode){const bin=rows(s,'stockBin').find(b=>b.barcode===payload.binBarcode);if(bin?.location&&bin.location!=='shop')fail('LOCATION_SCOPE','This bin belongs to another location.',null,403)}
   }

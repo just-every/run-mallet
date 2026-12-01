@@ -716,7 +716,7 @@
       "executable": false
     },
     "docs/refunds.md": {
-      "sha256": "4fbe8bfd4aabe9505404f3533cf37f5fb791d468ce6ef819f210857cac8b4cbc",
+      "sha256": "1cca098d6e5c34f7a3792dd391e6a834bda6d49dc7cb8e04b47c77a81608504e",
       "executable": false
     },
     "docs/report-exports.md": {
@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "7bcb4183fa578f36bd88d68f3ea3768aa2b291aff3d844a958d26093f320cc3f",
+      "sha256": "b467dac1b24800cb8a16ceccc56125e10a579eef85c29cc787874059ef5fd003",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2060,11 +2060,11 @@
       "executable": false
     },
     "src/mallet/invoice-refund-door.ts": {
-      "sha256": "f5ac1e52380db80c2e354bfda7abc9bc8f6a221af3801144663d53592bba6908",
+      "sha256": "3e38d812eb170bd63e568b199c5d73f29ee439aefa9d5d339d2ff3fe251154fd",
       "executable": false
     },
     "src/mallet/invoices.ts": {
-      "sha256": "3a3c2076f25f4f43f7e902503feb0d9f2b857b382901d3965f532e3c0ce9e254",
+      "sha256": "13566a40f6baa560aea24142199b004ab10e41c5c7a4fd23df40bce0d3ca7b29",
       "executable": false
     },
     "src/mallet/jobs/door.ts": {
@@ -2148,7 +2148,7 @@
       "executable": false
     },
     "src/mallet/model.ts": {
-      "sha256": "236247395bbf1b46606db98f69ac9c09595293b2b26a0d3802f11633feb3dc3e",
+      "sha256": "f42754a3f418cae2e46faa935a9dd8b90d634db71c6fd9c791352f77b0c856da",
       "executable": false
     },
     "src/mallet/money.ts": {
@@ -2492,7 +2492,7 @@
       "executable": false
     },
     "src/mallet/staff.ts": {
-      "sha256": "aedbfd94e6a3f51e4ba1d42cdb6bc604c83bb7bd9c832371fc6704b5d659a018",
+      "sha256": "ff07c19d9caf3615117eee42184052ae0cfd72bc38bdc3271bc8880d14991eae",
       "executable": false
     },
     "src/mallet/status-notice-door.ts": {
@@ -2784,7 +2784,7 @@
       "executable": false
     },
     "src/mallet/ui/invoice-documents.ts": {
-      "sha256": "1e57730eeb4505f73e006dea4126b881d0d8f6ab96fd2ee7d168bfc834b2c5a9",
+      "sha256": "5b90710d3e88f802189ebdb182f4e84fedf9a6f6635917179d08f52602bac490",
       "executable": false
     },
     "src/mallet/ui/job.ts": {
@@ -5472,7 +5472,7 @@
       "executable": false
     },
     "tests/invoice-documents-browser.mjs": {
-      "sha256": "34b3e9f5f86b1a349b86005d5c41d2b8be986cacbed1ff4ac1ee49fd207fc047",
+      "sha256": "f6709e60ab5c48370675e2ef2e5b42d04a0553bd43165da02ef9340f562190c7",
       "executable": false
     },
     "tests/jobs-browser.mjs": {

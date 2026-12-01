@@ -14,13 +14,15 @@ export function invoiceRefundPanel(s:State,invoice:Row,limit=Infinity) {
  const refunds=rows(s,'refund').filter(r=>r.invoiceId===invoice.id&&isManualRefundTender(r.method)).map(refund=>{
   const note=rows(s,'creditNote').find(n=>n.id===refund.creditNoteId)
   if(!note)return ''
+  const payment=balance.payments.find(p=>p.id===refund.paymentId)
   const status=refundStatuses[refund.status]??refund.status
   const record=refund.status!=='refunded'&&refund.amountCents<=limit?form('invoiceRefund.record',
    select('Observed refund outcome','status',[['','Select an outcome'],['refunded','Refunded'],['failed','Failed'],['disputed','Disputed']])+
    area('Refund outcome evidence','evidence','','required maxlength="2000"')+
    '<label class="check"><input type="checkbox" name="confirm" value="record-refund" required> I confirm this outcome for the displayed amount and original tender.</label>',
    'Record manual refund',{invoiceId:invoice.id,refundId:refund.id,version:refund.version}):''
-  return `<li class="plain"><strong>${e(note.number)} · ${money(refund.amountCents)} · ${e(tenderName(refund.method))}</strong><p>${e(status)} · Sales tax reversal ${money(note.totals.salesTaxCents)}</p>${record}</li>`
+  const returned=note.lines.map((line:Row)=>`${e(line.description)} × ${e(line.quantity)}`).join(', ')
+  return `<li class="plain"><strong>${e(note.number)} · ${money(refund.amountCents)} · ${e(tenderName(refund.method))}</strong><p>${e(status)} · Sales tax reversal ${money(note.totals.salesTaxCents)}</p><p>Returned items ${returned}</p>${payment?`<p>Original tender ${e(tenderName(payment.method))} · ${e(payment.reference)}</p>`:''}${record}</li>`
  }).join('')
  const start=parts.length&&tenders.length?form('invoiceRefund.preview',
   select('Returned part','part',parts.map(({line,source,remainingMilli})=>[JSON.stringify(source),line.description+' · '+remainingMilli/1000+' available']))+

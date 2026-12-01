@@ -4,9 +4,9 @@ import {join} from 'node:path'
 import {localHttps} from './support/local-https.mjs'
 import {taxDraftFixture,finishTaxInvoice,taxAccountFixture} from './support/tax-custody-journey.mjs'
 import {chromium} from '@playwright/test'
-import {installation} from './harness.mjs'
+import {archive,installation,restore} from './harness.mjs'
 import {mixedDocumentInvoice} from './support/invoice-documents-journey.mjs'
-import {creditAccountFixture,creditInvoice} from './support/refunds-journey.mjs'
+import {creditAccountFixture,creditInput,creditInvoice} from './support/refunds-journey.mjs'
 
 export async function invoiceRefundBrowser(){
  const h=await installation({network:true,assets:true,secureNetwork:true,localhost:true});let browser
@@ -14,7 +14,8 @@ export async function invoiceRefundBrowser(){
   const setup=await localHttps(h.origin+'/setup',{method:'POST',headers:{Origin:h.origin,Cookie:h.owner,'Content-Type':'application/x-www-form-urlencoded'},body:'confirm=yes&ratePercent=7.5&partsTaxable=yes'})
   assert.equal(setup.status,303)
   const {account}=await creditAccountFixture(h),{invoice,exported}=await creditInvoice(h,account,'1',2)
-  const payment=await h.command('payment.record',{invoiceId:invoice.id,version:invoice.version,amountCents:432,method:'cash',reference:'Cash receipt 472',evidence:'Cash received at the counter'})
+  const payment=await h.command('payment.record',{invoiceId:invoice.id,version:invoice.version,amountCents:216,method:'cash',reference:'Cash receipt 472',evidence:'Cash received at the counter'})
+  await h.command('payment.record',{invoiceId:invoice.id,version:invoice.version,amountCents:216,method:'cash',reference:'Cash receipt 473',evidence:'Second cash payment at the counter'})
   const original=await h.command('invoice.issue',{invoiceId:invoice.id,version:invoice.version,reference:'Original invoice copy',warrantyTerms:'Reviewed terms',confirm:'issue-invoice'})
   const invoiceUrl=h.origin+'/app/invoices/'+invoice.id
   const pdfUrl=h.origin+'/api/mallet/invoice-documents/'+original.id+'.pdf'
@@ -53,6 +54,10 @@ export async function invoiceRefundBrowser(){
   await p.getByRole('button',{name:'Issue credit note'}).click()
   assert.match(await p.locator('#refunds').innerText(),/Awaiting manual refund/)
   assert.match(await p.locator('#refunds').innerText(),/Refunds recorded \$0\.00/)
+  const refundItem=form('record').locator('..')
+  assert.match(await refundItem.innerText(),/Returned items Returned accessory × 1/)
+  assert.match(await refundItem.innerText(),/Original tender Cash · Cash receipt 472/)
+  assert.doesNotMatch(await refundItem.innerText(),/Cash receipt 473/)
   await form('record').getByLabel('Observed refund outcome').selectOption('refunded')
   await form('record').getByLabel('Refund outcome evidence').fill('Handed $1.09 cash to the customer')
   await form('record').getByRole('checkbox').check()
@@ -77,6 +82,15 @@ export async function invoiceRefundBrowser(){
   await p.getByRole('button',{name:'Preview credit note'}).click()
   assert.match(await p.getByRole('alert').innerText(),/exceeds the uncredited original quantity/)
   assert.deepEqual((await h.state()).records,after)
+
+  const fresh=await installation()
+  try{
+   await restore(fresh,await archive(h))
+   const restored=(await fresh.state()).records
+   for(const kind of ['invoice','invoiceDocument','export','payment','creditNote','refund'])assert.deepEqual(restored[kind],after[kind],kind)
+   assert.equal(await (await fresh.request(csvUrl)).text(),csv)
+   assert.deepEqual(Buffer.from(await (await fresh.request(new URL(pdfUrl).pathname)).arrayBuffer()),pdf)
+  }finally{await fresh.close()}
  }finally{await browser?.close();await h.close()}
 }
 
@@ -133,11 +147,42 @@ export async function delegatedInvoiceRefundBrowser(){
   assert.deepEqual((await h.state()).records,pending)
 
   await h.stepUp(cashier.cookie)
+  assert.equal((await post(h.owner,approved)).status(),409,'The review belongs to the session that previewed it')
   await issue.getByRole('button',{name:'Issue credit note'}).click()
   const record=p.locator('form:has(input[name="command"][value="invoiceRefund.record"])')
-  await record.getByLabel('Observed refund outcome').selectOption('refunded')
-  await record.getByLabel('Refund outcome evidence').fill('Issued check 201 to the customer')
-  await record.getByRole('checkbox').check()
+  const fillOutcome=async()=>{
+   await record.getByLabel('Observed refund outcome').selectOption('refunded')
+   await record.getByLabel('Refund outcome evidence').fill('Issued check 201 to the customer')
+   await record.getByRole('checkbox').check()
+  }
+  await fillOutcome()
+  const outcome=await record.evaluate(f=>Object.fromEntries(new FormData(f)))
+  // Native invoices do not duplicate the linked repair's location.
+  await db.prepare("UPDATE mallet_records SET value=json_set(value,'$.location','other') WHERE kind='job' AND id=?").bind(invoice.jobId).run()
+  const otherLocation=(await h.state()).records
+  assert.equal((await p.goto(invoiceUrl)).status(),404)
+  await p.goto(h.origin+'/app/staff')
+  assert.equal(await p.getByRole('link',{name:invoice.number,exact:true}).count(),0)
+  const download=await h.request('/api/mallet/staff/state?download=1',{as:cashier.cookie})
+  assert.equal(download.status,200)
+  const {records,balances}=await download.json()
+  for(const kind of ['invoice','payment','creditNote','refund'])assert.deepEqual(records[kind],[],kind)
+  assert.deepEqual(balances,[])
+  assert.equal((await post(cashier.cookie,values)).status(),404)
+  assert.equal((await post(cashier.cookie,outcome)).status(),404)
+  await h.command('credit.preview',creditInput(invoice,payment,'Other location credit'),{as:cashier.cookie,status:403})
+  await h.command('refund.record',{...outcome,invoiceId:undefined,version:Number(outcome.version),reference:'Other location outcome'},{as:cashier.cookie,status:403})
+  assert.deepEqual((await h.state()).records,otherLocation)
+  await db.prepare("UPDATE mallet_records SET value=json_remove(value,'$.location') WHERE kind='job' AND id=?").bind(invoice.jobId).run()
+
+  await db.prepare('UPDATE mallet_session_proofs SET step_up_until=0 WHERE operator_id=?').bind(cashier.id).run()
+  const recordStepUp=await post(cashier.cookie,outcome)
+  assert.equal(recordStepUp.status(),303)
+  assert.equal(new URL(recordStepUp.headers().location,h.origin).pathname,'/app/security')
+  assert.deepEqual((await h.state()).records.refund[0].history,[])
+  await h.stepUp(cashier.cookie)
+  await p.goto(invoiceUrl+'#refunds')
+  await fillOutcome()
   await record.getByRole('button',{name:'Record manual refund'}).click()
   assert.match(await p.locator('#refunds').innerText(),/MC-000001 · \$1\.09 · Check\s+Refund recorded/)
   const refunded=(await h.state()).records
