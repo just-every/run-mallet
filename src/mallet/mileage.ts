@@ -1,24 +1,56 @@
 import {bump, choice, event, expectVersion, fail, find, integer, put, rows, text, who, type Handler, type State, type Row} from './model'
 import {instant} from './workshop'
+import {coverageOwnership} from './coverage-follow-up'
+import {optedOut} from './approval-chasing'
+import {requiresReturnReading} from './asset-types'
 
 export function readings(s:State,assetId:string) {
  const all=rows(s,'reading').filter(r=>r.assetId===assetId),replaced=new Set(all.map(r=>r.corrects).filter(Boolean))
  return all.filter(r=>!replaced.has(r.id)).sort((a,b)=>a.observedAt.localeCompare(b.observedAt)||a.at.localeCompare(b.at)||a.id.localeCompare(b.id))
 }
-export function serviceDue(s:State,assetId:string,now:string) {
- const active=readings(s,assetId)
- return rows(s,'serviceInterval').filter(r=>r.assetId===assetId).map((rule):Row & {latest:Row|null,distanceDue:boolean|null,timeDue:boolean}=>{
-  const latest=active.filter(r=>r.unit===rule.unit).at(-1)
-  return {...rule,latest:latest??null,distanceDue:latest?latest.value>=rule.dueValue:null,timeDue:now.slice(0,10)>=rule.dueDate}
- })
+export function serviceTrigger(s:State,rule:Row,now:string) {
+ const latest=readings(s,rule.assetId).findLast(r=>r.unit===rule.unit&&r.observedAt<=now)??null
+ return {latest,distanceDue:rule.dueValue!=null&&latest?latest.value>=rule.dueValue:null,timeDue:!!rule.dueDate&&now.slice(0,10)>=rule.dueDate}
+}
+export const serviceDue=(s:State,assetId:string,now:string)=>rows(s,'serviceInterval').filter(r=>r.assetId===assetId).map(rule=>({...rule,...serviceTrigger(s,rule,now)} as Row & ReturnType<typeof serviceTrigger>))
+export const serviceRecipient=(asset:Row)=>String(asset.customerEmail??'').trim().toLowerCase()
+export const soldAsset=(s:State,asset:Row)=>(asset.coverageTransfers??[]).some((r:Row)=>r.ownership===coverageOwnership(s,asset))
+export const serviceOptedOut=(s:State,asset:Row)=>!!optedOut(s,serviceRecipient(asset))||(asset.serviceOptOuts??[]).some((r:Row)=>r.to===serviceRecipient(asset))
+export function serviceReminderStop(s:State,rule:Row,asset:Row|undefined):string {
+ if(rule.completion)return 'Service completed'
+ if(!asset||asset.privacyErasedAt||rows(s,'retentionReceipt').some(r=>r.action==='customer.erase'&&r.customerId===asset.customerAccountId))return 'Customer record unavailable or erased'
+ const transfers=asset.coverageTransfers??[]
+ if(soldAsset(s,asset)||(rule.transferCount==null?transfers.some((r:Row)=>r.at>=rule.at):transfers.length>rule.transferCount))return 'Vehicle sold or returned'
+ if(rule.ownership&&rule.ownership!==coverageOwnership(s,asset))return 'Vehicle ownership or customer contact changed'
+ if(serviceOptedOut(s,asset))return 'Customer opted out of service reminders'
+ return ''
 }
 export const mileage:Handler=(c,command,p)=>{
- if(command!=='reading.record'&&command!=='serviceInterval.save')return
+ if(command==='serviceInterval.optOut'){
+  const asset=find(c.s,'asset',p.assetId);expectVersion(asset,p.version)
+  const to=serviceRecipient(asset)
+  if(!to||serviceOptedOut(c.s,asset))fail('OUTREACH_STOP','A current address without a recorded opt-out is required.')
+  const withdrawal={to,evidence:text(p.evidence,'how the customer opted out',2000),at:c.now,by:who(c)}
+  bump(c.s,'asset',asset,{serviceOptOuts:[...(asset.serviceOptOuts??[]),withdrawal]})
+  event(c,command,null,asset.id,{assetId:asset.id});return withdrawal
+ }
+ if(!['reading.record','serviceInterval.save','serviceInterval.complete'].includes(command))return
  const job=find(c.s,'job',p.jobId);expectVersion(job,p.version)
+ if(command==='serviceInterval.complete'){
+  const rule=find(c.s,'serviceInterval',p.intervalId);expectVersion(rule,p.itemVersion)
+  if(rule.assetId!==job.assetId||!job.completedAt||job.completedAt<rule.at||rule.completion)fail('SERVICE_COMPLETION','Choose this vehicle’s completed repair from this service interval or later.')
+  const completion={jobId:job.id,completedAt:job.completedAt,by:who(c),at:c.now}
+  const row=bump(c.s,'serviceInterval',rule,{completion})
+  event(c,command,job.id,rule.id,completion);return row
+ }
  if(command==='serviceInterval.save') {
-  const unit=choice(p.unit??'miles',['miles','km','hours'],'units'),dueDate=text(p.dueDate,'dueDate',10)
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!Number.isFinite(Date.parse(dueDate+'T00:00:00Z'))||new Date(dueDate).toISOString().slice(0,10)!==dueDate)fail('INPUT','Use a valid due date.',null,400)
-  const row=put(c.s,'serviceInterval',{assetId:job.assetId,jobId:job.id,name:text(p.name,'service name'),unit,dueValue:integer(p.dueValue,'due reading',0,100_000_000),dueDate,by:who(c),at:c.now})
+  const asset=find(c.s,'asset',job.assetId)
+  if(!requiresReturnReading(asset)||asset.privacyErasedAt||soldAsset(c.s,asset))fail('SERVICE_ASSET','Use an active vehicle or equipment record.')
+  const unit=choice(p.unit??'miles',['miles','km','hours'],'units'),dueDate=text(p.dueDate,'due date',10,true)||null
+  const dueValue=p.dueValue==null||p.dueValue===''?null:integer(p.dueValue,'due reading',0,100_000_000)
+  if(dueDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!Number.isFinite(Date.parse(dueDate+'T00:00:00Z'))||new Date(dueDate).toISOString().slice(0,10)!==dueDate))fail('INPUT','Use a valid due date.',null,400)
+  if(dueDate===null&&dueValue===null)fail('INPUT','Enter a due date, a due reading, or both.',null,400)
+  const row=put(c.s,'serviceInterval',{assetId:job.assetId,jobId:job.id,name:text(p.name,'service name'),unit,dueValue,dueDate,ownership:coverageOwnership(c.s,asset),transferCount:(asset.coverageTransfers??[]).length,by:who(c),at:c.now})
   event(c,command,job.id,row.id,row);return row
  }
  const unit=choice(p.unit??'miles',['miles','km','hours'],'units'),stage=choice(p.stage,['intake','out'],'reading stage'),value=integer(p.value,'reading',0,100_000_000),observedAt=instant(p.observedAt,'observation date')

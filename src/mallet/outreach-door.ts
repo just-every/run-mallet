@@ -24,6 +24,7 @@ export async function outreachCommand(env:Bindings,actor:Actor,authority:Authori
   withdrawalToken=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
   input={...input,withdrawUrl:env.AUTH_ORIGIN+'/declined-email/'+withdrawalToken,bookingUrl:env.AUTH_ORIGIN+'/book?declined='+withdrawalToken}
  }
+ if(command==='outreach.schedule'&&input.kind==='service')input={...input,bookingUrl:env.AUTH_ORIGIN+'/book'}
  const row=await execute(env.DB,actor as any,command,input,checked)
  if(withdrawalToken)await env.DB.prepare('INSERT INTO mallet_declined_withdrawal_tokens(token_hash,consent_id,outreach_id) VALUES(?,?,?)').bind(await digest(withdrawalToken),row.consentId,row.id).run()
  if(command==='outreach.schedule'){
@@ -39,7 +40,8 @@ async function authorized(env:Bindings,row:any){
 /** Bounded cron work; a persisted claim can never initiate a second send. */
 export async function runOutreach(original:Bindings,at:number){
  const env=runtimeBindings(original),now=new Date(at).toISOString(),actualNow=new Date(Math.max(at,Date.now())).toISOString(),snapshot=await load(env.DB)
- const executionTime=(r:any)=>r.kind==='declined'?actualNow:now
+ const usesCurrentTime=(r:any)=>r.kind==='declined'||r.kind==='service'
+ const executionTime=(r:any)=>usesCurrentTime(r)?actualNow:now
  for(const candidate of rows(snapshot,'outreach').filter(r=>r.status==='claimed'||r.status==='pending'&&(outreachStop(snapshot,r,executionTime(r))||outreachDue(snapshot,r,executionTime(r)))).sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||a.id.localeCompare(b.id)).slice(0,100)){
   let r=candidate
   const currentTime=executionTime(r)
@@ -53,8 +55,8 @@ export async function runOutreach(original:Bindings,at:number){
   if(r.status!=='claimed')continue
   let status='skipped',provider='none',providerReference='',reason=''
   try{
-   const current=await load(env.DB),handoffNow=new Date(Math.max(at,Date.now())).toISOString()
-   const live=rows(current,'outreach').find(x=>x.id===r.id)!,hasAuthority=await authorized(env,r)
+   const hasAuthority=await authorized(env,r),current=await load(env.DB),handoffNow=new Date(Math.max(at,Date.now())).toISOString()
+   const live=rows(current,'outreach').find(x=>x.id===r.id)!
    reason=!hasAuthority?'Current owner or native technician authority unavailable':outreachStop(current,live,handoffNow)
    if(!reason&&outreachDue(current,r,handoffNow)){
     let content=r.instructions
@@ -68,11 +70,12 @@ export async function runOutreach(original:Bindings,at:number){
     }else content=r.content
     const mail=operatorMail(env)
     if(mail){
-     const result=await mail.send({deliveryId:r.id,from:String(env.MAIL_FROM??''),to:[r.to],subject:r.kind==='appointment'?'Your appointment reminder':r.kind==='balance'?'Your invoice balance reminder':'Your declined-work follow-up',text:content,html:'<p>'+e(content).replaceAll('\n','<br>')+'</p>',headers:{}})
+     const html=r.kind==='service'?'<p>'+e(r.instructions).replaceAll('\n','<br>')+' <a href="'+e(r.bookingUrl)+'">'+e(r.bookingUrl)+'</a></p>':'<p>'+e(content).replaceAll('\n','<br>')+'</p>'
+     const result=await mail.send({deliveryId:r.id,from:String(env.MAIL_FROM??''),to:[r.to],subject:r.kind==='service'?r.subject:r.kind==='appointment'?'Your appointment reminder':r.kind==='balance'?'Your invoice balance reminder':'Your declined-work follow-up',text:content,html,headers:{}})
      status=['rejected','rate_limited','unavailable'].includes(result.status)?'failed':result.status;provider=result.provider??'mail';providerReference=result.providerMessageId??''
     }else{status='failed';provider='unavailable'}
    }else if(!reason)reason='Recipient allowed hours or eligibility no longer permit handoff'
   }catch{status='uncertain';provider='mail'}
-  try{await execute(env.DB,scheduler,'outreach.outcome',{id:r.id,version:r.version,status,provider,providerReference,reason},undefined,r.kind==='declined'?new Date(Math.max(at,Date.now())).toISOString():now)}catch{}
+  try{await execute(env.DB,scheduler,'outreach.outcome',{id:r.id,version:r.version,status,provider,providerReference,reason},undefined,usesCurrentTime(r)?new Date(Math.max(at,Date.now())).toISOString():now)}catch{}
  }
 }
