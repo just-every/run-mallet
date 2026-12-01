@@ -27,6 +27,8 @@ destination's category choices in its own business profile.
 
 Fleet maintenance agreements include the enrolled account and vehicle IDs, fixed fee, covered service, monthly visit allowance, draft history, repair-order redemptions, and enrollment and cancellation attribution. A draft is an internal billing review record. Customer data exports scope agreement history to the account enrolled in the plan, including merged accounts. A vehicle transfer preserves its existing redemption under the original agreement. If an unused vehicle is erased, the agreement keeps its former roster ID as part of the retained billing history.
 
+Inspection reports, email delivery history and signed estimate receipts also survive restore. Inspection and signing links require token digests stored only in the issuing installation. Use the restored repair order to retrieve its signed receipt.
+
 Keep backups private. They contain your customers' names and contact details.
 
 Backups retain reviewed inspection reports and their question threads, including draft citations and approved replies. On restore, staff can read the historical thread. Customers need a new private link, which starts a new thread. The owner’s customer export includes the thread, and eligible personal-data erasure removes it.

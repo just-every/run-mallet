@@ -39,8 +39,8 @@ export async function customerLinkResponse(request:Request,original:Bindings):Pr
  if(!match)return null
  const env=runtimeBindings(original)
  if(url.origin!==env.AUTH_ORIGIN||(request.headers.has('host')&&request.headers.get('host')?.toLowerCase()!==url.host.toLowerCase()))return new Response('Not found',{status:404})
- const asking=request.method==='POST'&&match[2]==='/questions'
- if(!asking&&!['GET','HEAD'].includes(request.method))return unavailable(405)
+ const submitting=request.method==='POST'&&['/questions','/decision'].includes(match[2])
+ if(!submitting&&!['GET','HEAD'].includes(request.method))return unavailable(405)
  if(!/^[A-Za-z0-9_-]{43}$/.test(match[1]))return unavailable()
  const hash=await digest(match[1]),found=await env.DB.prepare('SELECT id,job_id FROM mallet_customer_links WHERE token_hash=?').bind(hash).first<{id:string;job_id:string}>()
  if(!found)return unavailable()

@@ -1,4 +1,5 @@
 import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler} from './model'
+import {openInspectionDecision,reviewedDecisionEstimate} from './approval-links'
 import {inspectionQuestion} from './inspection-questions'
 export const reportCommands=['inspectionReport.review','inspectionReport.claim','inspectionReport.outcome','inspectionReport.ask','inspectionReport.approveReply']
 export const internalReportCommands=['inspectionReport.claim','inspectionReport.outcome','inspectionReport.ask']
@@ -30,12 +31,22 @@ export const inspectionReports:Handler=(c,command,p)=>{
   if(rows(c.s,'inspectionReportDelivery').some(x=>x.operationId===operationId))fail('REPORT_REPLAY','This send was already claimed. Review its retained outcome; it will not be retried automatically.')
   if(p.consent!==true)fail('REPORT_CONSENT','Confirm the recipient and explicit customer permission for this report email.',null,422)
   const to=text(p.to,'customer email',254);if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))fail('INPUT','Provide a valid customer email.',null,400)
-  const row=put(c.s,'inspectionReportDelivery',{jobId:report.jobId,reportId:report.id,operationId,to,consentEvidence:text(p.consentEvidence,'customer permission evidence',2000),status:'unconfirmed',claimedAt:c.now,by:who(c)})
+  const reviewed=p.collectDecision===true?reviewedDecisionEstimate(c.s,report):undefined
+  if(p.collectDecision===true){
+   if(!reviewed)fail('REPORT_APPROVAL','Review every line of one current, open estimate eligible for customer signing.')
+   if(reviewed.to.toLowerCase()!==to.toLowerCase())fail('REPORT_RECIPIENT','Send a signing link only to the repair’s customer email.',null,422)
+  }
+  const row=put(c.s,'inspectionReportDelivery',{jobId:report.jobId,reportId:report.id,operationId,to,consentEvidence:text(p.consentEvidence,'customer permission evidence',2000),status:'unconfirmed',claimedAt:c.now,by:who(c),...(reviewed?{collectDecision:true,customerEmailRevision:reviewed.customerEmailRevision}:{})})
   event(c,command,report.jobId,row.id,{reportId:report.id});return row
  }
  const row=find(c.s,'inspectionReportDelivery',p.deliveryId);expectVersion(row,p.version)
  if(row.status!=='unconfirmed')fail('REPORT_DELIVERY','This outcome was already recorded.')
  if(!['accepted','development','failed','uncertain','rate_limited'].includes(p.status))fail('INPUT','Unknown mail outcome.',null,400)
  const next=bump(c.s,'inspectionReportDelivery',row,{status:p.status,provider:text(p.provider,'provider',100),providerMessageId:p.providerMessageId?text(p.providerMessageId,'provider message id',1024):null,linkId:text(p.linkId,'inspection link'),at:c.now})
- event(c,command,row.jobId,row.id,{status:next.status});return next
+ let signingEnabled=false
+ if(row.collectDecision&&['accepted','development'].includes(next.status)){
+  const report=find(c.s,'inspectionReport',row.reportId),parent=find(c.s,'diagnosisLink',next.linkId)
+  if(parent.reportId===report.id&&parent.jobId===report.jobId)signingEnabled=Boolean(openInspectionDecision(c,report,parent,next))
+ }
+ event(c,command,row.jobId,row.id,{status:next.status});return row.collectDecision?{...next,signingEnabled}:next
 }

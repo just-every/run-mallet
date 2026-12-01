@@ -7,7 +7,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | # | Claim | Clauses | Status |
 | --- | --- | --- | --- |
 | 1 | "Mallet checks cars in by VIN" | `INTAKE-003` done; `VEH-001` partial | partial |
-| 2 | "texts photo inspections for line-by-line approval" | `DVI-002` done; `DVI-003` partial; `MSG-001` missing; `EST-003` done; `ESTIMATE-001` partial | partial |
+| 2 | "emails photo inspections for line-by-line approval" | `DVI-002` done; `DVI-003` partial; `EST-003` done | partial |
 | 3 | "orders parts" | `BUY-002` done | done |
 | 4 | "runs the technician board" | `FLOW-001` partial | partial |
 | 5 | "takes payment" | `PAY-003` missing | missing |
@@ -15,7 +15,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 7 | "100% free, open source" | `OPEN-001` done | done |
 | 8 | "alternative to Tekmetric, Shopmonkey and Mitchell 1 Manager SE" | `MOVE-001` partial; `MOVE-002` partial; `MOVE-003` partial | partial |
 | 9 | RO 4127 · VIN decoded · 62,100 mi | `VEH-001` partial; `VEH-002` done | partial |
-| 10 | Inspection · 2 red, 3 yellow · texted to Dana Brooks | `DVI-001` done; `DVI-003` partial; `MSG-001` missing | partial |
+| 10 | Inspection · 2 red, 3 yellow · emailed to Dana Brooks | `DVI-001` done; `DVI-003` partial | partial |
 | 11 | Front brakes approved · cabin filter declined → due at 67,000 mi | `ESTIMATE-001` partial; `EST-005` done | partial |
 | 12 | Pads backordered at Worldpac → staff-recorded local quote +$8.40 · Dana re-approved 10:05 | `ADV-004` partial; `BUY-001` partial; `ESTIMATE-001` partial | partial |
 | 13 | Bay 3 · Luis Romero · 2.4 hrs sold · promise 5:00 pm · ready 4:10 | `WORKSHOP-001` partial; `FLOW-001` partial; `FLOW-002` done | partial |
@@ -27,7 +27,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 19 | RO card: mileage in, last visit, "6 visits · 5 imported from Tekmetric" | `WORKSHOP-001` partial; `VEH-002` done; `MOVE-001` partial | partial |
 | 20 | "Luis inspects 39 points on a tablet" | `DVI-001` done | done |
 | 21 | "Every red and yellow item carries a measurement and a photo" | `DVI-001` done; `DVI-002` done | done |
-| 22 | Inspection texted, "Delivered 9:12 · opened 9:19" | `DVI-003` partial; `MSG-001` missing | partial |
+| 22 | Inspection emailed, "Delivered 9:12 · opened 9:19" | `DVI-003` partial | partial |
 | 23 | "The agent prices what Luis found" | `ADV-001` partial; `AGENT-001` partial | partial |
 | 24 | MOTOR labor times (1.6 + 0.8 hrs) | `GUIDE-001` missing | missing |
 | 25 | "Checked by Kayla Ortiz" before it goes out | `ESTIMATE-001` partial; `AGENT-001` partial | partial |
@@ -36,7 +36,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 28 | The advisor agent compares staff-recorded quotes, fitment and pickup impact | `ADV-004` partial | partial |
 | 29 | "reprices the line" | `ESTIMATE-001` partial; `AGENT-001` partial | partial |
 | 30 | "checks Bay 3’s afternoon" | `AGENT-001` partial; `FLOW-002` done | partial |
-| 31 | Dana re-approves the revised estimate | `EST-003` done; `ESTIMATE-001` partial | partial |
+| 31 | "Dana re-approves from the email" | `EST-003` done; `ESTIMATE-001` partial | partial |
 | 32 | Worldpac backorder, staff-recorded Morse Rd supplier quote, PO approved, pads scanned to RO 4127 | `ADV-004` partial; `BUY-001` partial; `PART-006` done | partial |
 | 33 | "Customer promise changed: no" | `FLOW-002` done | done |
 | 34 | "Every car’s stage, promise and clock, live" | `FLOW-001` partial; `FLOW-002` done; `TIME-001` partial | partial |

@@ -9,7 +9,7 @@ export async function reportUpload(h,finding,bytes,mime,variant='original',origi
  for(let offset=0,ordinal=0;offset<bytes.length;offset+=65536,ordinal++){const chunk=bytes.subarray(offset,offset+65536);await h.api('/api/mallet/media/uploads/'+media.id+'/chunks/'+ordinal,{sha256:createHash('sha256').update(chunk).digest('hex'),base64:chunk.toString('base64')},{method:'PUT'})}
  return h.api('/api/mallet/media/uploads/'+media.id+'/complete',{})
 }
-export async function prepareReport(h,bookingOptions){
+export async function prepareReport(h,bookingOptions,{includeFilter=false}={}){
  await shopSetup(h);const {job,asset}=await booking(h,bookingOptions),pixels=await readFile('tests/fixtures/dvi/front-brake.png')
  const finding=await h.api('/api/mallet/media/findings',{jobId:job.id,clientId:randomUUID(),title:'Front brake pads',capturedAt:'2026-10-19T09:15:00Z'}),photo=await reportUpload(h,finding,pixels,'image/png')
  const sharedPhoto=await reportUpload(h,{id:photo.findingId,capturedAt:photo.capturedAt},pixels,'image/png','shared',photo.id)
@@ -18,7 +18,8 @@ export async function prepareReport(h,bookingOptions){
  const template=await h.command('inspectionTemplate.save',{version:0,name:'synthetic-mallet-4 brake check',vehicle:'Passenger vehicle',service:'Brakes',reason:'synthetic-mallet-5',items:[{id:'front-pads',label:'Front brake pads',measurement:{name:'Pad thickness',unit:'mm'}}]})
  let inspection=await h.command('inspection.assign',{jobId:job.id,version:job.version,templateId:template.id,templateVersion:template.version,templateRevision:1,technicianId:(await h.state()).actor.id,reason:'synthetic-mallet-6'})
  inspection=await h.command('inspection.record',{jobId:job.id,version:job.version,inspectionId:inspection.id,inspectionVersion:inspection.version,itemId:'front-pads',outcome:'red',measurementValue:2.5,measurementUnit:'mm',photoUploadId:photo.id,reason:'Measured pad thickness below shop replacement criterion'})
- let q=await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'part',description:'Brake pads',quantity:2,unitCents:2500,unitDiscountCents:500,costCents:1000},{kind:'labor',description:'Replace and tune',quantity:1.5,unitCents:12000}]});q=await h.command('estimate.approve',{estimateId:q.id,version:q.version,revision:1})
+ const otherLine=includeFilter?{kind:'part',description:'Cabin air filter',quantity:1,unitCents:4500}:{kind:'labor',description:'Replace and tune',quantity:1.5,unitCents:12000}
+ let q=await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'part',description:'Brake pads',quantity:2,unitCents:2500,unitDiscountCents:500,costCents:1000},otherLine]});q=await h.command('estimate.approve',{estimateId:q.id,version:q.version,revision:1})
  const current=(await h.state()).records.job.find(x=>x.id===job.id)
  await h.command('diagnosis.record',{jobId:job.id,version:current.version,...coilDiagnosis})
  const entry={inspectionId:inspection.id,inspectionVersion:inspection.version,resultId:inspection.results[0].id,estimateId:q.id,estimateVersion:q.version,revision:1,lineIds:[q.revisions[0].lines[0].id],mediaIds:[sharedPhoto.id,sharedVideo.id],explanation:'The front pads measured 2.5 mm. Your advisor recommends the linked pad replacement. Please contact the shop before approving any work.'}
@@ -260,11 +261,16 @@ export async function inspectionReportFailureJourney(){
  let providerStatus=422,calls=0
  const h=await installation({outboundService:async request=>{assert.equal(new URL(request.url).hostname,'api.sendgrid.com');calls++;return new Response(null,{status:providerStatus})}})
  try{
-  const {input}=await prepareReport(h),report=await h.command('inspectionReport.review',input);await h.configure({MAIL_PROVIDER:'sendgrid'})
+  const {input,entry,asset,quote}=await prepareReport(h),report=await h.command('inspectionReport.review',input);await h.configure({MAIL_PROVIDER:'sendgrid'})
+  const signable=await h.command('inspectionReport.review',{...input,entries:[{...entry,lineIds:quote.revisions[0].lines.map(line=>line.id)}]})
   for(const [status,expected]of [[422,'failed'],[429,'rate_limited'],[503,'uncertain']]){
    providerStatus=status;const before=calls,send={reportId:report.id,operationId:randomUUID(),to:'synthetic-mallet-12@example.test',consentEvidence:'Customer explicitly requested this reviewed email.',consent:true}
    const outcome=await h.command('inspectionReport.send',send);assert.equal(outcome.status,expected);assert.equal(calls,before+1)
    await h.command('inspectionReport.send',send,{status:409});assert.equal(calls,before+1,'A provider failure has one send attempt and no automatic replay')
+   const signing={...send,reportId:signable.id,to:asset.customerEmail,operationId:randomUUID(),collectDecision:true}
+   const refused=await h.command('inspectionReport.send',signing);assert.equal(refused.status,expected);assert.equal(refused.signingEnabled,false)
+   assert.equal((await h.request(new URL(refused.url).pathname+'/decision',{as:''})).status,404)
+   await h.command('inspectionReport.send',signing,{status:409});assert.equal(calls,before+2,'A failed signing send is also claimed only once')
    assert.ok(!(await (await h.request('/app/jobs/'+input.jobId)).text()).includes('Handed to the mail provider; delivery not confirmed'))
   }
  }finally{await h.close()}
@@ -272,7 +278,11 @@ export async function inspectionReportFailureJourney(){
 
 export async function inspectionReportDevelopmentJourney(){
  const h=await installation({bindings:{AUTH_LOCAL:'true'}})
- try{const {input}=await prepareReport(h),report=await h.command('inspectionReport.review',input),count=h.messages.length,send={reportId:report.id,operationId:randomUUID(),to:'synthetic-mallet-24@example.test',consentEvidence:'Customer requested this report by email.',consent:true}
+ try{const {input,entry,asset,quote}=await prepareReport(h),report=await h.command('inspectionReport.review',input),count=h.messages.length,send={reportId:report.id,operationId:randomUUID(),to:'synthetic-mallet-24@example.test',consentEvidence:'Customer requested this report by email.',consent:true}
  const receipt=await h.command('inspectionReport.send',send);assert.equal(receipt.status,'development');assert.equal(receipt.providerMessageId,null);assert.equal(h.messages.length,count,'Suppression never contacts a mail provider');await h.command('inspectionReport.send',send,{status:409})
+ const signable=await h.command('inspectionReport.review',{...input,entries:[{...entry,lineIds:quote.revisions[0].lines.map(line=>line.id)}]})
+ const signing=await h.command('inspectionReport.send',{...send,reportId:signable.id,operationId:randomUUID(),to:asset.customerEmail,collectDecision:true})
+ assert.equal(signing.status,'development');assert.equal(signing.signingEnabled,true);assert.equal(h.messages.length,count)
+ assert.equal((await h.request(new URL(signing.url).pathname+'/decision',{as:''})).status,200)
  }finally{await h.close()}
 }

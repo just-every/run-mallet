@@ -75,7 +75,8 @@ export const workshop: Handler = (c, command, p) => {
       requireUniqueAsset(c,fields,asset.id)
       const before = assetFields({ ...asset, category: undefined }, asset)
       const customerChanged = fields.customerName !== asset.customerName || fields.customerEmail !== asset.customerEmail
-      const row = bump(c.s, 'asset', asset, {...fields,...(customerChanged?{customerOwnershipVersion:(asset.customerOwnershipVersion??0)+1}:{})})
+      const emailChanged = (asset.customerEmail ?? '').toLowerCase() !== fields.customerEmail.toLowerCase()
+      const row = bump(c.s, 'asset', asset, {...fields,...(customerChanged?{customerOwnershipVersion:(asset.customerOwnershipVersion??0)+1}:{}),...(emailChanged?{customerEmailRevision:(asset.customerEmailRevision??0)+1}:{})})
       event(c, command, null, row.id, { before, after: fields })
       return row
     }

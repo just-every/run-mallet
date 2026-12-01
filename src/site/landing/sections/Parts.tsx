@@ -5,7 +5,7 @@ const steps = [
   { time: '9:41 am', note: 'Worldpac backorder notice', tone: 'red' },
   { time: '9:44 am', note: '2 options ready', tone: 'cyan' },
   { time: '9:50 am', note: 'Kayla reviewed the draft PO', tone: 'cyan' },
-  { time: '9:52 am', note: 'Revised estimate sent to Dana', tone: 'cyan' },
+  { time: '9:52 am', note: 'Revised estimate emailed to Dana', tone: 'cyan' },
   { time: '10:05 am', note: <>Dana re-approved <Tick /></>, tone: 'green' },
   { time: '10:06 am', note: 'Kayla approved the PO', tone: 'cyan' },
   { time: '11:20 am', note: `Pads received · scanned to ${ro.number}`, tone: 'green' },
@@ -18,7 +18,7 @@ export function Parts() {
       <div className="site-wrap">
         <div className="split parts">
           <SectionHead id="parts-title" eyebrow="Parts · 9:41 am" title={<>Pads backordered. <span className="keep">Promise still 5:00.</span></>}
-            lead="The advisor agent compares staff-recorded quotes by fitment, cost and pickup impact. Kayla reviews the draft PO, and Dana approves the revised estimate." />
+            lead="The advisor agent compares staff-recorded quotes by fitment, cost and pickup impact. Kayla reviews the draft PO, and Dana approves the revised estimate from the email." />
           <div className="parts-cards">
             <article className="card supplier failed">
               <h3>Worldpac · front ceramic pads</h3>

@@ -668,7 +668,12 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(dailyCloseCommands.includes(command))return redirect(dailyCloseHref(result.day)+(command==='dailyClose.correct'?'#close-corrections':''))
    if(command.startsWith('deposit.'))return redirect('/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}))
    if(command==='customer.mergePreview')return page('Review duplicate merge',mergePreviewPage(result,input),actor,200,{section:'customers'})
-   if(command==='inspectionReport.send')return page('Inspection report email',`<section class="card"><p>${e(result.status==='accepted'?'Handed to the mail provider; delivery is not confirmed.':result.status==='development'?'Saved to the development outbox; not sent.':'Send failed or is uncertain. Contact the customer; no automatic retry will occur.')}</p><a href="${e(result.url)}">Open reviewed customer report</a><p><a href="/app/jobs/${e(result.jobId)}#inspection-reports">Return to repair</a></p></section>`,actor,200,{section:'jobs'})
+   if(command==='inspectionReport.send'){
+    const handedOff=['accepted','development'].includes(result.status)
+    const outcome=result.status==='accepted'?'Handed to the mail provider; delivery is not confirmed.':result.status==='development'?'Saved to the development outbox; not sent.':'Send failed or is uncertain. Contact the customer; no automatic retry will occur.'
+    const signing=handedOff&&result.collectDecision&&!result.signingEnabled?'<p>Signing is unavailable on this report. Review the current estimate and recipient before sending a new signing link.</p>':''
+    return page('Inspection report email',`<section class="card"><p>${e(outcome)}</p>${signing}<a href="${e(result.url)}">Open reviewed customer report</a><p><a href="/app/jobs/${e(result.jobId)}#inspection-reports">Return to repair</a></p></section>`,actor,200,{section:'jobs'})
+   }
    if(command==='inspectionReport.approveReply')return redirect('/app/jobs/'+encodeURIComponent(result.jobId)+'#inspection-questions')
    if(command.startsWith('calendar.')||command.startsWith('waitlist.'))return redirect('/app/calendar')
    if(command==='promise.timeZone'&&input.calendarReturn)return redirect('/app/calendar')

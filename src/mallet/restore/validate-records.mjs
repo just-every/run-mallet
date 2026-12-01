@@ -245,6 +245,7 @@ export async function validateRecords({ table, rejectIf, index }) {
   ['bookingWaitlist appointment','serviceId','bookingService'], ['waitlistOffer','entryId','bookingWaitlist'],
   ['waitlistOffer','appointmentId','appointment'], ['routingBlocker','caseId','routingCase']
  ]) await reference(kind,field,target,!['supplementOf','exportId','creditNoteId','warrantyId'].includes(field)&&!(kind==='stockRma'&&field==='stockUseId'))
+ await reference('approvalLink','inspectionLinkId','diagnosisLink',false,`AND ${j('jobId','target')}=${j('jobId')} AND ${j('reportId','target')} IS NOT NULL`)
  await reference('inspectionReportQuestion','reportId','inspectionReport',true,`AND ${j('jobId','target')}=${j('jobId')}`)
  await reference('inspectionReportQuestion','linkId','diagnosisLink',true,`AND ${j('jobId','target')}=${j('jobId')} AND ${j('reportId','target')}=${j('reportId')}`)
  await check('inspectionReportQuestion','inspection_question_shape',requiredText(['question','askedAt'])+` OR length(${j('question')})>2000 OR julianday(${j('askedAt')}) IS NULL

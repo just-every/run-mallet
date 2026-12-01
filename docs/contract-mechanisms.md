@@ -28,7 +28,7 @@ JPEG/PNG/WebP originals are at most 8 MiB and MP4/WebM originals at most 32 MiB.
 
 ## DVI-003
 
-The report uses the existing hashed 256-bit, 1–30 day, revocable read-only inspection link; every media request and chunk page rechecks link authority and only serves the reviewed shared variants, never originals.
+The report uses the existing hashed 256-bit, revocable inspection link. Each media request and chunk page rechecks that link and serves only reviewed shared variants. When an advisor emails a signing-enabled report, the inspection link also opens a same-origin EST-003 decision form for the reviewed revision. Signing authority expires with the inspection link or seven days after it was created, whichever comes first. Archive recovery preserves the signed receipt and the link history. Access requires the installation-local token digest, which is excluded from the archive.
 
 ## DIAG-002
 

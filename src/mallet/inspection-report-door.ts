@@ -7,6 +7,8 @@ import type {ChunkRow,UploadRow} from './media/types'
 import {streamMedia} from './media/http'
 import {byteURL,authorizedBytes} from './media/scoped-bytes'
 import {createLink} from './diagnosis-links'
+import {approvalDecisionResponse} from './approval-door'
+import {inspectionDecisionExpiry,linkState} from './approval-links'
 import {operatorMail} from '../mail.server.mjs'
 import {page} from './ui/shell'
 import {customerInspectionReport,proposalPage} from './ui/inspection-reports'
@@ -34,7 +36,8 @@ export async function sendInspectionReport(env:Bindings,actor:Actor,authority:Au
  const claim=await execute(env.DB,actor as any,'inspectionReport.claim',input,authority)
  const link=await createLink(env.DB,actor,authority,{jobId:claim.jobId,days:input.days??7,reportId:claim.reportId},env.AUTH_ORIGIN)
  const report=rows(await load(env.DB),'inspectionReport').find(r=>r.id===claim.reportId)!
- const text=`Mallet · ${report.title}\n${report.vehicle} · ${report.repair}\nYour advisor reviewed this private inspection report.\n${link.url}\nLink expires ${link.expiresAt}. Anyone holding it can read this report, prepared evidence and questions; keep it private. Open the report to ask a question or check for a reply. Viewing or asking does not approve or decline work.`
+ const signing=claim.collectDecision?` If signing is still available, you can sign your line-by-line choices from the report until ${inspectionDecisionExpiry(link)} (UTC). Anyone holding this link can make those choices.`:''
+ const text=`Mallet · ${report.title}\n${report.vehicle} · ${report.repair}\nYour advisor reviewed this private inspection report.\n${link.url}\nLink expires ${link.expiresAt}. Anyone holding it can read this report, prepared evidence and questions; keep it private.${signing} Open the report to ask a question or check for a reply. Viewing or asking does not approve or decline work.`
  let outcome:any
  try{outcome=await mail.send({deliveryId:claim.id,from:String(env.MAIL_FROM??''),to:[claim.to],subject:'Your reviewed inspection report',text,html:'<p>'+e(text).replaceAll('\n','<br>')+'</p><p><a href="'+e(link.url)+'">Open your reviewed inspection report</a></p>',headers:{}})}catch{outcome={status:'uncertain',provider:'mail'}}
  const delivery=await execute(env.DB,actor as any,'inspectionReport.outcome',{deliveryId:claim.id,version:claim.version,linkId:link.id,status:outcome.status==='rejected'?'failed':outcome.status,provider:outcome.provider??'mail',providerMessageId:outcome.providerMessageId??null},authority)
@@ -90,6 +93,8 @@ export async function reportLinkView(request:Request,env:Bindings,s:State,link:R
  const job=rows(s,'job').find(j=>j.id===link.jobId)
  const canAsk=!!job&&rows(s,'asset').some(a=>a.id===job.assetId&&!a.privacyErasedAt)
  if(suffix==='/questions'&&request.method==='POST')return canAsk?submitQuestion(request,env,link,hash,base):new Response('Not available',{status:404,headers:privateHeaders})
+ const approval=rows(s,'approvalLink').find(row=>row.inspectionLinkId===link.id&&row.jobId===report.jobId)
+ if(suffix==='/decision')return approval?approvalDecisionResponse(request,env,s,approval,{path:base,vehicle:report.vehicle,repair:report.repair}):new Response('Not available',{status:404,headers:privateHeaders})
  const mediaMatch=suffix.match(/^\/media\/([^/]+)$/)
  if(mediaMatch){
   const selected=report.entries.flatMap((entry:any)=>entry.media).find((m:any)=>m.id===mediaMatch[1]);if(!selected)return new Response('Not available',{status:404})
@@ -109,7 +114,8 @@ export async function reportLinkView(request:Request,env:Bindings,s:State,link:R
   const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO mallet_records(kind,id,revision,value) VALUES(?,?,?,?)').bind('diagnosisLinkView',id,1,JSON.stringify({id,version:1,linkId:link.id,reportId:report.id,jobId:link.jobId,at:new Date().toISOString()})).run()
  }
  const questions=!proposal&&canAsk?inspectionQuestions(s,{jobId:link.jobId,reportId:report.id,linkId:link.id}):null
- const response=await page(proposal?'Proposed repair':report.title,proposal?proposalPage(s,entry,base):customerInspectionReport(report,link,base,questions))
+ const decision=approval?linkState(s,approval,new Date().toISOString()):undefined
+ const response=await page(proposal?'Proposed repair':report.title,proposal?proposalPage(s,entry,base,decision):customerInspectionReport(report,link,base,questions,decision))
  response.headers.set('content-security-policy',(response.headers.get('content-security-policy')??'')+"; media-src 'self'")
  for(const [name,value] of Object.entries(privateHeaders))response.headers.set(name,value)
  // Native form POSTs need a same-origin Origin header. The policy never sends the link path.

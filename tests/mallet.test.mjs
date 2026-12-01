@@ -822,8 +822,9 @@ const {inspectionReportJourney}=await import('./support/inspection-report-journe
 const {inspectionQuestionsJourney}=await import('./support/inspection-questions-journey.mjs')
 test('ADV-002: private inspection questions, cited replies and advisor escalation leave the estimate unsigned',()=>run(inspectionQuestionsJourney))
 test('DVI-003: reviewed private evidence, exact proposed lines, delivery and read-only view analytics survive recovery',()=>run(inspectionReportJourney))
-const {inspectionReportBrowser}=await import('./inspection-report-browser.mjs')
+const {inspectionReportBrowser,inspectionDecisionBrowser}=await import('./inspection-report-browser.mjs')
 test('DVI-003: advisor review, email, mobile video and proposed repair at 1440 and 390',inspectionReportBrowser)
+test('DVI-003: a phone signs reviewed inspection lines; revoked and revised estimates refuse submission',inspectionDecisionBrowser)
 test('BOOK-001: failed or uncertain confirmation mail preserves the appointment without an automatic resend',async()=>{const {bookingFailureJourney}=await import('./support/booking-journey.mjs');await bookingFailureJourney()})
 test('DVI-003: rejected or uncertain report mail retains one honest attempt without an automatic resend',async()=>{const {inspectionReportFailureJourney}=await import('./support/inspection-report-journey.mjs');await inspectionReportFailureJourney();const {inspectionReportDevelopmentJourney}=await import('./support/inspection-report-journey.mjs');await inspectionReportDevelopmentJourney()})
 
