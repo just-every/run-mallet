@@ -3,7 +3,7 @@ import {fleetApproval} from './fleet-authority'
 import {createHash} from 'node:crypto'
 import {bump,choice,event,expectVersion,fail,find,integer,put,text,who,type Handler,type Row} from './model'
 import {totals} from './money'
-import {validateReplacements} from './supplement-scope'
+import {supersededSubstitute,validateReplacements} from './supplement-scope'
 import {openTask,policyOf,startChase,stopFor} from './approval-chasing'
 export const approvalLinkCommands=['approvalLink.create','approvalLink.delivery','approvalLink.revoke','estimate.customerDecide'] as const
 // Recorded only by the server around a mail send or a customer link; never accepted from the command door.
@@ -17,7 +17,7 @@ export function linkState(s:any,link:Row,now:string):'active'|'decided'|'unavail
  if(link.revokedAt||Date.parse(now)>=Math.min(Date.parse(link.expiresAt),Date.parse(link.createdAt)+7*86_400_000))return 'unavailable'
  if(link.decision)return 'decided'
  const estimate=(s.records.estimate??[]).find((q:Row)=>q.id===link.estimateId),job=(s.records.job??[]).find((j:Row)=>j.id===link.jobId),rev=estimate&&current(estimate)
- if(link.revokedAt||link.expiresAt<=now||!rev||rev.n!==link.revision||rev.totals.totalCents!==link.totalCents||estimate.authorisation||!['booked','working'].includes(job?.status))return 'unavailable'
+ if(link.revokedAt||link.expiresAt<=now||!estimate||!rev||supersededSubstitute(s,estimate)||rev.n!==link.revision||rev.totals.totalCents!==link.totalCents||estimate.authorisation||!['booked','working'].includes(job?.status))return 'unavailable'
  return 'active'
 }
 export const approvalLinks:Handler=(c,command,p)=>{

@@ -102,7 +102,7 @@ function backorder(state: State, jobId: unknown, partId: unknown): { job: Row; p
 }
 
 export const nativeTools: ToolDefinition[] = [...preparations, {
-  name: 'mallet.advisor.compareParts', title: 'Compare quotes for a backordered part',
+  name: 'mallet.advisor.compare_parts', title: 'Compare quotes for a backordered part',
   description: 'Read staff-recorded fitment, landed costs, open purchase demand and pickup projections for one repair. Projections do not record receipt or change the pickup promise.',
   scope: 'parts:read', readOnly: true, inputSchema: object({ jobId: id, specialPartId: id }, ['jobId']),
   outputSchema: { type: 'object', required: ['jobId'] },
@@ -110,7 +110,8 @@ export const nativeTools: ToolDefinition[] = [...preparations, {
   classify: () => [{ class: 'standard', facts: { measure: 1 } }],
   async run(args, ctx) {
     preparationActor(ctx)
-    const state = await load(ctx.db)
+    const authority = await nativeAuthority(ctx), state = await load(ctx.db)
+    if (!await ctx.db.prepare(`SELECT 1 WHERE (${authority.sql})`).bind(...authority.params).first()) throw new ToolRefusal('sponsor_unavailable')
     if (!args.specialPartId) {
       const job = state.records.job?.find(row => row.id === args.jobId)
       if (!job) throw new ToolRefusal('not_found')

@@ -44,17 +44,18 @@ export function nativePeople(env: Bindings) {
     businessRole: (person: Person) => policyRoles.get(person.id) ?? null }
 }
 
-const preparationScopes = ['estimate:prepare', 'estimate:revise', 'dispatch:prepare', 'invoice:prepare', 'workshop:read', 'parts:read', 'parts:prepare']
+const preparationScopes = ['estimate:prepare', 'estimate:revise', 'dispatch:prepare', 'invoice:prepare', 'workshop:read']
+const sourcingScopes = ['parts:read', 'parts:prepare']
 
 /** Only the original preparation keys enter this adapter; SDK and assistant keys retain their own scopes. */
 export async function localPreparation(request: Request, env: Bindings) {
   const bearer = request.headers.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)
   if (!bearer) return null
-  const row = await env.DB.prepare(`SELECT k.id,k.label,k.created_by FROM mallet_agent_keys k JOIN oa_operators o ON o.id=k.created_by
+  const row = await env.DB.prepare(`SELECT k.id,k.label,k.created_by,k.parts_sourcing FROM mallet_agent_keys k JOIN oa_operators o ON o.id=k.created_by
     WHERE k.token_hash=? AND k.revoked_at IS NULL AND k.expires_at>(julianday('now')-2440587.5)*86400000
     AND o.status='active' AND o.version=k.creator_version AND o.role IN ('owner','admin')`)
-    .bind(await digest(bearer[1])).first<{ id: string; label: string; created_by: string }>()
-  return row ? { sponsor: { id: row.created_by }, agent: { id: `mallet-key:${row.id}`, name: row.label }, scopes: preparationScopes } : null
+    .bind(await digest(bearer[1])).first<{ id: string; label: string; created_by: string; parts_sourcing: number }>()
+  return row ? { sponsor: { id: row.created_by }, agent: { id: `mallet-key:${row.id}`, name: row.label }, scopes: row.parts_sourcing === 1 ? [...preparationScopes, ...sourcingScopes] : preparationScopes } : null
 }
 
 export async function nativeAuthority(ctx: Pick<ToolContext, 'db' | 'person' | 'agent'>): Promise<Authority> {

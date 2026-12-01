@@ -227,6 +227,7 @@ async function operators(db:D1Database) {
 const bookingFields=['title','bayId','technicianId','startAt','endAt']
 function formInput(data:FormData) {
  const input:any=Object.fromEntries(data)
+ if(input.command==='agent.create')input.partsSourcing=data.get('partsSourcing')==='yes'
  if(input.command?.startsWith('assistant.')){input.confirm=data.has('confirm');if(input.version!==undefined)input.version=Number(input.version);if(input.assistantSubject){const subject=JSON.parse(input.assistantSubject);input.kind=subject.kind;input.subjectId=subject.subjectId;input.channel=subject.kind==='send'?'email':'none';input.spendCents=0}}
 
  if(input.command==='statusNotice.consent')input.consent=data.has('consent')
@@ -623,7 +624,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(path==='/app/tax/custody'||path==='/api/mallet/tax/report'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return path.startsWith('/api/')?json(jurisdictionReport(state)):page('Tax certificates & invoice report',taxCustodyPage(state),actor,200,frame('tax'))}
   if(path==='/app/tax'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Shop sales tax',`<div class="narrow">${taxPage(state,url.searchParams.has('saved'))}</div>`,actor,200,frame('tax',{subtitle:'The sales tax rate Mallet applies to new estimates, in USD.'}))}
   if(path==='/app/move-in')return page('Move into Mallet',moveIn(actor),actor,200,frame('move-in'))
-  if(path==='/app/data'){if(!human(actor))throw new HttpError(403,'manager_required');const keys=await env.DB.prepare('SELECT id,label,expires_at,revoked_at FROM mallet_agent_keys ORDER BY created_at DESC').all();return page('Data & access',dataPage(actor,keys.results),actor,200,frame('data'))}
+  if(path==='/app/data'){if(!human(actor))throw new HttpError(403,'manager_required');const keys=await env.DB.prepare('SELECT id,label,expires_at,revoked_at,parts_sourcing FROM mallet_agent_keys ORDER BY created_at DESC').all();return page('Data & access',dataPage(actor,keys.results),actor,200,frame('data'))}
   if(path==='/app/backup')throw new HttpError(405,'post_required')
   if(path==='/app/intake-templates'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Intake templates',intakeTemplatesPage(state),actor,200,frame('jobs'))}
   const signedFormMatch=path.match(/^\/app\/intake-forms\/([^/]+)\/print$/)

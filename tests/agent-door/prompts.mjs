@@ -8,7 +8,7 @@ import preparationParity, { beforeStep as parityBefore, afterStep as parityAfter
 
 const installations = new Map()
 const writes = ['mallet.advisor.source', 'mallet.dispatch.prepare', 'mallet.estimates.prepare', 'mallet.estimates.revise', 'mallet.invoices.prepare']
-const reads = ['mallet.advisor.compareParts', 'mallet.repairs.list', 'mallet.repairs.read']
+const reads = ['mallet.advisor.compare_parts', 'mallet.repairs.list', 'mallet.repairs.read']
 const stateOf = state => ({ version: state.version, records: state.records, events: state.events })
 
 const personJson = async (c, path, body) => {
@@ -42,7 +42,7 @@ export async function preparePrompts(c) {
   if (!installations.has(c.origin)) {
     const factor = await personJson(c, '/api/mallet/security/totp/begin', {})
     await personJson(c, '/api/mallet/security/totp/confirm', { code: totpCode(factor.secret) })
-    const key = await personJson(c, '/api/mallet/commands', { command: 'agent.create', input: { label: 'Synthetic Mallet prompt reader' } })
+    const key = await personJson(c, '/api/mallet/commands', { command: 'agent.create', input: { label: 'Synthetic Mallet prompt reader', partsSourcing: true } })
     installations.set(c.origin, { token: key.token, keyId: key.id, phases: new Set() })
   }
   const before = stateOf(await personJson(c, '/api/mallet/state'))

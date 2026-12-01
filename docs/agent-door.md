@@ -16,6 +16,8 @@ Every supported tool has the server-computed class `standard`.
 | `mallet.invoices.prepare` · `invoice:prepare` | `invoice.prepare` — AGENT-001, INVOICE-001 |
 | `mallet.repairs.list` · `workshop:read` | Current native preparation view — AGENT-001, WORKSHOP-001 |
 | `mallet.repairs.read` · `workshop:read` | Indexed native repair graph — AGENT-001, WORKSHOP-001 |
+| `mallet.advisor.compare_parts` · `parts:read` | Staff-recorded quotes, fitment, landed cost and pickup projections for a repair — ADV-004 |
+| `mallet.advisor.source` · `parts:prepare` | `specialPart.prepareAlternative` saves a draft PO and any replacement estimate — ADV-004 |
 
 Draft prices create no payment, published price or commitment. Server-computed
 class facts count proposed lines or the one dispatch or invoice. Mutations retain
@@ -46,8 +48,11 @@ policy role. Local promotion grants no Business edit role. Email never chooses
 or moves the binding. Unknown, inactive and inadmissible sponsors are refused;
 existing approvals and attribution retain native IDs after email changes.
 
-Original preparation keys retain only their four mutation scopes and workshop
-reads. Their REST preparation and state URLs enter the same policy pipeline.
+Original preparation keys retain their four mutation scopes and workshop reads.
+To use backorder sourcing locally, select **Allow backorder quote comparison and
+substitute drafts** when creating a key on the Agent access page. A Business
+agent needs the corresponding parts scopes. The original REST preparation and
+state URLs enter the same policy pipeline.
 The owner must answer standalone policy or adopt signed company policy first.
 SDK and separately scoped assistant credentials keep their existing purposes.
 A failed recognizable Business token cannot fall through to a local key.
@@ -61,14 +66,14 @@ consent, physical work, native estimate approval or settled payment.
 ## Service advisor preparation prompts
 
 The public `/docs/agents` page is generated from the adopted runtime registry.
-It lists the same six tools with their descriptions, scopes, computed classes
+It lists the registered tools with their descriptions, scopes, computed classes
 and preparation boundaries. It contains no repair or credential data.
 
 MCP prompt listing offers one job per preparation command, named
 `mallet.estimates.prepare`, `mallet.estimates.revise`,
-`mallet.dispatch.prepare` and `mallet.invoices.prepare`.
+`mallet.dispatch.prepare`, `mallet.invoices.prepare`, and `mallet.advisor.source`.
 Retrieve one by name to receive a preparation plan derived from the actual
-registry, including both permitted read tools and each tool's scope and classes.
+registry, including the applicable read tools and each tool's scope and classes.
 Retrieval takes no business input and executes no action. Caller arguments are
 not inserted into the plan.
 
@@ -91,6 +96,23 @@ person doors. The emitted documentation and activity pages are shown at 1440
 and 390; browser assertions run at 1440. Revoked preparation credentials cannot
 list or retrieve prompts. These checks run in the existing runtime Verify shard.
 
+## Backorder sourcing
+
+On the repair page, link the authorized part as a special order and record
+supplier quotes under **Backorder alternatives**. Include the catalog fitment
+and warranty evidence, available quantity, quote cutoff and ETA. The comparison
+shows the total supplier cost with tax and freight and projects the finish
+against the booked bay and technician slot.
+
+Use `mallet.advisor.compare_parts` with the repair ID to find its backorders.
+Pass the special-part ID to read the quotes and current versions. Then call
+`mallet.advisor.source` with one eligible quote, a PO reference and ship-to
+address. A blank customer price keeps the existing authorized price. A new price
+creates a replacement estimate for fresh customer approval before PO approval.
+Record the supplier acknowledgment and any pickup change through their native
+review workflows. Receiving the full substitute quantity on the PO clears the
+parts blocker.
+
 ## Scope and verification
 
 Runtime source is recorded at Base
@@ -109,7 +131,7 @@ transaction. Base now provides authenticated continuation hooks; integrating
 Mallet's queued work remains a seed adoption gap, not a missing Base API.
 
 The import, installation, device, screen and licensed connector doors retain
-their native purposes. Payments, ordering, communications, access changes,
+their native purposes. Payments, supplier submission, communications, access changes,
 erasure, physical safety clearance and the wider planned advisor jobs are
 outside this adopted registry. Native API clients and the separately scoped
 assistant do not acquire company-agent authority through this adoption.

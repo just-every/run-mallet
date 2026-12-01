@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import {rows,type Row,type State} from './model'
 import {inspectionStatus} from './inspections'
-import {jobEstimates} from './supplement-scope'
+import {jobEstimates,supersededSubstitute} from './supplement-scope'
 import {currentPromisePlan,promiseLabor} from './promises'
 import {flowStage} from './flow'
 import {promiseProjection} from './promises'
@@ -29,7 +29,8 @@ export function blockerProjection(s:State,job:Row,now=new Date().toISOString()){
  }
  for(const form of sourceRows('intakeForm'))if(!form.receipt||form.status!=='signed')add('evidence','intakeForm',form,'','Issued intake acknowledgment is not signed'+(form.revoked?' (link revoked; source needs review)':''),'Review issued intake')
  for(const inspection of sourceRows('inspection'))for(const {item,result} of inspectionStatus(inspection).incomplete)add('evidence','inspection',inspection,item.id,item.label+': '+(result?'not inspected':'no observation recorded'),'Record assigned evidence',{itemId:item.id})
- for(const q of jobEstimates(s,job)){
+ const estimates=jobEstimates(s,job).filter(q=>!supersededSubstitute(s,q))
+ for(const q of estimates){
   const rev=q.revisions.at(-1)
   if(!rev.approval||q.authorisation?.revision!==rev.n||!['authorised','declined'].includes(q.status))add('consent','estimate',q,'',!rev.approval?'Estimate revision '+rev.n+' needs person approval':q.status==='approved'?'Approved estimate needs sharing and a customer decision':'Estimate revision '+rev.n+' needs the customer’s decision','Review estimate')
  }
@@ -41,7 +42,7 @@ export function blockerProjection(s:State,job:Row,now=new Date().toISOString()){
   if(received<line.quantityMilli)add('backorder','purchaseOrder',po,line.id,line.name+': '+(line.quantityMilli-received)/1000+' ordered units lack physical receipts','Review goods receipts',{lineId:line.id})
  }
  const rank={evidence:0,consent:1,backorder:2};blockers.sort((a,b)=>rank[a.kind]-rank[b.kind]||a.key.localeCompare(b.key))
- const proposals=[...jobEstimates(s,job).filter(q=>q.status==='draft'&&['booked','working'].includes(job.status)).map(q=>({kind:'estimate',id:q.id,version:q.version,revision:q.revisions.at(-1).n,label:'Review estimate revision '+q.revisions.at(-1).n,href:'/app/jobs/'+encodeURIComponent(job.id)})),...related(s,'proposal',job.id).filter(p=>p.status==='pending'&&p.jobVersion===job.version&&['booked','working'].includes(job.status)).map(p=>({kind:'dispatch',id:p.id,version:p.version,label:'Review prepared dispatch plan',href:'/app/jobs/'+encodeURIComponent(job.id)}))]
+ const proposals=[...estimates.filter(q=>q.status==='draft'&&['booked','working'].includes(job.status)).map(q=>({kind:'estimate',id:q.id,version:q.version,revision:q.revisions.at(-1).n,label:'Review estimate revision '+q.revisions.at(-1).n,href:'/app/jobs/'+encodeURIComponent(job.id)})),...related(s,'proposal',job.id).filter(p=>p.status==='pending'&&p.jobVersion===job.version&&['booked','working'].includes(job.status)).map(p=>({kind:'dispatch',id:p.id,version:p.version,label:'Review prepared dispatch plan',href:'/app/jobs/'+encodeURIComponent(job.id)}))]
  const promise=sourceRows('promise')[0],progress={stage:flowStage(s,job),status:job.status,recordedActuals:job.actuals.length,remainingHours:promiseLabor(s,job).remainingHours,promiseAt:promise?.revisions.at(-1)?.pickupAt??null}
  // Sorted source identities fence changes without copying private notes into a packet.
  const promiseState=promiseProjection(s,job,now),promiseStatus=promiseState.status

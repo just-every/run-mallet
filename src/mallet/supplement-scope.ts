@@ -17,6 +17,12 @@ export function jobEstimates(s: State, job: Row): Row[] {
   return [root, ...estimateRows(s).filter(e => e.id !== root.id && e.jobId === job.id && e.supplementOf === root.id).sort((a, b) => a.sequence - b.sequence || a.id.localeCompare(b.id))]
 }
 
+export function supersededSubstitute(s: State, estimate: Row): boolean {
+  if (!estimate.substituteFor || estimate.authorisation?.lineIds.length) return false
+  const part = (s.records.specialPart ?? []).find(row => row.id === estimate.substituteFor)
+  return !part || !!part.receipt || part.alternative?.estimateId !== estimate.id
+}
+
 export function estimateForWork(s: State, job: Row, p: any) {
   const id = p.estimateId === undefined ? job.estimateId : text(p.estimateId, 'estimateId')
   const estimate = jobEstimates(s, job).find(e => e.id === id)

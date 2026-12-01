@@ -14,7 +14,9 @@ export function purchasingPage(state:any,{delegated=false}:{delegated?:boolean}=
    const part=rows(state,'specialPart').find(row=>row.id===po.specialPartId)
    if(part)body+=`<p><a href="/app/jobs/${e(part.jobId)}#special-parts">Backorder alternatives and customer approval</a></p>`
   }
-  if(!po.approval)body+=form('purchase.approve',area('Spend approval reason','reason','','required'),'Approve spend',refs)
+  const superseded=po.specialPartId&&rows(state,'specialPart').some(part=>part.id===po.specialPartId&&(part.receipt||part.alternative?.purchaseId!==po.id))
+  if(!po.approval&&superseded)body+='<p>This substitute draft has been superseded.</p>'
+  else if(!po.approval)body+=form('purchase.approve',area('Spend approval reason','reason','','required'),'Approve spend',refs)
   else body+=`<p>Spend approved by ${e(po.approval.by.name)} · ${when(po.approval.at)} · ${e(po.approval.reason)}</p>`
   if(po.approval&&!po.closed){
    const choices:[string,string][]=status.lines.filter((l:any)=>l.backorderMilli>0).map((l:any)=>[l.id,l.name+' · outstanding '+l.backorderMilli/1000])

@@ -1806,7 +1806,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 | `mallet.advisor.price` | Inspection evidence to priced estimate | ADV-001 | standard (+ commitment) (+ money) (+ external) (+ sensitive) | not implemented over MCP |
 | `mallet.advisor.reply` | Policy-directed customer conversations | ADV-002 | standard (+ commitment) (+ money) (+ external) (+ sensitive) | not implemented over MCP |
 | `mallet.advisor.resolve` | Resolve the next repair blocker | ADV-003 | standard (+ commitment) (+ money) (+ external) (+ sensitive) | not implemented over MCP |
-| `mallet.advisor.compareParts` | Compare staff-recorded backorder quotes and pickup projections | ADV-004 | standard | read-only over MCP |
+| `mallet.advisor.compare_parts` | Compare staff-recorded backorder quotes and pickup projections | ADV-004 | standard | read-only over MCP |
 | `mallet.advisor.source` | Prepare a substitute PO and any replacement estimate | ADV-004 | standard (+ commitment) (+ money) (+ external) (+ sensitive) | standard drafts over MCP |
 | `mallet.advisor.followup` | Bring declined work back at the right mileage | ADV-005 | standard (+ commitment) (+ money) (+ external) (+ sensitive) | not implemented over MCP |
 | `mallet.advisor.patterns` | Detect comeback and supplier quality patterns | ADV-006 | standard (+ commitment) (+ money) (+ external) (+ sensitive) | not implemented over MCP |

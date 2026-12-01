@@ -29,21 +29,32 @@ export async function seedBackorder(h,offset=0) {
  return {at,item,wrong,job,root,promise,part,current,quote,refs:refs(),reference:'SUB-'+suffix,shipTo:'18 Morse Road'}
 }
 
-async function mcp(h,key,name,args) {
+async function mcp(h,key,name,args,status=200) {
  const response=await h.request('/mcp',{method:'POST',as:'',headers:{authorization:'Bearer '+key.token,
   'MCP-Protocol-Version':'2026-07-28','Mcp-Method':'tools/call','Mcp-Name':name},
   body:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}}})
- assert.equal(response.status,200)
- const {result}=await response.json()
- return {value:result.structuredContent,decision:result._meta?.['com.runeditrun/decision'],error:result._meta?.['com.runeditrun/error']}
+ assert.equal(response.status,status)
+ const raw=await response.text()
+ assert.match(raw,/^\s*\{/,name+' returned '+raw.slice(0,500))
+ const {result,error}=JSON.parse(raw)
+ return {value:result?.structuredContent,decision:result?._meta?.['com.runeditrun/decision'],error:result?._meta?.['com.runeditrun/error']??error?.data}
 }
 
 export async function partAlternativesJourney(h) {
- await h.command('tax.configure',{ratePercent:10,partsTaxable:true,laborTaxable:true})
+ const setup=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',redirect:'manual',
+  headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},
+  body:'confirm=yes&ratePercent=10&partsTaxable=yes&laborTaxable=yes'})
+ assert.equal(setup.status,303)
  const fixture=await seedBackorder(h),{at,item,wrong,job,root,promise,part,current,refs,reference,shipTo}=fixture
- const good=part.quotes.find(q=>q.itemId===item.id),bad=part.quotes.find(q=>q.itemId===wrong.id),key=await h.command('agent.create',{label:'Backorder advisor'})
- await h.api('/agents/api/policy',{document:heldPolicy()},{method:'PUT'})
- const compare='mallet.advisor.compareParts',source='mallet.advisor.source',call=(name,args)=>mcp(h,key,name,args)
+ const good=part.quotes.find(q=>q.itemId===item.id),bad=part.quotes.find(q=>q.itemId===wrong.id),key=await h.command('agent.create',{label:'Backorder advisor',partsSourcing:true})
+ const policy=await h.request('/agents/api/policy',{method:'PUT',body:{document:heldPolicy()}})
+ assert.equal(policy.status,200,await policy.text())
+ const compare='mallet.advisor.compare_parts',source='mallet.advisor.source',call=(name,args)=>mcp(h,key,name,args)
+ const originalKey=await h.command('agent.create',{label:'Original preparation scope'})
+ const refusal=await mcp(h,originalKey,compare,{jobId:job.id},403)
+ assert.equal(refusal.error?.code,'insufficient_scope');assert.equal(refusal.value,undefined)
+ const rotated=await h.command('agent.rotate',{id:originalKey.id,partsSourcing:true})
+ assert.equal((await mcp(h,rotated,compare,{jobId:job.id},403)).error?.code,'insufficient_scope')
  const discovery=await call(compare,{jobId:job.id})
  assert.deepEqual(discovery.value.backorders,[{id:part.id,description:'Front pads',quoteCount:2}])
  const compared=await call(compare,{jobId:job.id,specialPartId:part.id})
@@ -116,4 +127,32 @@ export async function partAlternativesJourney(h) {
  const worked=await h.command('work.record',await work())
  assert.equal(worked.actuals.length,1);assert.equal(worked.actuals[0].estimateId,supplement.id)
  assert.equal((await h.command('work.record',{jobId:job.id,version:worked.version,estimateId:root.id,revision:1,lineId:replacement.replaces.lineId,quantity:1},{status:409})).error,'QUANTITY_EXCEEDED')
+
+ // The signed-in repair form can replace an undecided draft with a quote at the existing price.
+ const fallback=await seedBackorder(h,48)
+ const crossRepair=await call(compare,{jobId:fallback.job.id,specialPartId:part.id})
+ assert.equal(crossRepair.error?.code,'not_found');assert.equal(crossRepair.value,undefined)
+ const firstDraft=await h.command('specialPart.prepareAlternative',{...fallback.refs,quoteId:fallback.part.quotes[1].id,
+  reference:fallback.reference,shipTo:fallback.shipTo})
+ const nativeForm=async(command,input)=>{
+  const response=await h.mf.dispatchFetch(h.origin+'/app/actions',{method:'POST',redirect:'manual',
+   headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams({command,...input})})
+  assert.equal(response.status,303)
+  assert.equal(response.headers.get('location'),'/app/jobs/'+fallback.job.id+'#special-parts')
+ }
+ const {quote}=fallback,updatedRefs={...fallback.refs,version:(await fallback.current()).version,partVersion:firstDraft.version}
+ await nativeForm('specialPart.quote',{...updatedRefs,...quote,reference:'Revised staff quote',unitUsd:'20',taxUsd:'2',freightUsd:'1',customerUnitUsd:''})
+ const updated=(await h.state()).records.specialPart.find(row=>row.id===fallback.part.id)
+ await nativeForm('specialPart.prepareAlternative',{...updatedRefs,partVersion:updated.version,quoteId:updated.quotes.at(-1).id,
+  reference:fallback.reference+'-UNCHANGED',shipTo:fallback.shipTo})
+ const state=await h.state(),selected=state.records.specialPart.find(row=>row.id===fallback.part.id).alternative
+ assert.equal(selected.estimateId,null)
+ assert.equal(state.records.estimate.filter(row=>row.jobId===fallback.job.id).length,2,'Same price creates no additional supplement')
+ assert.equal((await h.command('purchase.approve',{purchaseId:firstDraft.purchase.id,version:1,reason:'Old draft'},{status:409})).error,'ALTERNATIVE_SUPERSEDED')
+ assert.equal((await h.command('estimate.approve',{estimateId:firstDraft.supplement.id,version:1,revision:1},{status:409})).error,'ALTERNATIVE_SUPERSEDED')
+ await h.command('purchase.approve',{purchaseId:selected.purchaseId,version:1,reason:'Existing authorized customer price'})
+ const fallbackCard=(await h.api('/api/mallet/board')).stages.flatMap(s=>s.cards).find(card=>card.jobId===fallback.job.id)
+ assert.equal(fallbackCard.stage,'parts')
+
 }

@@ -1,6 +1,6 @@
 import {bump,event,expectVersion,fail,find,rows,who,type Context,type Handler,type Row,type State} from './model'
 import {estimates} from './estimates'
-import {authorizedCap,estimateForWork} from './supplement-scope'
+import {authorizedCap,estimateForWork,supersededSubstitute} from './supplement-scope'
 import {preparePurchase,purchaseStatus} from './purchasing'
 import {staffPartQuote,type StaffPartQuote} from './supplier-orders'
 import {synchronizeSpecialPart} from './special-parts'
@@ -40,8 +40,9 @@ function quoteIssues(s:State,job:Row,part:Row,quote:StaffPartQuote,now:string,ex
  if(quote.availableMilli<part.charge.quantityMilli)issues.push('Insufficient quoted stock')
  if(quote.cutoffAt<=now)issues.push('Quote cutoff passed')
  if(asset.version!==quote.assetVersion||item?.version!==quote.itemVersion)issues.push('Vehicle or stock item changed since the fitment check')
+ const validDrafts=new Set(rows(s,'specialPart').filter(p=>!p.receipt).map(p=>p.alternative?.purchaseId))
  const openPurchases=rows(s,'purchaseOrder').filter(po=>po.id!==exceptPurchaseId&&!po.closed&&!po.shortClose&&
-  purchaseStatus(s,po).lines.some((line:any)=>line.jobId===job.id&&line.itemId===quote.itemId&&line.backorderMilli>0))
+  (!po.specialPartId||po.approval||validDrafts.has(po.id))&&purchaseStatus(s,po).lines.some((line:any)=>line.jobId===job.id&&line.itemId===quote.itemId&&line.backorderMilli>0))
  if(openPurchases.length)issues.push('This part already has open purchasing demand on this repair')
  return {issues,openPurchases:openPurchases.map(po=>({id:po.id,reference:po.reference,status:po.status,expectedAt:po.expectedAt}))}
 }
@@ -101,14 +102,13 @@ export const partAlternatives:Handler=(c,command,p)=>{
  const alternative={purchaseId:po.id,quoteId:quote.id,estimateId:supplement?.id??null,lineId:supplement?.revisions[0].lines[0].id??null}
  const saved=bump(c.s,'specialPart',part,{alternative})
  po.specialPartId=part.id
+ po.staffQuoteId=quote.id
  event(c,command,job.id,part.id,alternative)
- return {id:saved.id,version:saved.version,purchase:po,supplement,pickup:compareAlternatives(c.s,job,saved,c.now).quotes.find(q=>q.id===quote.id)?.pickup}
+ return {id:saved.id,version:saved.version,purchase:po,supplement:prior?{id:prior.id,version:prior.version,status:prior.status,reused:true}:supplement,pickup:compareAlternatives(c.s,job,saved,c.now).quotes.find(q=>q.id===quote.id)?.pickup}
 }
 
 export function assertAlternativeDecision(s:State,estimate:Row) {
- if(!estimate.substituteFor)return
- const part=find(s,'specialPart',estimate.substituteFor)
- if(part.receipt||part.alternative?.estimateId!==estimate.id)fail('ALTERNATIVE_SUPERSEDED','This substitute draft has been superseded. Review the current backorder.')
+ if(supersededSubstitute(s,estimate))fail('ALTERNATIVE_SUPERSEDED','This substitute draft has been superseded. Review the current backorder.')
 }
 
 export function assertAlternativePurchase(c:Context,po:Row) {

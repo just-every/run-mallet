@@ -22,7 +22,7 @@ export const preparationPrompts: NonNullable<AgentDoorOptions['prompts']> = nati
     messages: () => [{ role: 'user', content: { type: 'text', text: [
       `Act as Mallet's service advisor to ${tool.title.toLowerCase()}.`,
       '1. Discover the registered tools and their input schemas. Use the listed read tools to find the repair and read its current exact revision.',
-      ...(tool.name === 'mallet.advisor.source' ? ['Use mallet.advisor.compareParts to list backorders for the repair, then read the selected backorder. Choose a staff-recorded quote with no eligibility issues. Compare landed cost, projected finish and booked capacity. Use partVersion for expected_revision and keep the pickup promise as recorded.'] : []),
+      ...(tool.name === 'mallet.advisor.source' ? ['Use mallet.advisor.compare_parts to list backorders for the repair, then read the selected backorder. Choose a staff-recorded quote with no eligibility issues. Compare landed cost, projected finish and booked capacity. Use partVersion for expected_revision and keep the pickup promise as recorded.'] : []),
       '2. Use existing customer and physical evidence only. If an input or required evidence is missing, ask the responsible person rather than inventing it.',
       `3. Call ${tool.name} with the schema-required inputs, a fresh idempotency_key and the current expected_revision. Retain that key for an identical retry.`,
       '4. Follow the company policy decision and any supplied person URL. A held standard review allows preparation and retains a review; it does not decide the draft.',

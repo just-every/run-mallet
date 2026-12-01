@@ -4,7 +4,7 @@
   "specialist": "service advisor",
   "tools": [
     {
-      "name": "mallet.advisor.compareParts",
+      "name": "mallet.advisor.compare_parts",
       "scope": "parts:read",
       "readOnly": true,
       "classes": [
@@ -358,7 +358,7 @@
     },
     {
       "id": "compare-parts",
-      "tool": "mallet.advisor.compareParts",
+      "tool": "mallet.advisor.compare_parts",
       "args": {
         "jobId": {
           "$fixture": "backorder",
