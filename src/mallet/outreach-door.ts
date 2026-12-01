@@ -41,12 +41,19 @@ async function authorized(env:Bindings,row:any){
  if(row.kind==='declined'){const native=row.availabilitySnapshot?.nativeTechnician;if(!native||!await env.DB.prepare("SELECT id FROM oa_operators WHERE id=? AND version=? AND status='active' AND role IN ('owner','admin','member')").bind(native.id,native.version).first())return false}
  return !!await env.DB.prepare("SELECT a.outreach_id FROM mallet_outreach_authority a JOIN oa_operators o ON o.id=a.owner_id WHERE a.outreach_id=? AND o.version=a.owner_version AND o.role='owner' AND o.status='active'").bind(row.id).first()
 }
+export async function localServiceReminderIds(db:D1Database) {
+ const local=await db.prepare(`SELECT a.outreach_id FROM mallet_outreach_authority a JOIN mallet_records r
+  ON r.kind='outreach' AND r.id=a.outreach_id WHERE json_extract(r.value,'$.kind')='service'
+  AND json_extract(r.value,'$.status') IN ('pending','claimed')`).all<{outreach_id:string}>()
+ return new Set(local.results.map(row=>row.outreach_id))
+}
 /** Bounded cron work; a persisted claim can never initiate a second send. */
 export async function runOutreach(original:Bindings,at:number){
  const env=runtimeBindings(original),now=new Date(at).toISOString(),actualNow=new Date(Math.max(at,Date.now())).toISOString(),snapshot=await load(env.DB)
+ const localServiceReminders=await localServiceReminderIds(env.DB)
  const usesCurrentTime=(r:any)=>r.kind==='declined'||r.kind==='service'
  const executionTime=(r:any)=>usesCurrentTime(r)?actualNow:now
- for(const candidate of rows(snapshot,'outreach').filter(r=>r.status==='claimed'||r.status==='pending'&&(outreachStop(snapshot,r,executionTime(r))||outreachDue(snapshot,r,executionTime(r)))).sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||a.id.localeCompare(b.id)).slice(0,100)){
+ for(const candidate of rows(snapshot,'outreach').filter(r=>(r.kind!=='service'||localServiceReminders.has(r.id))&&(r.status==='claimed'||r.status==='pending'&&(outreachStop(snapshot,r,executionTime(r))||outreachDue(snapshot,r,executionTime(r))))).sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||a.id.localeCompare(b.id)).slice(0,100)){
   let r=candidate
   const currentTime=executionTime(r)
   if(r.status==='claimed'){

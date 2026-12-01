@@ -1181,7 +1181,7 @@ Core · target · **partial** · Rules D-1, D-2, D-3
 1. Close a 60,000-mile service, advance time and add a later odometer reading; only genuinely due consented recommendations generate reminders and completed work suppresses them.
 
 **Evidence.** `src/mallet/mileage.ts`; `src/mallet/service-reminders.ts`; `src/mallet/outreach-door.ts`; `tests/support/service-reminder-journey.mjs`
-**Gap.** Shop-entered UTC dates and observed mileage thresholds independently place a service in the owner’s due queue. The owner records specific customer consent and approves one public booking-link email per interval within allowed hours. Recording a matching completed repair, a sale or return, or a customer opt-out suppresses pending outreach. Licensed schedule integration and automatic next-interval calculation from performed work remain unbuilt.
+**Gap.** Shop-entered UTC dates and observed mileage thresholds independently place a service in the owner’s due queue. The owner records specific customer consent and approves one public booking-link email per interval within allowed hours. Recording a matching completed repair, a sale or return, or a customer opt-out suppresses pending outreach. Sale or return stops service reminders for that asset. Opt-outs follow the linked customer account or the recorded email for an unlinked customer. Approval history restores without local send authority. Licensed schedule integration and automatic next-interval calculation from performed work remain unbuilt.
 
 #### AUTO-004 — Declined-work follow-up
 

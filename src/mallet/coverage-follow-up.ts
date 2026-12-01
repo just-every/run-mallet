@@ -65,7 +65,7 @@ export const coverageFollowUp:Handler=(c,command,p)=>{
  if(command==='coverage.transfer'){
   const asset=find(c.s,'asset',p.assetId);expectVersion(asset,p.version)
   const reason=text(p.reason,'recorded ownership-change evidence',2000)
-  bump(c.s,'asset',asset,{coverageTransfers:[...(asset.coverageTransfers??[]),{ownership:coverageOwnership(c.s,asset),vehicleCustomer:vehicleCustomer(asset),reason,by:who(c),at:c.now}]})
+  bump(c.s,'asset',asset,{coverageTransfers:[...(asset.coverageTransfers??[]),{ownership:coverageOwnership(c.s,asset),reason,by:who(c),at:c.now}]})
   const affected=rows(c.s,'coverageReview').filter(r=>r.assetId===asset.id&&['scheduled','due'].includes(r.status)).map(r=>transition(c,r,'transferred',reason))
   event(c,command,null,asset.id,{assetId:asset.id,reviewIds:affected.map(r=>r.id)})
   return affected

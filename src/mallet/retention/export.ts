@@ -1,6 +1,7 @@
 import type {Bindings} from '../../auth.server'
 import type {Actor,Authority} from '../auth'
 import {text,rows} from '../model'
+import {serviceRecipient} from '../mileage'
 import {commit,customerScope,write,type Snapshot} from './store'
 import {mediaInventory} from './plans'
 import {importJournals} from './import-custody'
@@ -10,12 +11,25 @@ import type {Sql} from '../media/types'
 export async function customerExport(env:Bindings,actor:Actor,authority:Authority,grant:Sql,snap:Snapshot,input:any){
  const scope=customerScope(snap.state,text(input.customerId,'customerId')),media=await mediaInventory(env,scope),imports=await importJournals(env,actor,authority,scope.assetIds)
  const owned=new Set([...scope.accountIds,...scope.contactIds,...scope.assetIds,...scope.jobIds])
+ const addresses=new Set(scope.assets.map(serviceRecipient).filter(Boolean))
  const records:Record<string,any[]>={}
  // Follow explicit ownership references only. A price template used by this
  // customer is shop configuration, not an owned record.
  for(let pass=0;pass<3;pass++)for(const [kind,values]of Object.entries(snap.state.records))for(const row of values){
+  if(kind==='outreach'&&row.kind==='service'){
+   const permission=row.permission
+   const belongs=permission?.accountId?scope.accountIds.has(permission.accountId):scope.assets.some(a=>a.id===row.assetId&&a.customerName===permission?.customerName&&serviceRecipient(a)===permission?.to)
+   if(belongs&&!(records.outreach??=[]).some(r=>r.id===row.id))records.outreach.push(row)
+   if(belongs)owned.add(row.id)
+   continue
+  }
   if(owned.has(row.id)||['customerId','accountId','assetId','jobId','invoiceId','estimateId','subjectId','declinedWorkId','declinedConsentId','reportId','intakeId','linkId','refundId','creditNoteId'].some(k=>owned.has(row[k]))){owned.add(row.id);(records[kind]??=[]);if(!records[kind].some(r=>r.id===row.id))records[kind].push(row)}
  }
+ if(records.asset)records.asset=records.asset.map(asset=>{
+  if(!asset.serviceOptOuts)return asset
+  const serviceOptOuts=asset.serviceOptOuts.filter((r:any)=>r.accountId?scope.accountIds.has(r.accountId):addresses.has(r.to))
+  return {...asset,serviceOptOuts}
+ })
  const uploadIds=JSON.stringify(media.uploads.map(u=>u.id)),chunks=(await env.DB.prepare('SELECT * FROM mallet_media_chunks WHERE upload_id IN (SELECT value FROM json_each(?)) ORDER BY upload_id,ordinal').bind(uploadIds).all()).results
  const background=await customerJobHistory(env.DB,scope.jobIds,new Set((records.invoice??[]).map(i=>i.id)))
  const receipt={id:crypto.randomUUID(),version:1,action:'customer.export',customerId:scope.customerId,at:new Date().toISOString(),by:actor,counts:{records:Object.values(records).reduce((n,r)=>n+r.length,0),findings:media.findings.length,uploads:media.uploads.length,chunks:chunks.length,importJournals:imports.length,jobs:background.jobs.length,jobRecoveries:background.recoveries.length}}

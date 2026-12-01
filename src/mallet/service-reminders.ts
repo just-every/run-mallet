@@ -53,5 +53,5 @@ export function serviceApprovalStop(s:State,r:Row,now:string):string {
  if(rule.version!==r.intervalVersion||r.ownership!==coverageOwnership(s,asset)||serviceRecipient(asset)!==r.to||asset.label!==r.assetLabel)return 'Service interval, vehicle or recipient changed'
  if(!serviceBookingOpen(s))return 'Online booking is unavailable'
  const {timeDue,distanceDue}=serviceTrigger(s,rule,now)
- return timeDue||distanceDue?'':'Service is no longer due'
+ return (r.trigger.timeDue&&timeDue)||(r.trigger.distanceDue&&distanceDue)?'':'Service is no longer due'
 }

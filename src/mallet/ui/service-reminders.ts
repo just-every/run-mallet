@@ -16,7 +16,7 @@ export function serviceReminderQueue(state:State) {
  return box('Service reminders due',due.length?`<ul class="list">${due.join('')}</ul>`:'<p>No service reminders awaiting approval.</p>',{id:'service-reminders'})
 }
 
-export function serviceReminderActions(state:State,job:Row,rule:Row,asset:Row,owner:boolean) {
+export function serviceReminderActions(state:State,job:Row,rule:Row,asset:Row,owner:boolean,localApprovals:ReadonlySet<string>) {
  const completion=job.completedAt&&job.completedAt>=rule.at&&!rule.completion
   ?form('serviceInterval.complete','','Record this service completed on this visit',{jobId:job.id,version:job.version,intervalId:rule.id,itemVersion:rule.version}):''
  const history=owner&&serviceSchedule(state,rule.id)
@@ -25,11 +25,12 @@ export function serviceReminderActions(state:State,job:Row,rule:Row,asset:Row,ow
  if(history){
   const labels:Record<string,string>={pending:'Approved and queued',claimed:'Handoff started',accepted:'Handed to the mail provider',development:'Saved to the development outbox',stopped:'Stopped',skipped:'Skipped',failed:'Handoff failed',uncertain:'Handoff uncertain'}
   const reason=history.stopReason||history.outcomeReason
-  return notice+`<p>${e(labels[history.status])}${reason?' · '+e(reason):''}. ${['failed','uncertain'].includes(history.status)?'No automatic retry.':''}</p>
+  const active=['pending','claimed'].includes(history.status),historical=active&&!localApprovals.has(history.id)
+  return notice+`<p>${e(historical?'Historical approval':labels[history.status])}${reason?' · '+e(reason):''}. ${['failed','uncertain'].includes(history.status)?'No automatic retry.':''}</p>
    <details><summary>Email and permission record</summary><p>To ${e(history.to)} · approved by ${e(history.by.name)} · ${when(history.at)}</p>
    <p>${e(history.subject)}<br>${e(history.content).replaceAll('\n','<br>')}</p><p>Permission source ${e(history.permission?.reference)} · ${e(history.permission?.captureChannel)} · ${e(history.permission?.customerTime)}</p>
    <p>${e(history.permission?.evidence)}</p>${history.outcomeAt?`<p>Outcome ${when(history.outcomeAt)} · ${e(history.provider)} ${e(history.providerReference)}</p>`:''}</details>`
-   +(history.status==='pending'&&!stop?form('outreach.stop',field('Stop reason','reason','text','','required'),'Stop email',{id:history.id,version:history.version,jobId:job.id,returnTo:'service'}):'')+completion
+   +(history.status==='pending'&&!historical&&!stop?form('outreach.stop',field('Stop reason','reason','text','','required'),'Stop email',{id:history.id,version:history.version,jobId:job.id,returnTo:'service'}):'')+completion
  }
  if(!owner||stop||!rule.timeDue&&!rule.distanceDue)return notice+completion
  if(!serviceBookingOpen(state))return '<p><a href="/app/bookings">Publish an online appointment service</a> before approving this email.</p>'+completion
@@ -51,7 +52,7 @@ export function serviceReminderActions(state:State,job:Row,rule:Row,asset:Row,ow
 
 export function serviceReminderStops(state:State,job:Row,asset:Row) {
  const refs={assetId:asset.id,version:asset.version,jobId:job.id}
- const sale=soldAsset(state,asset)?'<p>Vehicle sold or returned.</p>':form('coverage.transfer',field('Sale or return evidence','reason','text','','required'),'Record vehicle sold or returned',{...refs,returnTo:'service'})
+ const sale=soldAsset(asset)?'<p>Vehicle sold or returned.</p>':form('coverage.transfer',field('Sale or return evidence','reason','text','','required'),'Record vehicle sold or returned',{...refs,returnTo:'service'})
  const optOut=serviceOptedOut(state,asset)?'<p>Customer opted out of service reminders.</p>':serviceRecipient(asset)?form('serviceInterval.optOut',field('How the customer opted out','evidence','text','','required'),'Record service reminder opt-out',refs):''
  return `<details><summary>Stop vehicle reminders</summary>${sale}${optOut}</details>`
 }
