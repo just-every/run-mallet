@@ -77,6 +77,10 @@ async function prepare(db: D1Database, actor: Actor, authority: Authority, raw: 
   return { grant, version: state.version, preview, changes }
 }
 
+export async function hasTekmetricHistory(db: Pick<import('../../modules/import-kit/src/d1/types').D1Database, 'prepare'>, assetId: string) {
+  return !!await db.prepare("SELECT 1 FROM mallet_records WHERE kind='tekmetricOrder' AND json_extract(value,'$.assetId')=? LIMIT 1").bind(assetId).first()
+}
+
 /** Preview selects the current register and history without creating a draft or audit entry. */
 export async function previewTekmetric(db: D1Database, actor: Actor, authority: Authority, raw: unknown) {
   return (await prepare(db, actor, authority, raw)).preview

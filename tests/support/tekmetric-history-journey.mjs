@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {readFile} from 'node:fs/promises'
+import {archive,assetInput,restore,run} from '../harness.mjs'
+import {shopSetup} from './diagnosis-journey.mjs'
+
+const previewPath='/api/mallet/imports/tekmetric-preview',applyPath='/api/mallet/imports/tekmetric-apply'
+const history='/api/mallet/repair-history'
+const fixture=()=>readFile(new URL('../fixtures/tekmetric/posted-orders.json',import.meta.url),'utf8')
+
+async function submit(h,action,raw,fields={}){
+ const data=new FormData()
+ data.set('file',new File([raw],'posted-orders.json',{type:'application/json'}))
+ for(const [key,value] of Object.entries(fields))data.set(key,value)
+ const request=new Request(h.origin+'/app/move-in/tekmetric-'+action,{method:'POST',body:data})
+ return h.mf.dispatchFetch(request.url,{
+  method:'POST',body:await request.arrayBuffer(),
+  headers:{cookie:h.owner,origin:h.origin,'content-type':request.headers.get('content-type')},redirect:'manual',
+ })
+}
+
+export async function tekmetricHistoryJourney(h){
+ await shopSetup(h)
+ const raw=await fixture(),capture=JSON.parse(raw)
+ const asset=await h.command('asset.create',{...assetInput(),label:'Accord LX',identifier:capture.vehicles[0].vin.toLowerCase()})
+ const advisor=await h.person('advisor@example.test','admin'),technician=await h.person('tech@example.test')
+ await h.api(previewPath,{raw},{as:advisor.cookie,status:403})
+ await h.api(applyPath,{raw},{as:'',status:401})
+ const before=await h.state(),auditBefore=await h.api('/api/mallet/audit?q=import.tekmetric.apply')
+ assert.match(await (await h.request('/app/move-in')).text(),/Preview Tekmetric history/)
+ const response=await submit(h,'preview',raw)
+ const review=await response.text()
+ assert.equal(response.status,200,review.match(/<p role="alert">([^<]*)/)?.[1])
+ assert.match(review,/3 closed orders · 1 matched · 2 unmatched/)
+ assert.match(review,/Accord LX/)
+ assert.match(review,/VIN has no matching vehicle/)
+ assert.match(review,/No VIN supplied/)
+ assert.match(review,/\$678\.15/)
+ assert.match(review,/one page of a multipage capture/)
+ const fingerprint=review.match(/name="fingerprint" value="([a-f0-9]{64})"/)?.[1]
+ assert.ok(fingerprint)
+ const result=await h.api(previewPath,{raw})
+ assert.equal(result.fingerprint,fingerprint)
+ assert.equal(result.sourceDigest,createHash('sha256').update(raw).digest('hex'))
+ assert.deepEqual(result.totals,{totalSales:67815,taxes:3515,amountPaid:53170,laborSales:38300,partsSales:26000})
+ assert.equal(result.matchedTotalSales,53170)
+ assert.deepEqual(result.rows.map(row=>row.unmatched),[null,'unknown_vin','missing_vin'])
+ assert.deepEqual(await h.state(),before,'preview leaves the live workshop version and records untouched')
+ assert.deepEqual(await h.api('/api/mallet/audit?q=import.tekmetric.apply'),auditBefore)
+ assert.deepEqual((await h.api(history)).orders,[],'preview publishes no history')
+
+ const changed=raw.replace('"totalSales": 53170','"totalSales": 53171')
+ const stale=await submit(h,'apply',changed,{fingerprint,confirm:'yes'})
+ assert.equal(stale.status,409)
+ assert.match(await stale.text(),/Preview the file again/)
+ assert.equal((await submit(h,'apply',raw,{fingerprint})).status,400)
+ const fresh=await h.api(previewPath,{raw:changed})
+ assert.notEqual(fresh.fingerprint,fingerprint)
+ assert.equal(fresh.totals.totalSales,67816)
+ assert.equal((await h.api(applyPath,{raw:raw.trim(),fingerprint},{status:409})).error,'TEKMETRIC_REVIEW_CHANGED')
+ assert.deepEqual((await h.api(history)).orders,[])
+
+ const applied=await submit(h,'apply',raw,{fingerprint,confirm:'yes'})
+ assert.equal(applied.status,200)
+ assert.match(await applied.text(),/3 orders added/)
+ const retained=(await h.api(history)).orders
+ assert.equal(retained.length,3)
+ assert.deepEqual(retained.map(row=>[row.sourceId,row.totals.totalSales,row.assetId]),[[803,2300,null],[802,12345,null],[801,53170,asset.id]])
+ assert.equal(retained[2].postedDate,capture.content[0].postedDate)
+ assert.deepEqual((await h.api(history+'?assetId='+asset.id)).orders,[retained[2]])
+ for(const q of ['RO 4127','accord lx',capture.vehicles[0].vin.toLowerCase()]){
+  assert.deepEqual((await h.api(history+'?q='+encodeURIComponent(q),undefined,{as:advisor.cookie})).orders,[retained[2]])
+ }
+ const vehicle=await (await h.request('/app/assets/'+asset.id)).text()
+ assert.match(vehicle,new RegExp('/app/repair-history\\?assetId='+asset.id))
+ assert.doesNotMatch(vehicle,/Erase unused vehicle/)
+ const historyPage=await (await h.request('/app/repair-history?assetId='+asset.id)).text()
+ assert.match(historyPage,/Tekmetric RO 4127 · \$531\.70/)
+ assert.doesNotMatch(historyPage,/4131/)
+ await h.api(history,{}, {status:405})
+ await h.api(history,undefined,{as:technician.cookie,status:403})
+ assert.equal((await h.state()).records.job,undefined)
+ assert.equal((await h.state()).records.invoice,undefined)
+ assert.equal((await h.command('asset.erase',{assetId:asset.id,confirm:'ERASE'},{status:409})).error,'ASSET_IN_USE')
+
+ const replay=await h.api(applyPath,{raw,fingerprint})
+ assert.deepEqual(replay,{fingerprint,orders:3,matched:1,unmatched:2,totals:result.totals,added:0,updated:0})
+ assert.deepEqual((await h.api(history)).orders,retained)
+ assert.equal((await h.api('/api/mallet/audit?q=import.tekmetric.apply')).entries.length,1)
+ assert.equal((await h.api(previewPath,{raw:changed},{status:409})).error,'TEKMETRIC_ORDER_CHANGED')
+
+ const second=await h.command('asset.create',{...assetInput(),label:'Civic',identifier:capture.vehicles[1].vin})
+ assert.equal((await h.api(applyPath,{raw,fingerprint},{status:409})).error,'TEKMETRIC_REVIEW_CHANGED')
+ const rematched=await h.api(previewPath,{raw})
+ assert.equal(rematched.matched,2)
+ const linked=await Promise.all([1,2].map(()=>h.api(applyPath,{raw,fingerprint:rematched.fingerprint})))
+ assert.equal(linked.reduce((n,receipt)=>n+receipt.updated,0),1)
+ assert.ok(linked.every(receipt=>receipt.added===0))
+ assert.equal((await h.api(history+'?assetId='+second.id)).orders[0].totals.totalSales,12345)
+
+ const portable=await archive(h)
+ await run(async destination=>{
+  await restore(destination,portable)
+  assert.deepEqual((await destination.api(history)).orders,(await h.api(history)).orders)
+  const replayed=await destination.api(applyPath,{raw,fingerprint:rematched.fingerprint})
+  assert.equal(replayed.added+replayed.updated,0)
+ })
+}
+
+export async function tekmetricInputJourney(h){
+ const original=JSON.parse(await fixture())
+ const cases=[
+  ['TEKMETRIC_SHOP',input=>{input.content[1].shopId=99}],
+  ['TEKMETRIC_STATUS',input=>{input.content[1].repairOrderStatusId=3}],
+  ['TEKMETRIC_MONEY',input=>{input.content[1].totalSales=12.345}],
+  ['TEKMETRIC_DUPLICATE',input=>{input.content[1].id=input.content[0].id}],
+ ]
+ for(const [code,mutate] of cases){
+  const input=structuredClone(original);mutate(input)
+  assert.equal((await h.api(previewPath,{raw:JSON.stringify(input)},{status:400})).error,code)
+ }
+ assert.deepEqual((await h.api(history)).orders,[])
+}

@@ -69,3 +69,42 @@ include their byte counts and SHA-256 digests. The journal returns Base's verifi
 base64 originals for download. Fixtures under `tests/fixtures/repairshopr` contain
 only synthetic data and are never loaded as application seed data.
 
+
+## Tekmetric repair history
+
+The owner can import posted repair orders from a saved Tekmetric API capture.
+In **Move in**, choose the file and select **Preview Tekmetric history**.
+Review the order count, original amounts and unmatched vehicles, then choose
+the same file again and approve the import. Preview writes nothing. Changing any
+file bytes or a proposed vehicle link requires a fresh preview.
+
+Use one authorized `GET /repair-orders` JSON response page from one Tekmetric
+shop. Keep the orders in `content`. Use posted or posted-to-A/R orders with
+status ID 5 or 6, `postedDate` with a timezone, and positive integer `id`,
+`shopId`, `repairOrderNumber` and `vehicleId` fields. Supply the status as
+`repairOrderStatus.id` or `repairOrderStatusId`. Each order needs
+`totalSales` in integer cents as supplied by the API. Mallet also retains
+`taxes`, `amountPaid`, `laborSales`, `partsSales`, `subletSales`, `feeTotal`
+and `discountTotal` when supplied, and shows their sums for the file.
+
+To link orders, add a top-level `vehicles` array with each source vehicle's
+`id` and `vin` from the saved Tekmetric vehicle response. An optional
+`capturedAt` records when the page was saved. Keep credentials out of the
+file. One file can contain up to 100 orders and 128 KiB of JSON. Review
+larger captures one saved page at a time. [Tekmetric API](https://api.tekmetric.com/)
+
+Mallet links an order when its VIN matches exactly one vehicle identifier in
+the register, ignoring letter case. Unmatched orders are searchable and show
+their source vehicle ID. Supply missing VINs in the capture and add matching
+VINs to the register, then review again to link those orders.
+
+Open **Imported repair history** from **Customers** or from a vehicle's
+**Every visit** panel. Search by repair order number, VIN or vehicle name.
+History records retain the original source IDs, dates, amounts and file
+digest. Overlapping files add each source order once per Tekmetric shop.
+If a later capture changes the retained amounts or other order facts,
+Mallet refuses those changes and preserves the first record.
+
+The history is read-only. It creates no live repair orders, invoices or
+payments. Keep the original files to access fields outside this history
+view.

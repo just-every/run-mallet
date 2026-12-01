@@ -1,0 +1,48 @@
+{
+  "capturedAt": "2026-10-23T12:00:00Z",
+  "number": 0,
+  "totalPages": 2,
+  "content": [
+    {
+      "id": 801,
+      "shopId": 46,
+      "repairOrderNumber": 4127,
+      "repairOrderStatus": { "id": 5, "code": "POSTED", "name": "Posted" },
+      "vehicleId": 701,
+      "postedDate": "2026-10-19T13:30:00-04:00",
+      "laborSales": 30000,
+      "partsSales": 20000,
+      "taxes": 3170,
+      "totalSales": 53170,
+      "amountPaid": 53170,
+      "deletedDate": null
+    },
+    {
+      "id": 802,
+      "shopId": 46,
+      "repairOrderNumber": 4131,
+      "repairOrderStatusId": 6,
+      "vehicleId": 702,
+      "postedDate": "2026-10-20T21:00:00Z",
+      "laborSales": 6000,
+      "partsSales": 6000,
+      "taxes": 345,
+      "totalSales": 12345,
+      "amountPaid": 0
+    },
+    {
+      "id": 803,
+      "shopId": 46,
+      "repairOrderNumber": 4132,
+      "repairOrderStatusId": 5,
+      "vehicleId": 703,
+      "postedDate": "2026-10-21T10:00:00Z",
+      "laborSales": 2300,
+      "totalSales": 2300
+    }
+  ],
+  "vehicles": [
+    { "id": 701, "shopId": 46, "vin": "1HGCM82633A004352" },
+    { "id": 702, "shopId": 46, "vin": "1M8GDM9AXKP042788" }
+  ]
+}

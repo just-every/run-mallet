@@ -8,7 +8,9 @@ export function tekmetricUpload() {
     <form method="post" action="/app/move-in/tekmetric-preview" enctype="multipart/form-data">
       <label>Tekmetric JSON file<input name="file" type="file" accept=".json,application/json" required></label>
       <button>Preview Tekmetric history</button>
-    </form><p><a href="/docs/move-in#tekmetric-repair-history">File format and matching</a> · <a href="/app/repair-history">Search imported repair history</a></p>`)
+    </form><details><summary>File format</summary>
+      <p>Save a Tekmetric repair order response with a <code>content</code> array. Include the source order ID, shop ID, repair order number, vehicle ID, posted status, posting date and total sales in cents. For matching, add a <code>vehicles</code> array with each vehicle’s <code>id</code> and <code>vin</code>.</p>
+    </details><p><a href="/app/repair-history">Search imported repair history</a></p>`)
 }
 
 const totals = (values: TekmetricPreview['totals']) => `<dl>${tekmetricMoney.map(([key, label]) =>
@@ -30,7 +32,7 @@ export function tekmetricReview(result: TekmetricPreview) {
       <span class="row-meta">Source order ${order.sourceId} · Vehicle ${order.vehicleId}${order.vin ? ` · ${e(order.vin)}` : ''} · ${unmatched ? reasons[unmatched] :
         `<a href="/app/assets/${e(encodeURIComponent(order.assetId!))}">${e(asset?.label ?? 'Linked vehicle')}</a>`}</span>
     </li>`).join('')}</ul>
-    ${result.unmatched ? '<p>Unmatched orders will appear in search without a vehicle link. Add matching VINs to the register and review the capture again to link them.</p>' : ''}
+    ${result.unmatched ? '<p>Unmatched orders will appear in search without a vehicle link. Supply any missing VINs in the capture and add matching VINs to the register, then review again.</p>' : ''}
     <form method="post" action="/app/move-in/tekmetric-apply" enctype="multipart/form-data">
       <label>Choose the reviewed JSON file again<input name="file" type="file" accept=".json,application/json" required></label>
       <input type="hidden" name="fingerprint" value="${e(result.fingerprint)}">
