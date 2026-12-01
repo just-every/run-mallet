@@ -5,7 +5,7 @@ import {shopSetup} from './diagnosis-journey.mjs'
 import {qualityReady} from './quality-ready.mjs'
 
 const beforeMidnight='2026-10-20T23:45:00Z',afterMidnight='2026-10-21T00:05:00Z',allowedTime='2026-10-21T01:00:00Z'
-const assetInput=(label)=>({type:'vehicle',label,identifier:label,customerName:label+' customer',customerEmail:label.toLowerCase().replaceAll(' ','-')+'@example.test'})
+const assetInput=label=>({assetType:'vehicle',label,identifier:label,customerName:label+' customer',customerEmail:label.toLowerCase().replaceAll(' ','-')+'@example.test'})
 const serviceMail=h=>h.messages.filter(m=>m.subject==='Your service reminder')
 const current=async(h,kind,id)=>(await h.state()).records[kind].find(r=>r.id===id)
 const jobFields=job=>({jobId:job.id,version:job.version})
@@ -66,6 +66,8 @@ export async function serviceReminderJourney(){
   await h.command('outreach.schedule',{...fields,to:'other-customer@example.test'},{status:422})
   assert.match(await getPage(h,'/app/jobs/'+job.id),/Approve service reminder email/)
   await h.stepUp()
+  const denied=await post(h,{command:'outreach.schedule',...fields,consent:'no',returnTo:'service',jobId:job.id})
+  assert.equal(denied.status,422)
   const submitted=await post(h,{command:'outreach.schedule',...fields,consent:'yes',returnTo:'service',jobId:job.id})
   assert.equal(submitted.status,303)
   assert.equal(submitted.headers.get('location'),'/app/jobs/'+job.id+'#mileage-service')

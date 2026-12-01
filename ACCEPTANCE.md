@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1173,15 +1173,15 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-MAIL-001, BASE-DATA-0
 
 #### AUTO-003 — Time and mileage service reminders
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Compute due services from licensed maintenance schedules, last performed work, actual odometer/time and customer preferences; send attributable reminders with booking links, stop sold/returned vehicles and surface unknown current mileage for confirmation.
 
 **Acceptance.**
 1. Close a 60,000-mile service, advance time and add a later odometer reading; only genuinely due consented recommendations generate reminders and completed work suppresses them.
 
-**Evidence.** None.
-**Gap.** No maintenance plans, service-due calculation or reminder automation.
+**Evidence.** `src/mallet/mileage.ts`; `src/mallet/service-reminders.ts`; `src/mallet/outreach-door.ts`; `tests/support/service-reminder-journey.mjs`
+**Gap.** Shop-entered UTC dates and observed mileage thresholds independently place a service in the owner’s due queue. The owner records specific customer consent and approves one public booking-link email per interval within allowed hours. Recording a matching completed repair, a sale or return, or a customer opt-out suppresses pending outreach. Licensed schedule integration and automatic next-interval calculation from performed work remain unbuilt.
 
 #### AUTO-004 — Declined-work follow-up
 

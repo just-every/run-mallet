@@ -152,7 +152,7 @@ export async function load(db: Database, normalize = true): Promise<State> {
   if (normalize) migrateSalesTax(s)
   return s
 }
-export async function execute(db: Database, actor: Actor, command: string, payload: any, authority?: { sql: string; params: any[] }, now?: string, limits?:{spendCents:number;refundCents:number;discountBps:number},retry?:{clientId:string;key:string;hash:string;response:(result:any)=>any}): Promise<any> {
+export async function execute(db: Database, actor: Actor, command: string, payload: any, authority?: { sql: string; params: any[]; writes?: (result: any) => Statement[] }, now?: string, limits?:{spendCents:number;refundCents:number;discountBps:number},retry?:{clientId:string;key:string;hash:string;response:(result:any)=>any}): Promise<any> {
   const replay=async()=>{
     if(!retry)return null
     const row=await db.prepare('SELECT request_hash,response FROM mallet_api_requests WHERE client_id=? AND request_key=?').bind(retry.clientId,retry.key).first()
@@ -189,6 +189,7 @@ export async function execute(db: Database, actor: Actor, command: string, paylo
     if (before.get(`${kind}:${row.id}`) !== value) statements.push(db.prepare('INSERT INTO mallet_records(kind,id,revision,value) VALUES(?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,value=excluded.value').bind(kind, row.id, row.version, value))
   }
   const response=retry?retry.response(result):result
+  if(authority?.writes)statements.push(...authority.writes(result))
   if(retry)statements.push(db.prepare('INSERT INTO mallet_api_requests(client_id,request_key,request_hash,response,created_at) VALUES(?,?,?,?,?)').bind(retry.clientId,retry.key,retry.hash,JSON.stringify(response),Date.now()))
   statements.push(db.prepare('DELETE FROM mallet_assert'))
   try { await db.batch(statements) } catch (error) {

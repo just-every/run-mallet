@@ -1,4 +1,4 @@
-import {execute,rows,load,fail} from './model'
+import {execute,rows,load,fail,type Row} from './model'
 import {digest,type Actor,type Authority} from './auth'
 import {runtimeBindings,type Bindings} from '../auth.server'
 import {operatorMail} from '../mail.server.mjs'
@@ -7,6 +7,11 @@ import {shopTime} from './promise-zone'
 import {e} from './ui/common'
 const scheduler={id:'mallet-scheduler',name:'Scheduled reminders',role:'system' as const}
 export async function outreachCommand(env:Bindings,actor:Actor,authority:Authority,command:string,input:any){
+ const grantFor=(row:Row)=>env.DB.prepare(`INSERT INTO mallet_outreach_authority SELECT ?,id,version FROM oa_operators WHERE id=? AND role='owner' AND status='active' AND (${authority.sql})`).bind(row.id,actor.id,...authority.params)
+ if(command==='outreach.schedule'&&input.kind==='service'){
+  // Commit the approval and installation-local authority together before cron can see either.
+  return execute(env.DB,actor as any,command,{...input,bookingUrl:env.AUTH_ORIGIN+'/book'},{...authority,writes:row=>[grantFor(row)]})
+ }
  let checked=authority
  if(command==='outreach.availability'||command==='outreach.schedule'&&input.kind==='declined'){
   const state=await load(env.DB),quote=rows(state,'estimate').find(q=>q.id===input.estimateId),job=rows(state,'job').find(j=>j.id===quote?.jobId)
@@ -24,12 +29,11 @@ export async function outreachCommand(env:Bindings,actor:Actor,authority:Authori
   withdrawalToken=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
   input={...input,withdrawUrl:env.AUTH_ORIGIN+'/declined-email/'+withdrawalToken,bookingUrl:env.AUTH_ORIGIN+'/book?declined='+withdrawalToken}
  }
- if(command==='outreach.schedule'&&input.kind==='service')input={...input,bookingUrl:env.AUTH_ORIGIN+'/book'}
  const row=await execute(env.DB,actor as any,command,input,checked)
  if(withdrawalToken)await env.DB.prepare('INSERT INTO mallet_declined_withdrawal_tokens(token_hash,consent_id,outreach_id) VALUES(?,?,?)').bind(await digest(withdrawalToken),row.consentId,row.id).run()
  if(command==='outreach.schedule'){
   // A crash here leaves an inert business record, never an authorized send.
-  await env.DB.prepare(`INSERT INTO mallet_outreach_authority SELECT ?,id,version FROM oa_operators WHERE id=? AND role='owner' AND status='active' AND (${authority.sql})`).bind(row.id,actor.id,...authority.params).run()
+  await grantFor(row).run()
  }
  return row
 }
