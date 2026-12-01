@@ -33,6 +33,7 @@ import {stripeResponse} from './stripe/door'
 import {staffCommand,grantStaff,staffSettings,staffState,staffPage,counterPath,counterStaff,staffCounterCommands} from './staff'
 import {auditReport,auditPage,auditCsv} from './audit'
 import {receivablesPage,receivablesInput,filingPage,balanceReviewSettings,fleetStatementPage} from './ui/receivables'
+import {serviceAgreementInput} from './ui/service-agreements'
 import {filingTax} from './filing-tax'
 import {accountStatement,fleetStatement,utcDate} from './receivables'
 import {depositsPage,depositFormInput} from './ui/deposits'
@@ -239,8 +240,8 @@ export function visible(s:State,actor:Actor):State {
  if(actor.role!=='owner')s={...s,records:{...s.records,storageCase:[],storageRule:[],event:rows(s,'event').filter(r=>!r.kind.startsWith('storage.')),handover:rows(s,'handover').map(r=>{const {accountTerms,...settlement}=r.settlement;return {...r,settlement}})}}
  if(actor.role!=='owner')s={...s,records:{...Object.fromEntries(Object.entries(s.records).filter(([kind])=>!kind.startsWith('woo'))),event:rows(s,'event').filter(x=>!x.kind.startsWith('woo.'))}}
  if(actor.role!=='owner'){const {audit:_audit,dailyClose:_close,dailyCloseCorrection:_closeCorrections,...records}=s.records;s={...s,records}}
- if(actor.role!=='owner')s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!['taxCreditBasis','tenderClearance','arTerms','arInvoice','arDispute','arPromise','arReminder','arFleetStatement','balanceReminderResolution','balanceReminderTask','balanceReminderStep','balanceReviewPolicy','balanceReviewPlan','deposit','retentionPolicy','retentionHold','retentionReceipt','diagnosticResult'].includes(kind)))}
- if(actor.role!=='owner')s={...s,records:{...s.records,event:rows(s,'event').filter(row=>!row.kind.startsWith('tax.creditBasis')&&!row.kind.startsWith('tender.')&&!row.kind.startsWith('ar.')&&!row.kind.startsWith('deposit.')&&!row.kind.startsWith('diagnosticResult.'))}}
+ if(actor.role!=='owner')s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!['taxCreditBasis','tenderClearance','arTerms','arInvoice','arDispute','arPromise','arReminder','arFleetStatement','serviceAgreement','serviceAgreementDraft','serviceAgreementRedemption','balanceReminderResolution','balanceReminderTask','balanceReminderStep','balanceReviewPolicy','balanceReviewPlan','deposit','retentionPolicy','retentionHold','retentionReceipt','diagnosticResult'].includes(kind)))}
+ if(actor.role!=='owner')s={...s,records:{...s.records,event:rows(s,'event').filter(row=>!row.kind.startsWith('tax.creditBasis')&&!row.kind.startsWith('tender.')&&!row.kind.startsWith('ar.')&&!row.kind.startsWith('agreement.')&&!row.kind.startsWith('deposit.')&&!row.kind.startsWith('diagnosticResult.'))}}
  if(actor.role!=='owner'&&s.records.checkReturn){const {checkReturn,...records}=s.records;s={...s,records:{...records,...(actor.role==='admin'?{checkReturn:checkReturn.map(({id,version,jobId,invoiceId,paymentId,amountCents})=>({id,version,jobId,invoiceId,paymentId,amountCents}))}:{})}}}
  if(!human(actor))s={...s,records:Object.fromEntries(Object.entries(s.records).map(([k,v])=>[k,(k.startsWith('calendar')||k==='bookingWaitlist'||k==='waitlistOffer'||k==='appointment'||k==='bookingService'||k==='counterIntake'||k.startsWith('intake')||['warranty','warrantyTerms','payment','handover','returnDelegate','returnOverride'].includes(k))?[]:k==='event'?v.filter(x=>!x.kind.startsWith('calendar.')&&!x.kind.startsWith('waitlist.')&&!x.kind.startsWith('booking.')&&!x.kind.startsWith('checkin.')&&!x.kind.startsWith('intake.')&&!x.kind.startsWith('warranty.')&&!x.kind.startsWith('payment.')&&!x.kind.startsWith('return.')):v]))}
  s=scopedCollaboration(scopedPromises(s,actor),actor)
@@ -350,6 +351,7 @@ function formInput(data:FormData) {
  returnFormInput(data,input)
  warrantyFormInput(input)
  receivablesInput(input)
+ serviceAgreementInput(data,input)
  depositFormInput(input)
  intakeFormInput(data,input)
  customerFormInput(data,input)
@@ -652,6 +654,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(isApi){if(!human(actor)&&result&&typeof result==='object'&&'billing' in result){const {billing,...rest}=result;result=rest}return json(actor.role==='agent'?withoutSubletCosts(withoutInspectionSource(result)):result)}
    if(retentionCommands.includes(command)){if(command==='customer.export')return new Response(JSON.stringify(result,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="customer-data.json"'}});return page('Retention & erasure',retentionPage(await load(env.DB),input.customerId??'',command==='retention.preview'?result:undefined,input,['customer.erase','retention.run'].includes(command)?result:undefined),actor,200,{section:'data'})}
    if(['invoice.issue','invoice.send'].includes(command)){const invoiceId=command==='invoice.issue'?input.invoiceId:result.invoiceId;return redirect('/app/invoices/'+encodeURIComponent(invoiceId))}
+   if(command.startsWith('agreement.')&&command!=='agreement.redeemVisit')return redirect('/app/receivables?'+new URLSearchParams({accountId:result.accountId})+'#service-agreements')
    if(command==='ar.saveBalanceReviewPolicy')return redirect('/app/settings/balance-reviews')
    if(command==='ar.issueFleetStatement')return redirect('/app/receivables/statements/'+encodeURIComponent(result.id))
    if(command.startsWith('ar.'))return redirect('/app/receivables?'+new URLSearchParams({accountId:String(result.accountId??input.accountId??''),...(command==='ar.resolveBalanceReminder'?{recovery:'balance'}:{})}))

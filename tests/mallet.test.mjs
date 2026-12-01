@@ -1,4 +1,5 @@
 import {tekmetricImportJourney,tekmetricImportCorrections,tekmetricEditedUndo,tekmetricLargerRegister,tekmetricImportErasure} from './support/tekmetric-import-journey.mjs'
+import {agreementClock,serviceAgreementsJourney} from './support/service-agreements-journey.mjs'
 import {agentRetryConflictsJourney} from './support/agent-retry-conflicts-journey.mjs'
 import {agentPauseBrowser} from './agent-pause-browser.mjs'
 import {resourceAuthorityJourney} from './agent-door/resource-authority.mjs'
@@ -896,6 +897,7 @@ test('PAY-004: owner records pre-order deposits, allocates customer credit and r
 test('PART-003: reserved work, inspected stock returns and cancellation release through native forms at 1440 and 390',async()=>{const {stockConsumptionBrowser}=await import('./inventory-browser.mjs');await stockConsumptionBrowser()})
 
 test('PAY-007: paper check pickup and replayed return reopen one aged balance with an intact receipt',()=>run(async h=>{const {checkReturnJourney}=await import('./support/check-return-journey.mjs');await checkReturnJourney(h)}))
+test('BILL-001: fleet maintenance drafts, covered visits, repair authority and cancellation',()=>run(serviceAgreementsJourney,{clock:agreementClock}))
 
 test('AR-001 and FLEET-001: owner-reviewed terms, credit limits, fleet authorizer, check allocation, disputes, promises and private recovered statements',()=>run(async h=>{const {receivablesJourney}=await import('./support/receivables-journey.mjs');await receivablesJourney(h)}))
 

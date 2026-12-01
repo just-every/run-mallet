@@ -8,6 +8,7 @@ import {customerCsvRows,importJournals} from './import-custody'
 import {customerJobHistory} from './job-history'
 import type {CloseSource} from '../reports/daily-close-sources'
 import {tekmetricSources} from './tekmetric'
+import {agreementRecordKinds} from '../service-agreements'
 import type {Sql} from '../media/types'
 import {redactDeclinedOutreachLinks} from '../outreach-links.mjs'
 
@@ -16,6 +17,8 @@ export async function customerExport(env:Bindings,actor:Actor,authority:Authorit
  const owned=new Set([...scope.accountIds,...scope.contactIds,...scope.assetIds,...scope.jobIds])
  const addresses=new Set(scope.assets.map(serviceRecipient).filter(Boolean))
  const records:Record<string,any[]>={}
+ const agreementSubjects=new Set(agreementRecordKinds.flatMap(kind=>
+  rows(snap.state,kind).filter(row=>scope.accountIds.has(row.accountId)).map(row=>row.id)))
  // Follow explicit ownership references only. A price template used by this
  // customer is shop configuration, not an owned record.
  for(let pass=0;pass<3;pass++)for(const [kind,values]of Object.entries(snap.state.records))for(const row of values){
@@ -26,7 +29,11 @@ export async function customerExport(env:Bindings,actor:Actor,authority:Authorit
    if(belongs)owned.add(row.id)
    continue
   }
-  if(owned.has(row.id)||['customerId','accountId','assetId','jobId','invoiceId','estimateId','subjectId','declinedWorkId','declinedConsentId','reportId','intakeId','linkId','refundId','creditNoteId'].some(k=>owned.has(row[k]))){owned.add(row.id);(records[kind]??=[]);if(!records[kind].some(r=>r.id===row.id))records[kind].push(row)}
+  const agreementRecord=agreementRecordKinds.includes(kind)
+  const agreementEvent=kind==='event'&&typeof row.kind==='string'&&row.kind.startsWith('agreement.')
+  const belongs=agreementRecord?agreementSubjects.has(row.id):agreementEvent?agreementSubjects.has(row.subjectId):
+   owned.has(row.id)||['customerId','accountId','assetId','jobId','invoiceId','estimateId','subjectId','declinedWorkId','declinedConsentId','reportId','intakeId','linkId','refundId','creditNoteId'].some(k=>owned.has(row[k]))
+  if(belongs){owned.add(row.id);(records[kind]??=[]);if(!records[kind].some(r=>r.id===row.id))records[kind].push(row)}
  }
  if(records.outreach)records.outreach=records.outreach.map(row=>row.kind==='declined'&&typeof row.content==='string'?{...row,content:redactDeclinedOutreachLinks(row.content)}:row)
  const relatedCloseSource=(source:CloseSource)=>[source.recordId,source.accountId,source.jobId,source.invoiceId]
