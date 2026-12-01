@@ -9,7 +9,7 @@ export async function reportUpload(h,finding,bytes,mime,variant='original',origi
  for(let offset=0,ordinal=0;offset<bytes.length;offset+=65536,ordinal++){const chunk=bytes.subarray(offset,offset+65536);await h.api('/api/mallet/media/uploads/'+media.id+'/chunks/'+ordinal,{sha256:createHash('sha256').update(chunk).digest('hex'),base64:chunk.toString('base64')},{method:'PUT'})}
  return h.api('/api/mallet/media/uploads/'+media.id+'/complete',{})
 }
-export async function prepareReport(h,bookingOptions){
+export async function prepareReport(h,bookingOptions,{includeFilter=false}={}){
  await shopSetup(h);const {job,asset}=await booking(h,bookingOptions),pixels=await readFile('tests/fixtures/dvi/front-brake.png')
  const finding=await h.api('/api/mallet/media/findings',{jobId:job.id,clientId:randomUUID(),title:'Front brake pads',capturedAt:'2026-10-19T09:15:00Z'}),photo=await reportUpload(h,finding,pixels,'image/png')
  const sharedPhoto=await reportUpload(h,{id:photo.findingId,capturedAt:photo.capturedAt},pixels,'image/png','shared',photo.id)
@@ -18,7 +18,8 @@ export async function prepareReport(h,bookingOptions){
  const template=await h.command('inspectionTemplate.save',{version:0,name:'synthetic-mallet-4 brake check',vehicle:'Passenger vehicle',service:'Brakes',reason:'synthetic-mallet-5',items:[{id:'front-pads',label:'Front brake pads',measurement:{name:'Pad thickness',unit:'mm'}}]})
  let inspection=await h.command('inspection.assign',{jobId:job.id,version:job.version,templateId:template.id,templateVersion:template.version,templateRevision:1,technicianId:(await h.state()).actor.id,reason:'synthetic-mallet-6'})
  inspection=await h.command('inspection.record',{jobId:job.id,version:job.version,inspectionId:inspection.id,inspectionVersion:inspection.version,itemId:'front-pads',outcome:'red',measurementValue:2.5,measurementUnit:'mm',photoUploadId:photo.id,reason:'Measured pad thickness below shop replacement criterion'})
- let q=await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'part',description:'Brake pads',quantity:2,unitCents:2500,unitDiscountCents:500,costCents:1000},{kind:'labor',description:'Replace and tune',quantity:1.5,unitCents:12000}]});q=await h.command('estimate.approve',{estimateId:q.id,version:q.version,revision:1})
+ const otherLine=includeFilter?{kind:'part',description:'Cabin air filter',quantity:1,unitCents:4500}:{kind:'labor',description:'Replace and tune',quantity:1.5,unitCents:12000}
+ let q=await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'part',description:'Brake pads',quantity:2,unitCents:2500,unitDiscountCents:500,costCents:1000},otherLine]});q=await h.command('estimate.approve',{estimateId:q.id,version:q.version,revision:1})
  const current=(await h.state()).records.job.find(x=>x.id===job.id)
  await h.command('diagnosis.record',{jobId:job.id,version:current.version,...coilDiagnosis})
  const entry={inspectionId:inspection.id,inspectionVersion:inspection.version,resultId:inspection.results[0].id,estimateId:q.id,estimateVersion:q.version,revision:1,lineIds:[q.revisions[0].lines[0].id],mediaIds:[sharedPhoto.id,sharedVideo.id],explanation:'The front pads measured 2.5 mm. Your advisor recommends the linked pad replacement. Please contact the shop before approving any work.'}

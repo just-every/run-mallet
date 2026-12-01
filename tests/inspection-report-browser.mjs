@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import {mkdir,readFile} from 'node:fs/promises'
+import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
 import {chromium} from '@playwright/test'
-import {installation} from './harness.mjs'
+import {assetInput,installation} from './harness.mjs'
 import {prepareReport,reportDeliveryEvents,refuseReportBytes} from './support/inspection-report-journey.mjs'
 export async function inspectionReportBrowser(){
  const h=await installation({network:true,secureNetwork:true,assets:true});let browser
@@ -30,5 +31,98 @@ export async function inspectionReportBrowser(){
   await panel.locator('form:has(input[name="linkId"][value="'+delivery.linkId+'"])').getByRole('button',{name:'Revoke report link'}).click();await p.waitForLoadState('domcontentloaded');assert.equal((await c.goto(url)).status(),404);await shot(c,'report-09-revoked')
   await refuseReportBytes(h,issuedBytes,[await readFile('tests/fixtures/dvi/front-brake.png'),await readFile('tests/fixtures/dvi/synthetic-inspection.webm')],[ready.photo.id,ready.originalVideo.id,ready.sharedVideo.sha256,ready.asset.customerName],'browser-revoked issued media URL')
   const revoked=await h.state();for(const kind of ['estimate','approval','job','inspection'])assert.deepEqual(revoked.records[kind],before.records[kind],'Revocation and denied byte replay change no '+kind)
+ }finally{await browser?.close();await h.close()}
+}
+
+export async function inspectionDecisionBrowser(){
+ const h=await installation({network:true,secureNetwork:true,assets:true});let browser
+ try{
+  const ready=await prepareReport(h,undefined,{includeFilter:true})
+  const otherAsset=await h.command('asset.create',assetInput('inspection-decision-2'))
+  const pending=await prepareReport(h,{asset:otherAsset,startAt:'2026-10-27T09:00:00Z',endAt:'2026-10-27T10:00:00Z'},{includeFilter:true})
+  const partial=await h.command('inspectionReport.review',ready.input)
+  await h.command('inspectionReport.send',{reportId:partial.id,operationId:randomUUID(),to:ready.asset.customerEmail,consent:true,consentEvidence:'Requested at the shop.',collectDecision:true},{status:409})
+  browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox']})
+  const advisor=await browser.newContext({ignoreHTTPSErrors:true}),customer=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  await advisor.addCookies(h.owner.split('; ').map(pair=>({name:pair.slice(0,pair.indexOf('=')),value:pair.slice(pair.indexOf('=')+1),url:h.origin})))
+  const owner=await advisor.newPage(),phone=await customer.newPage()
+  const openJob=ready=>owner.goto(h.origin+'/app/jobs/'+ready.job.id)
+  const panel=owner.locator('#inspection-reports')
+  async function review(ready){
+   await openJob(ready)
+   const form=panel.locator('form:has(input[value="inspectionReport.review"])')
+   await form.locator('[name^="include:"]').check()
+   await form.getByLabel('Advisor-reviewed explanation for Front brake pads').fill('The front pads measured 2.5 mm. We also included a cabin air filter replacement in the estimate.')
+   for(const line of await form.locator('[name^="line:"]').all())await line.check()
+   await form.getByLabel(/front-brake|Front brake pads.*shared/).check()
+   await form.getByRole('button',{name:'Save reviewed report'}).click()
+  }
+  async function email(ready){
+   await openJob(ready)
+   const form=panel.locator('form:has(input[name="collectDecision"])')
+   await form.getByLabel('Customer email',{exact:true}).fill(ready.asset.customerEmail)
+   await form.getByLabel('Customer permission evidence').fill('Requested inspection and signing by email at the shop.')
+   await form.getByLabel(/I verified the recipient/).check()
+   await form.getByLabel(/Let the customer approve or decline/).check()
+   await form.getByRole('button',{name:'Email reviewed report'}).click()
+   const url=await owner.getByRole('link',{name:'Open reviewed customer report'}).getAttribute('href')
+   const mail=h.messages.at(-1)
+   assert.ok(mail.text.includes(url)&&mail.text.includes('sign your line-by-line choices'),'One report email carries the signing route')
+   return url
+  }
+  async function fillDecision(){
+   await phone.getByRole('link',{name:'Review estimate and sign decisions'}).click()
+   assert.ok(await phone.evaluate(()=>innerWidth===390&&document.documentElement.scrollWidth<=innerWidth),'Signing fits the phone viewport')
+   assert.match(await phone.locator('main').innerText(),/Estimate revision 1[\s\S]*Brake pads[\s\S]*\$43\.00[\s\S]*Cabin air filter/)
+   await phone.getByLabel('Your choice for Brake pads').selectOption('approve')
+   await phone.getByLabel('Your choice for Cabin air filter').selectOption('decline')
+   await phone.getByLabel('Your full name').fill('Dana Brooks')
+   await phone.getByRole('checkbox').check()
+  }
+  async function submit(status){
+   const submitted=phone.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith('/decision'))
+   await phone.getByRole('button',{name:'Sign and submit decision'}).click()
+   assert.equal((await submitted).status(),status)
+  }
+  await review(ready)
+  const url=await email(ready)
+  await phone.goto(url)
+  assert.match(await phone.locator('main').innerText(),/Pad thickness: 2.5 mm/)
+  assert.ok(await phone.locator('img[alt^="Reviewed inspection"]').evaluate(img=>img.complete&&img.naturalWidth>0),'The reviewed photo loads on the phone')
+  await phone.getByRole('link',{name:'Open proposed repair: Front brake pads'}).click()
+  await fillDecision()
+  const before=await h.state()
+  assert.equal(before.records.estimate.find(q=>q.id===ready.quote.id).authorisation,null)
+  await submit(200)
+  assert.match(await phone.locator('main').innerText(),/Signed by Dana Brooks[\s\S]*Approved\s+Brake pads[\s\S]*Declined\s+Cabin air filter/)
+  await openJob(ready)
+  const approvalPanel=owner.locator('#approval-links')
+  assert.match(await approvalPanel.innerText(),/Signed by Dana Brooks/)
+  const receipt=await h.api(await approvalPanel.getByRole('link',{name:'Signed receipt'}).getAttribute('href'))
+  const [brakes,filter]=ready.quote.revisions[0].lines
+  assert.equal(receipt.receipt.revision,1)
+  assert.deepEqual(receipt.receipt.approved.map(line=>line.lineId),[brakes.id])
+  assert.deepEqual(receipt.receipt.declined.map(line=>line.lineId),[filter.id])
+  assert.deepEqual((await h.state()).records.estimate.find(q=>q.id===ready.quote.id).authorisation.lineIds,[brakes.id])
+
+  await review(pending)
+  await phone.goto(await email(pending))
+  await fillDecision()
+  await openJob(pending)
+  await panel.getByRole('button',{name:'Revoke report link'}).click()
+  await submit(404)
+  const revisedUrl=await email(pending)
+  await phone.goto(revisedUrl)
+  await fillDecision()
+  const quote=(await h.state()).records.estimate.find(q=>q.id===pending.quote.id)
+  await h.command('estimate.revise',{estimateId:quote.id,version:quote.version,revision:1,lines:[{kind:'part',description:'Updated brake pads',quantity:2,unitCents:5500}]})
+  await submit(404)
+  await phone.goto(revisedUrl)
+  assert.match(await phone.locator('main').innerText(),/Signing is unavailable/)
+  await phone.getByRole('link',{name:'Open proposed repair: Front brake pads'}).click()
+  assert.match(await phone.locator('main').innerText(),/Historical proposal/)
+  const after=await h.state()
+  assert.equal(after.records.estimate.find(q=>q.id===pending.quote.id).authorisation,null)
+  assert.ok(after.records.approvalLink.filter(link=>link.jobId===pending.job.id).every(link=>!link.decision))
  }finally{await browser?.close();await h.close()}
 }

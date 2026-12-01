@@ -33,13 +33,14 @@ export async function createLink(db:D1Database,actor:Actor,authority:Authority,i
  return {...row,url:`${origin}/inspection/${token}`}
 }
 const unavailable=async(status=404)=>page('Link not available','<section class="card"><p>This inspection link is not available. Ask your repair shop for a new link.</p></section>',undefined,status,{heading:false})
-/** The customer's read-only view: no session, GET only, and the same answer for unknown, expired and revoked links. */
+/** Inspection evidence is read-only. A reviewed report can delegate its decision route to the approval door. */
 export async function customerLinkResponse(request:Request,original:Bindings):Promise<Response|null> {
  const url=new URL(request.url),match=url.pathname.match(/^\/inspection\/([^/]*)(\/.*)?$/)
  if(!match)return null
  const env=runtimeBindings(original)
  if(url.origin!==env.AUTH_ORIGIN||(request.headers.has('host')&&request.headers.get('host')?.toLowerCase()!==url.host.toLowerCase()))return new Response('Not found',{status:404})
- if(!['GET','HEAD'].includes(request.method))return unavailable(405)
+ const decision=match[2]==='/decision'
+ if(!['GET','HEAD'].includes(request.method)&&!(decision&&request.method==='POST'))return unavailable(405)
  if(!/^[A-Za-z0-9_-]{43}$/.test(match[1]))return unavailable()
  const found=await env.DB.prepare('SELECT id FROM mallet_customer_links WHERE token_hash=?').bind(await digest(match[1])).first<{id:string}>()
  if(!found)return unavailable()

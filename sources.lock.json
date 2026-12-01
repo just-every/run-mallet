@@ -1704,11 +1704,11 @@
       "executable": false
     },
     "src/mallet/approval-door.ts": {
-      "sha256": "30e484bcb1864643dd61fdcf5dda58e07d236c6a7bffcb443501510a80ec7dee",
+      "sha256": "65aa97eb5dd8abdd9066d9aa353946f5f1cce41648a5b2adc55978d175426702",
       "executable": false
     },
     "src/mallet/approval-links.ts": {
-      "sha256": "ffdf793afe9372c1fb6724b85b5d050ccb922236233a0aa57243475bdc48305e",
+      "sha256": "07c0aa1b54742cac15bdc4fd31584881c1c8abe4a51469b87e6408785c46c4d5",
       "executable": false
     },
     "src/mallet/archive-policy.d.mts": {
@@ -1864,7 +1864,7 @@
       "executable": false
     },
     "src/mallet/diagnosis-links.ts": {
-      "sha256": "b1ad44427dea38dd43ba6660ea36c142d9f9eaa9c454071c68730b8f8eeec1f7",
+      "sha256": "db24a8c890f89b221442b2aa3b6711476997aaa011e346e7e381e50161cfc418",
       "executable": false
     },
     "src/mallet/diagnostic-results.ts": {
@@ -1996,7 +1996,7 @@
       "executable": false
     },
     "src/mallet/inspection-report-door.ts": {
-      "sha256": "4af2284bd98e8f343d8ea13e481d58dd0b7ab91acf75d996a1bf32a132f5c8ec",
+      "sha256": "60048ba0b156f7e1d3314895723c0cbb065be538a2309f36f1ba64545f837437",
       "executable": false
     },
     "src/mallet/inspection-report-events.ts": {
@@ -2012,7 +2012,7 @@
       "executable": false
     },
     "src/mallet/inspection-reports.ts": {
-      "sha256": "0a20ee438acd168762ff6c5d05d41ee37dba252b5e03193c1d7ff91b5df4b60e",
+      "sha256": "8b740768dad0335140592b2449ea34a81a5d552aad45843ba2e16998f85e36f7",
       "executable": false
     },
     "src/mallet/inspection-visibility.ts": {
@@ -2648,7 +2648,7 @@
       "executable": false
     },
     "src/mallet/ui/approval.ts": {
-      "sha256": "2a18f975709a518b4fe5dd50083d993a85470b96e848280b253617958fcf30cd",
+      "sha256": "b735bddac0868c4c8a414517497fb235fdff69a7fd4dc6a8ebfacdf424fbc24a",
       "executable": false
     },
     "src/mallet/ui/asset-types.ts": {
@@ -2760,7 +2760,7 @@
       "executable": false
     },
     "src/mallet/ui/inspection-reports.ts": {
-      "sha256": "1dafa22de28e941d922e655a43aba6c8005afa6ad76469a6f15128f93b03b715",
+      "sha256": "9f8b640a34cf057b808ddeb66d51e40e9f99cc2391d1845d2f00f908f8e06d84",
       "executable": false
     },
     "src/mallet/ui/inspections.ts": {
@@ -5452,7 +5452,7 @@
       "executable": false
     },
     "tests/inspection-report-browser.mjs": {
-      "sha256": "15180f435c6a803d51c7cb8ac3d6426281241171b4885980f37fd4457571ec62",
+      "sha256": "91a64bbc3819e4c27bfaa9b7e1139fcae225e8462eb55f87190502d563af8732",
       "executable": false
     },
     "tests/intake-browser.mjs": {
@@ -5476,7 +5476,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "433c75f2d9874e52d6ebcc8dcaece043819fb13131858080fbe096910d8299c3",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5772,7 +5772,7 @@
       "executable": false
     },
     "tests/support/inspection-report-journey.mjs": {
-      "sha256": "b10789cd85ca1a2acfc3cd14a424c98926b7869de02c63162cb2e3ca5f33d921",
+      "sha256": "8482b2bcc7427954fa7775bf42444bf462c347b6131128bb039c236ecb869c3f",
       "executable": false
     },
     "tests/support/intake-forms-journey.mjs": {

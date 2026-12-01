@@ -1,12 +1,14 @@
 import {e} from './ui/common'
 import {runtimeBindings,type Bindings} from '../auth.server'
 import {type Actor,type Authority} from './auth'
-import {execute,fail,load,rows} from './model'
+import {execute,fail,load,rows,type Row,type State} from './model'
 import {uploadScope} from './media/storage'
 import type {ChunkRow,UploadRow} from './media/types'
 import {streamMedia} from './media/http'
 import {byteURL,authorizedBytes} from './media/scoped-bytes'
 import {createLink} from './diagnosis-links'
+import {approvalDecisionResponse} from './approval-door'
+import {linkState} from './approval-links'
 import {operatorMail} from '../mail.server.mjs'
 import {page} from './ui/shell'
 import {customerInspectionReport,proposalPage} from './ui/inspection-reports'
@@ -32,15 +34,18 @@ export async function sendInspectionReport(env:Bindings,actor:Actor,authority:Au
  const claim=await execute(env.DB,actor as any,'inspectionReport.claim',input,authority)
  const link=await createLink(env.DB,actor,authority,{jobId:claim.jobId,days:input.days??7,reportId:claim.reportId},env.AUTH_ORIGIN)
  const report=rows(await load(env.DB),'inspectionReport').find(r=>r.id===claim.reportId)!
- const text=`Mallet · ${report.title}\n${report.vehicle} · ${report.repair}\nYour advisor reviewed this private inspection report.\n${link.url}\nLink expires ${link.expiresAt}. Anyone holding it can read this report and prepared evidence; keep it private. Viewing does not approve or decline work. Contact the shop with questions.`
+ const signing=claim.collectDecision?' If the estimate is still open, you can sign your line-by-line choices from the report. Anyone holding this link can make those choices.':''
+ const text=`Mallet · ${report.title}\n${report.vehicle} · ${report.repair}\nYour advisor reviewed this private inspection report.\n${link.url}\nLink expires ${link.expiresAt}. Anyone holding it can read this report and prepared evidence; keep it private.${signing} Viewing does not approve or decline work. Contact the shop with questions.`
  let outcome:any
  try{outcome=await mail.send({deliveryId:claim.id,from:String(env.MAIL_FROM??''),to:[claim.to],subject:'Your reviewed inspection report',text,html:'<p>'+e(text).replaceAll('\n','<br>')+'</p><p><a href="'+e(link.url)+'">Open your reviewed inspection report</a></p>',headers:{}})}catch{outcome={status:'uncertain',provider:'mail'}}
  const delivery=await execute(env.DB,actor as any,'inspectionReport.outcome',{deliveryId:claim.id,version:claim.version,linkId:link.id,status:outcome.status==='rejected'?'failed':outcome.status,provider:outcome.provider??'mail',providerMessageId:outcome.providerMessageId??null},authority)
  return {...delivery,url:link.url}
 }
-export async function reportLinkView(request:Request,env:Bindings,s:any,link:any,base:string,suffix:string):Promise<Response>{
+export async function reportLinkView(request:Request,env:Bindings,s:State,link:Row,base:string,suffix:string):Promise<Response>{
  const report=rows(s,'inspectionReport').find(r=>r.id===link.reportId&&r.jobId===link.jobId)
  if(!report)return new Response('Not available',{status:404})
+ const approval=rows(s,'approvalLink').find(row=>row.inspectionLinkId===link.id&&row.jobId===report.jobId)
+ if(suffix==='/decision')return approval?approvalDecisionResponse(request,env,s,approval,base):new Response('Not available',{status:404,headers:{'cache-control':'no-store'}})
  const mediaMatch=suffix.match(/^\/media\/([^/]+)$/)
  if(mediaMatch){
   const selected=report.entries.flatMap((entry:any)=>entry.media).find((m:any)=>m.id===mediaMatch[1]);if(!selected)return new Response('Not available',{status:404})
@@ -59,7 +64,8 @@ export async function reportLinkView(request:Request,env:Bindings,s:any,link:any
  if(!suffix&&request.method==='GET'){
   const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO mallet_records(kind,id,revision,value) VALUES(?,?,?,?)').bind('diagnosisLinkView',id,1,JSON.stringify({id,version:1,linkId:link.id,reportId:report.id,jobId:link.jobId,at:new Date().toISOString()})).run()
  }
- const response=await page(proposal?'Proposed repair':report.title,proposal?proposalPage(s,entry,base):customerInspectionReport(report,link,base))
+ const decision=approval?linkState(s,approval,new Date().toISOString()):undefined
+ const response=await page(proposal?'Proposed repair':report.title,proposal?proposalPage(s,entry,base,decision):customerInspectionReport(report,link,base,decision))
  response.headers.set('content-security-policy',(response.headers.get('content-security-policy')??'')+"; media-src 'self'")
  response.headers.set('cache-control','private, no-store');response.headers.set('referrer-policy','no-referrer');response.headers.set('x-robots-tag','noindex, nofollow');return response
 }
