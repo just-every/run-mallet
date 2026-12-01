@@ -1,6 +1,6 @@
 import type {Bindings} from '../../auth.server'
 import type {Actor,Authority} from '../auth'
-import {text,rows} from '../model'
+import {text} from '../model'
 import {serviceRecipient} from '../mileage'
 import {commit,customerScope,write,type Snapshot} from './store'
 import {mediaInventory} from './plans'

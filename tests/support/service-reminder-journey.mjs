@@ -184,6 +184,18 @@ export async function serviceReminderJourney(){
   assert.deepEqual(nextExport.records.asset.find(a=>a.id===optOutVehicle).serviceOptOuts,[])
   const originalExport=await h.command('customer.export',{customerId:optedOutAccount.id})
   assert.ok(originalExport.records.outreach.some(r=>r.id===optOutApproval))
+  const admin=await h.person('reminder-advisor@example.test','admin')
+  const adminState=(await h.state({as:admin.cookie})).records
+  assert.equal(adminState.outreach,undefined)
+  assert.equal(adminState.asset.find(a=>a.id===optOutVehicle).serviceOptOuts,undefined)
+
+  const survivor=await h.command('customer.save',{...accountFields,name:'Surviving original fleet',kind:'fleet'})
+  const merge={sourceId:optedOutAccount.id,sourceVersion:optedOutAccount.version,targetId:survivor.id,targetVersion:survivor.version,
+   reason:'Duplicate account confirmed',identityEvidence:'Matching fleet registration',consentEvidence:'Fleet manager confirmed the merge'}
+  const preview=await h.command('customer.mergePreview',merge)
+  await h.command('customer.merge',{...merge,previewHash:preview.previewHash})
+  const afterMerge=await h.command('serviceInterval.save',{...jobFields(unrelated.job),name:'Surviving fleet service',dueDate:'2026-10-21'})
+  await h.command('outreach.schedule',await approvalFields(h,afterMerge),{status:409})
   assert.match(await getPage(h,'/app/jobs/'+job.id),/Handed to the mail provider/)
  }finally{await h.close()}
 }

@@ -3,7 +3,6 @@ import {bump,choice,event,expectVersion,fail,find,put,rows,text,who,type Context
 import {instant} from './workshop'
 
 export const coverageCommands=['coverage.schedule','coverage.cancel','coverage.transfer','coverage.symptom','coverage.resolve','coverage.activate','coverage.sweep'] as const
-export const vehicleCustomer=(asset:Row)=>createHash('sha256').update(JSON.stringify([asset.customerAccountId??null,asset.customerName,String(asset.customerEmail??'').trim().toLowerCase()])).digest('hex')
 export const coverageOwnership=(s:State,asset:Row)=>createHash('sha256').update(JSON.stringify([asset.customerAccountId??null,asset.driverContactId??null,asset.customerName,asset.customerEmail,rows(s,'customerAccount').find(a=>a.id===asset.customerAccountId)?.version??null])).digest('hex')
 export function coverageStop(s:State,r:Row){
  const asset=rows(s,'asset').find(a=>a.id===r.assetId)

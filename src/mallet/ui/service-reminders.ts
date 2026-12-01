@@ -1,14 +1,21 @@
-import {serviceOptedOut,serviceRecipient,serviceReminderStop,serviceTrigger,soldAsset} from '../mileage'
+import {activeReadings,serviceOptedOut,serviceRecipient,serviceReminderStop,serviceReminderStopCheck,serviceTrigger,soldAsset} from '../mileage'
 import {SERVICE_CAPTURE_CHANNELS,SERVICE_PERMISSION,SERVICE_SUBJECT,SERVICE_WORDING_VERSION,serviceBookingOpen,serviceMessage,serviceSchedule} from '../service-reminders'
 import type {Row,State} from '../model'
 import {area,box,e,field,form,linkRow,rows,select,when} from './common'
 
 export function serviceReminderQueue(state:State) {
  const now=new Date().toISOString(),assets=new Map(rows(state,'asset').map(a=>[a.id,a]))
- const due=rows(state,'serviceInterval').flatMap(rule=>{
+ const approvals=new Set(rows(state,'outreach').filter(r=>r.kind==='service').map(r=>r.subjectId))
+ const stop=serviceReminderStopCheck(state)
+ const candidates=rows(state,'serviceInterval').filter(rule=>!approvals.has(rule.id)&&!stop(rule,assets.get(rule.assetId)))
+ const readingsByAsset=new Map<string,Row[]>()
+ for(const rule of candidates)if(rule.dueValue!=null)readingsByAsset.set(rule.assetId,[])
+ if(readingsByAsset.size)for(const reading of rows(state,'reading'))readingsByAsset.get(reading.assetId)?.push(reading)
+ for(const [id,readings] of readingsByAsset)readingsByAsset.set(id,activeReadings(readings))
+ const due=candidates.flatMap(rule=>{
   const asset=assets.get(rule.assetId)
-  if(!asset||serviceReminderStop(state,rule,asset)||serviceSchedule(state,rule.id))return []
-  const trigger=serviceTrigger(state,rule,now)
+  if(!asset)return []
+  const trigger=serviceTrigger(state,rule,now,readingsByAsset.get(rule.assetId)??[])
   if(!trigger.timeDue&&!trigger.distanceDue)return []
   const reason=[trigger.timeDue?'Date due':'',trigger.distanceDue?'Observed reading threshold reached':''].filter(Boolean).join(' · ')
   return [linkRow(`/app/jobs/${rule.jobId}#service-reminder-${rule.id}`,rule.name,`${e(asset.label)} · ${e(reason)}`)]

@@ -1,11 +1,14 @@
+import {createHash} from 'node:crypto'
 import {bump, choice, event, expectVersion, fail, find, integer, put, rows, text, who, type Handler, type State, type Row} from './model'
 import {instant} from './workshop'
-import {coverageOwnership,vehicleCustomer} from './coverage-follow-up'
-import {optedOut} from './approval-chasing'
+import {coverageOwnership} from './coverage-follow-up'
 import {requiresReturnReading} from './asset-types'
 
 export function readings(s:State,assetId:string) {
- const all=rows(s,'reading').filter(r=>r.assetId===assetId),replaced=new Set(all.map(r=>r.corrects).filter(Boolean))
+ return activeReadings(rows(s,'reading').filter(r=>r.assetId===assetId))
+}
+export function activeReadings(all:Row[]) {
+ const replaced=new Set(all.map(r=>r.corrects).filter(Boolean))
  return all.filter(r=>!replaced.has(r.id)).sort((a,b)=>a.observedAt.localeCompare(b.observedAt)||a.at.localeCompare(b.at)||a.id.localeCompare(b.id))
 }
 export function serviceTrigger(s:State,rule:Row,now:string,active=readings(s,rule.assetId)) {
@@ -18,20 +21,32 @@ export function serviceDue(s:State,assetId:string,now:string) {
 }
 export const serviceRecipient=(asset:Row)=>String(asset.customerEmail??'').trim().toLowerCase()
 export const soldAsset=(asset:Row)=>Boolean(asset.coverageTransfers?.length)
-export function serviceOptedOut(s:State,asset:Row) {
- const to=serviceRecipient(asset)
- return !!optedOut(s,to)||rows(s,'asset').some(source=>(source.serviceOptOuts??[]).some((r:Row)=>
-  r.accountId?r.accountId===asset.customerAccountId:!!to&&r.to===to))
+function serviceOptOutCheck(s:State) {
+ const accounts=new Set<string>(),addresses=new Set(rows(s,'chaseOptOut').filter(r=>!r.liftedAt).map(r=>r.email))
+ const mergedInto=new Map(rows(s,'customerAccount').filter(r=>r.mergedInto).map(r=>[r.id,r.mergedInto]))
+ for(const asset of rows(s,'asset'))for(const withdrawal of asset.serviceOptOuts??[]){
+  if(withdrawal.accountId)accounts.add(mergedInto.get(withdrawal.accountId)??withdrawal.accountId)
+  else addresses.add(withdrawal.to)
+ }
+ return (asset:Row)=>accounts.has(asset.customerAccountId)||addresses.has(serviceRecipient(asset))
 }
+export const serviceOptedOut=(s:State,asset:Row)=>serviceOptOutCheck(s)(asset)
 const serviceCustomer=(asset:Row)=>asset.customerAccountId??String(asset.customerName??'').trim().toLowerCase()
-export function serviceReminderStop(s:State,rule:Row,asset:Row|undefined):string {
- if(rule.completion)return 'Service completed'
- if(!asset||asset.privacyErasedAt||rows(s,'retentionReceipt').some(r=>r.action==='customer.erase'&&r.customerId===asset.customerAccountId))return 'Customer record unavailable or erased'
- if(soldAsset(asset))return 'Vehicle sold or returned'
- if(rule.serviceCustomer!==undefined?rule.serviceCustomer!==serviceCustomer(asset):rule.vehicleCustomer?rule.vehicleCustomer!==vehicleCustomer(asset):rule.ownership&&rule.ownership!==coverageOwnership(s,asset))return 'Vehicle ownership or customer changed'
- if(serviceOptedOut(s,asset))return 'Customer opted out of service reminders'
- return ''
+const legacyVehicleCustomer=(asset:Row)=>createHash('sha256').update(JSON.stringify([asset.customerAccountId??null,asset.customerName,serviceRecipient(asset)])).digest('hex')
+export function serviceReminderStopCheck(s:State) {
+ const optedOut=serviceOptOutCheck(s)
+ const erasedAccounts=new Set(rows(s,'retentionReceipt').filter(r=>r.action==='customer.erase').map(r=>r.customerId))
+ return (rule:Row,asset:Row|undefined):string=>{
+  if(rule.completion)return 'Service completed'
+  if(!asset||asset.privacyErasedAt||erasedAccounts.has(asset.customerAccountId))return 'Customer record unavailable or erased'
+  if(soldAsset(asset))return 'Vehicle sold or returned'
+  if(rule.serviceCustomer!==undefined&&rule.serviceCustomer!==serviceCustomer(asset))return 'Vehicle ownership or customer changed'
+  if(rule.vehicleCustomer&&rule.vehicleCustomer!==legacyVehicleCustomer(asset))return 'Vehicle ownership or customer changed'
+  if(rule.ownership&&rule.ownership!==coverageOwnership(s,asset))return 'Vehicle ownership or customer changed'
+  return optedOut(asset)?'Customer opted out of service reminders':''
+ }
 }
+export const serviceReminderStop=(s:State,rule:Row,asset:Row|undefined)=>serviceReminderStopCheck(s)(rule,asset)
 export const mileage:Handler=(c,command,p)=>{
  if(command==='serviceInterval.optOut'){
   if(c.actor.role!=='owner')fail('FORBIDDEN','Only the owner records service reminder opt-outs.',null,403)
