@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {chromium} from '@playwright/test'
-import {installation} from './harness.mjs'
+import {archive,installation,restore} from './harness.mjs'
 import {checkInFields,checkInPost,checkInTemplate} from './support/check-in-journey.mjs'
 import {shopSetup} from './support/diagnosis-journey.mjs'
 
@@ -23,11 +23,12 @@ export async function vinCheckInBrowser(){
   await checkInPost(h,invitation.url,{...checkInFields,vehicleIdentifier:vin.toLowerCase(),diagnosticTotalCents:invitation.quote.totals.totalCents})
 
   const registerPath='/app/check-ins/vehicle',command='checkin.registerVehicle'
-  const lookupDirect=(cookie,origin=h.origin)=>h.mf.dispatchFetch(h.origin+'/app/actions',{method:'POST',redirect:'manual',headers:{cookie,origin,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({command,lookupVin:'yes',identifier:vin})})
+  const lookupDirect=(cookie,origin=h.origin,fields={})=>h.mf.dispatchFetch(h.origin+'/app/actions',{method:'POST',redirect:'manual',headers:{cookie,origin,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({command,lookupVin:'yes',identifier:vin,...fields})})
   const member=await h.person('vin-technician@example.test')
   assert.equal((await lookupDirect('')).status,303)
   assert.equal((await lookupDirect(member.cookie)).status,403)
   assert.equal((await lookupDirect(h.owner,'https://elsewhere.test')).status,403)
+  assert.equal((await lookupDirect(h.owner,h.origin,{requestId:invitation.id,identifier:manualVin})).status,409)
   await h.command(command,{identifier:vin,vinDecode:{response:fixture}},{status:404})
   assert.deepEqual(lookups,[])
 
@@ -40,15 +41,17 @@ export async function vinCheckInBrowser(){
   await page.getByRole('link',{name:'Register vehicle by VIN',exact:true}).click()
   assert.equal(await page.getByLabel('VIN or plate').inputValue(),vin.toLowerCase())
   assert.equal(await page.getByLabel('Customer name').inputValue(),checkInFields.contactName)
+  await page.getByLabel('Trim',{exact:true}).fill('EX-L')
   await page.getByRole('button',{name:'Look up VIN'}).click()
   assert.deepEqual(requests,[{method:'GET',url:`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`,hasCookie:false,hasAuthorization:false}])
   assert.match(await page.getByRole('status').innerText(),/Check Digit.*Verify the details/)
   assert.equal(await page.getByLabel('VIN',{exact:true}).inputValue(),vin)
   const decoded={year:'2019',make:'HONDA',model:'CR-V',engine:'1.5 L · 4 cylinders · In-Line · L15B7',trim:'EX',drivetrain:'AWD/All-Wheel Drive',fuel:'Gasoline'}
-  for(const [key,value] of Object.entries(decoded))assert.equal(await page.locator(`[name="spec:${key}"]`).inputValue(),value)
+  for(const [key,value] of Object.entries({...decoded,trim:'EX-L'}))assert.equal(await page.locator(`[name="spec:${key}"]`).inputValue(),value)
+  await page.getByText('NHTSA vPIC response',{exact:true}).click()
+  assert.match(await page.locator('main details pre').innerText(),/"Trim": "EX"/)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   assert.equal((await h.state()).records.asset?.length??0,0)
-  await page.getByLabel('Trim',{exact:true}).fill('EX-L')
   await page.getByLabel('Engine',{exact:true}).fill('1.5 L turbo, verified on emissions label')
   await page.getByRole('button',{name:'Save vehicle'}).click()
   assert.equal(new URL(page.url()).pathname,'/app/check-ins')
@@ -105,7 +108,7 @@ export async function vinCheckInBrowser(){
   assert.equal(await page.getByLabel('Customer name').inputValue(),'Walk-in customer')
   await page.getByLabel('Make',{exact:true}).fill('MCI')
   await page.getByLabel('Model',{exact:true}).fill('Coach')
-  await page.getByRole('button',{name:'Save vehicle'}).click()
+  await page.getByLabel('Model',{exact:true}).press('Enter')
   assert.match(new URL(page.url()).pathname,/^\/app\/assets\//)
   const manual=(await h.state()).records.asset.find(row=>row.identifier===manualVin)
   assert.equal(manual.label,'MCI Coach')
@@ -113,5 +116,16 @@ export async function vinCheckInBrowser(){
   assert.equal(manual.vinDecode,undefined)
   assert.deepEqual(lookups,[vin,manualVin])
   assert.deepEqual(errors,[])
+
+  const backup=await archive(h),fresh=await installation({bindings:{OWNER_EMAIL:'vin-restore@example.test'}})
+  try{
+   const empty=await fresh.state()
+   assert.equal(empty.records.asset,undefined)
+   assert.equal(empty.records.counterIntake,undefined)
+   await restore(fresh,backup)
+   const recovered=await fresh.state()
+   assert.deepEqual(recovered.records.asset,(await h.state()).records.asset)
+   assert.deepEqual(recovered.records.job[0].asset.specifications,corrected)
+  }finally{await fresh.close()}
  }finally{await browser?.close();await h.close()}
 }

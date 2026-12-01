@@ -91,6 +91,15 @@ person doors. The emitted documentation and activity pages are shown at 1440
 and 390; browser assertions run at 1440. Revoked preparation credentials cannot
 list or retrieve prompts. These checks run in the existing runtime Verify shard.
 
+## Shop tax policy
+
+The first owner can confirm setup and open the Shop Board with sales tax
+pending. If Mallet refuses estimate or invoice preparation with
+`tax_not_configured`, report it as **waiting on the owner** for the combined
+sales tax rate and the tax treatment of parts and labor. The owner can save
+those choices in **Shop tax** (`/app/tax`). An explicit zero rate is valid when
+the owner confirms that no tax applies.
+
 ## Scope and verification
 
 Runtime source is recorded at Base

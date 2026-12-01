@@ -1,16 +1,18 @@
 import {assetTypes} from '../asset-types'
+import {taxPolicy} from '../tax'
 import {box,e,field,form,money,rows} from './common'
 import {human,type Actor} from '../auth'
 
-export function taxFields(settings?:any,prefix='') {
- return `<p>All prices and totals are in USD. Enter your shop's combined state and local sales tax rate, including 0 for a zero rate.</p>${field(prefix+'Sales tax rate (%)','ratePercent','number',settings?.ratePercent??'','required min="0" max="100" step="0.0001"')}<div class="checks"><label class="check"><input type="checkbox" name="partsTaxable" value="yes"${settings?.partsTaxable!==false?' checked':''}> ${e(prefix)}Parts are taxable</label><label class="check"><input type="checkbox" name="laborTaxable" value="yes"${settings?.laborTaxable?' checked':''}> ${e(prefix)}Labor is taxable</label></div><p class="muted">Use the tax treatment that applies to your shop. Sales tax is rounded to the nearest cent on each line.</p>`
+export function taxFields(settings?:any,prefix='',required=true) {
+ return `<p>All prices and totals are in USD. Enter your shop's combined state and local sales tax rate, including 0 for a zero rate.</p>${field(prefix+'Sales tax rate (%)','ratePercent','number',settings?.ratePercent??'',`${required?'required ':''}min="0" max="100" step="0.0001"`)}<div class="checks"><label class="check"><input type="checkbox" name="partsTaxable" value="yes"${settings?.partsTaxable!==false?' checked':''}> ${e(prefix)}Parts are taxable</label><label class="check"><input type="checkbox" name="laborTaxable" value="yes"${settings?.laborTaxable?' checked':''}> ${e(prefix)}Labor is taxable</label></div><p class="muted">Use the tax treatment that applies to your shop. Sales tax is rounded to the nearest cent on each line.</p>`
 }
 export function taxSummary(state:any,type?:string) {
- const settings=rows(state,'taxSettings').find(r=>r.id==='shop-tax:'+type)??rows(state,'taxSettings').find(r=>r.id==='shop-tax')
- return settings?.ratePercent==null?'Set your shop sales tax rate before preparing an estimate.':`${e(settings.ratePercent)}% sales tax · parts ${settings.partsTaxable?'taxable':'exempt'} · labor ${settings.laborTaxable?'taxable':'exempt'}. All amounts USD.`
+ const settings=taxPolicy(state,type)
+ return !settings?'Set your tax policy before preparing an estimate.':`${e(settings.ratePercent)}% sales tax · parts ${settings.partsTaxable?'taxable':'exempt'} · labor ${settings.laborTaxable?'taxable':'exempt'}. All amounts USD.`
 }
-export function taxNotice(state:any,actor:Actor) {
- return human(actor)&&rows(state,'taxSettings')[0]?.ratePercent==null?box('Set your shop sales tax',`<p>Enter your rate before preparing new estimates. Existing estimates and invoices keep their recorded amounts.</p><p><a href="/app/tax">Set sales tax rate</a></p>`):''
+export const taxPolicyLink='<a href="/app/tax">Set your tax policy</a>'
+export function taxNotice(state:any,actor:Actor,type?:string) {
+ return human(actor)&&!taxPolicy(state,type)?box('Set your tax policy',`<p>New estimates and invoices are waiting for your sales tax rate and the tax treatment of parts and labor.</p><p>${taxPolicyLink}</p>`):''
 }
 export function taxPage(state:any,saved=false) {
  const settings=rows(state,'taxSettings'),base=settings.find(r=>r.id==='shop-tax')

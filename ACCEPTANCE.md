@@ -159,7 +159,7 @@ Core · target · **partial** · Rules D-1, D-2, D-3
 **Acceptance.**
 1. Scan a VIN and state plate through intake, compare decoded engine/trim with provider evidence, correct an ambiguous result and show duplicate warnings and manual entry when decode is unavailable.
 
-**Evidence.** `tests/media.test.mjs`; `tests/vin-check-in-browser.mjs` — an advisor decodes a queued VIN through a vPIC fixture, corrects engine and trim, reads back the original response, matches the VIN to one vehicle and saves manual details when lookup fails.
+**Evidence.** `tests/media.test.mjs`; `tests/vin-check-in-browser.mjs` — an advisor explicitly decodes a queued VIN through a vPIC fixture, compares the source response, keeps staff corrections, matches an existing vehicle and saves manual details when lookup fails. An empty installation restores the vehicle specifications and original lookup response.
 **Gap.** Phone VIN/plate scanning, structured plate/state fields, licensed plate lookup and vehicle-specific fitment remain open.
 
 #### VEH-002 — Mileage and service intervals

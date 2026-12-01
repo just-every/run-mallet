@@ -21,14 +21,19 @@ const vinReviewPurpose='check-in-vpic-review'
 const maxDecodeBytes=32*1024
 const vpicText=(value:unknown,max=200)=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,max):''
 type VinDecode={provider:'NHTSA vPIC';vin:string;at:string;response:unknown}
-export type VinReview={message:string;vin?:string;specifications?:Record<string,string>;proof?:string}
+export type VinReview={message:string;decode?:VinDecode;specifications?:Record<string,string>;proof?:string}
 
-export async function reviewVin(env:Bindings,authority:Authority,operatorId:string,identifier:unknown):Promise<VinReview>{
+export async function reviewVin(env:Bindings,authority:Authority,operatorId:string,identifier:unknown,requestId:string):Promise<VinReview>{
  const vin=normalizedVin(identifier)
  if(!vin)return {message:'Enter a 17-character VIN without I, O or Q. You can also enter vehicle details manually.'}
  if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${authority.sql})`).bind(...authority.params).first())fail('FORBIDDEN','A current advisor session is required.',null,403)
- const existing=assetByIdentifier(await load(env.DB),vin)
- if(existing&&assetType(existing)==='vehicle')fail('DUPLICATE_VIN','This VIN is already on file.',{assetId:existing.id})
+ const state=await load(env.DB)
+ if(requestId)requireCheckInIdentifier(find(state,'counterIntake',requestId),vin)
+ const existing=assetByIdentifier(state,vin)
+ if(existing){
+  if(assetType(existing)==='vehicle')fail('DUPLICATE_VIN','This VIN is already on file.',{assetId:existing.id})
+  fail('DUPLICATE','An asset with that identifier is already on file.')
+ }
 
  const unavailable={message:'NHTSA vPIC could not decode this VIN. Enter the vehicle details manually or try the lookup again.'}
  let response:any
@@ -47,7 +52,7 @@ export async function reviewVin(env:Bindings,authority:Authority,operatorId:stri
  if(!Object.keys(specifications).length)return unavailable
  const decode:VinDecode={provider:'NHTSA vPIC',vin,at:new Date().toISOString(),response}
  const warning=value('ErrorCode')!=='0'&&vpicText(decoded.ErrorText,1000)
- return {vin,specifications,proof:await seal(env,vinReviewPurpose,operatorId,new TextEncoder().encode(JSON.stringify(decode))),message:warning?`NHTSA vPIC reported: ${warning} Verify the details before saving.`:'Review the NHTSA vPIC details and correct or complete them before saving.'}
+ return {decode,specifications,proof:await seal(env,vinReviewPurpose,operatorId,new TextEncoder().encode(JSON.stringify(decode))),message:warning?`NHTSA vPIC reported: ${warning} Verify the details before saving.`:'Review the NHTSA vPIC details and correct or complete them before saving.'}
 }
 
 export async function reviewedVinDecode(env:Bindings,operatorId:string,identifier:unknown,proof:unknown):Promise<VinDecode|undefined>{
@@ -64,6 +69,9 @@ export function checkInVehicle(checkIn:Row){
  if(checkIn.revoked||checkIn.status!=='queued'||!checkIn.submission)fail('CHECKIN_STATE','Choose a submitted check-in from the queue.')
  const {contactName:customerName,email:customerEmail,vehicleIdentifier:identifier}=checkIn.submission
  return {customerName,customerEmail,identifier}
+}
+function requireCheckInIdentifier(checkIn:Row,identifier:string){
+ if(checkInVehicle(checkIn).identifier.toLowerCase()!==identifier.toLowerCase())fail('CHECKIN_VEHICLE','Use the identifier submitted for this check-in.')
 }
 
 function taxSnapshot(c:Context){
@@ -119,7 +127,7 @@ export const checkIns:Handler=(c,command,p)=>{
  if(command!=='checkin.submit'&&!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only the owner or service advisor may manage check-ins.',null,403)
  if(command==='checkin.registerVehicle'){
   const identifier=normalizedVin(p.identifier)??text(p.identifier,'VIN or plate',100)
-  if(p.requestId&&checkInVehicle(find(c.s,'counterIntake',p.requestId)).identifier.toLowerCase()!==identifier.toLowerCase())fail('CHECKIN_VEHICLE','Use the identifier submitted for this check-in.')
+  if(p.requestId)requireCheckInIdentifier(find(c.s,'counterIntake',p.requestId),identifier)
   const label=p.label?.trim()||[p.specifications?.year,p.specifications?.make,p.specifications?.model].map(value=>vpicText(value)).filter(Boolean).join(' ').slice(0,200)
   const asset=workshop(c,'asset.create',{...p,identifier,label,assetType:'vehicle'})
   if(p.vinDecode)asset.vinDecode=p.vinDecode

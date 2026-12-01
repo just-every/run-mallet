@@ -158,7 +158,7 @@ import {shopBoard} from './ui/board'
 import {repair,waiting} from './ui/repair'
 import {qualityFormInput} from './ui/quality'
 import {jobPage} from './ui/job'
-import {taxPage,taxNotice,invoiceTotals,lineTax} from './ui/tax'
+import {taxPage,taxNotice,taxPolicyLink,invoiceTotals,lineTax} from './ui/tax'
 import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
 import * as imports from './imports/index'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
@@ -258,7 +258,7 @@ function formInput(data:FormData) {
  if(input.command==='tax.suppliesRule'){input.fixedCents=Math.round(Number(input.fixedUsd)*100);input.rateBps=Number(input.rateBps);input.capCents=Math.round(Number(input.capUsd)*100);input.taxable=data.has('taxable')}
  if(input.command==='tax.adjustEstimate'){input.consent=data.has('consent');if(input.feeSource){const source=JSON.parse(input.feeSource);input.feeRuleId=source.id;input.feeVersion=source.version}if(input.discountSource){const source=JSON.parse(input.discountSource);input.discountRuleId=source.id;input.discountVersion=source.version}}
  if(input.command==='invoice.send')input.consent=data.has('consent')
- if(input.command==='tax.configure'){input.ratePercent=input.ratePercent===''?null:Number(input.ratePercent);input.partsTaxable=data.has('partsTaxable');input.laborTaxable=data.has('laborTaxable')}
+ if(input.command==='tax.configure'){input.ratePercent=String(input.ratePercent??'').trim()===''?null:Number(input.ratePercent);input.partsTaxable=data.has('partsTaxable');input.laborTaxable=data.has('laborTaxable')}
  if(input.command==='decline.reprice')input.unitCents=Math.round(Number(input.unitCents)*100)
  if(input.channel)input.method=input.channel
  if(input.command==='approvalLink.create')input.days=Number(input.days)
@@ -392,19 +392,20 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
     if(!human(actor))throw new HttpError(403,'manager_required')
     const requestId=String(input.requestId??'')
     const registration=(vehicle:any,review:VinReview,status=200)=>page('Register a vehicle',vehicleRegistrationPage(vehicle,requestId,review),actor,status,{section:'jobs'})
-    if(input.lookupVin==='yes'){
-     const review=await reviewVin(env,auth.authority,actor.id,input.identifier)
-     return registration({...input,identifier:review.vin??input.identifier,specifications:{...input.specifications,...review.specifications}},review)
-    }
-    let proof:string|undefined
+    let savedReview:Pick<VinReview,'decode'|'proof'>={}
     try{
+     if(input.lookupVin==='yes'){
+      const review=await reviewVin(env,auth.authority,actor.id,input.identifier,requestId)
+      const entered=Object.fromEntries(Object.entries(input.specifications).filter(([,value])=>String(value).trim()))
+      return registration({...input,identifier:review.decode?.vin??input.identifier,specifications:{...review.specifications,...entered}},review)
+     }
      const vinDecode=await reviewedVinDecode(env,actor.id,input.identifier,input.vinReview)
-     if(vinDecode)proof=input.vinReview
+     if(vinDecode)savedReview={decode:vinDecode,proof:input.vinReview}
      const vehicle=await execute(env.DB,actor,command,{...input,requestId,vinDecode},auth.authority)
      return redirect(requestId?'/app/check-ins#check-in-'+encodeURIComponent(requestId):'/app/assets/'+encodeURIComponent(vehicle.id))
     }catch(error){
-     if(!(error instanceof MalletError)||error.code==='DUPLICATE_VIN')throw error
-     return registration(input,{message:error.message,proof},error.status)
+     if(!(error instanceof MalletError)||error.code==='DUPLICATE_VIN'||error.status===403)throw error
+     return registration(input,{message:error.message,...savedReview},error.status)
     }
    }
    if(actor.assistantGrantId&&!command.startsWith('assistant.'))throw new HttpError(403,'assistant_scope_required')
@@ -687,6 +688,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    return redirect('/app/security?'+(code==='step_up_required'?'stepUp=1&':'')+'returnTo='+encodeURIComponent(back))
   }
   if(status===401)return redirect('/signin?returnTo='+encodeURIComponent(path))
+  if(code==='TAX_NOT_CONFIGURED')return page('Set your tax policy',`<section class="card"><p role="alert">${e(error.message)}</p><p>${taxPolicyLink}</p></section>`,actor,status,{section:'tax'})
   if(error instanceof MalletError&&error.code==='DUPLICATE_VIN'){
    const href='/app/assets/'+encodeURIComponent(error.details.assetId)
    return page('VIN already on file',`<section class="card"><p>${e(error.message)} <a href="${href}">Open existing vehicle</a></p><p><a href="/app/check-ins">Return to check-in queue</a></p></section>`,actor,status,{section:'jobs'})
