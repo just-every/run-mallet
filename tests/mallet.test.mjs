@@ -951,3 +951,4 @@ test('RETURN-002: reviewed CA and TX storage versions, notice clocks, disposal r
 test('RETURN-002: native storage rules, notices, legal refusal and released ledger at 1440 and 390',async()=>{const {storageBrowser}=await import('./storage-browser.mjs');await storageBrowser()})
 
 test('agent preparation resources retain exact outcomes and enforce current native authority with attributable browser readback',resourceAuthorityJourney)
+test('MSG-004: versioned repair email, private searchable export and withdrawal at manual and scheduled doors',async()=>{const {repairMessagesJourney}=await import('./support/repair-messages-journey.mjs');await repairMessagesJourney()})

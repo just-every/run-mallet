@@ -2,7 +2,7 @@ import {execute,rows,load,fail} from './model'
 import {digest,type Actor,type Authority} from './auth'
 import {runtimeBindings,type Bindings} from '../auth.server'
 import {operatorMail} from '../mail.server.mjs'
-import {outreachDue,outreachStop} from './outreach'
+import {declinedOutreachSubject,outreachDue,outreachStop} from './outreach'
 import {shopTime} from './promise-zone'
 import {e} from './ui/common'
 const scheduler={id:'mallet-scheduler',name:'Scheduled reminders',role:'system' as const}
@@ -68,7 +68,7 @@ export async function runOutreach(original:Bindings,at:number){
     }else content=r.content
     const mail=operatorMail(env)
     if(mail){
-     const result=await mail.send({deliveryId:r.id,from:String(env.MAIL_FROM??''),to:[r.to],subject:r.kind==='appointment'?'Your appointment reminder':r.kind==='balance'?'Your invoice balance reminder':'Your declined-work follow-up',text:content,html:'<p>'+e(content).replaceAll('\n','<br>')+'</p>',headers:{}})
+     const result=await mail.send({deliveryId:r.id,from:String(env.MAIL_FROM??''),to:[r.to],subject:r.kind==='appointment'?'Your appointment reminder':r.kind==='balance'?'Your invoice balance reminder':declinedOutreachSubject,text:content,html:'<p>'+e(content).replaceAll('\n','<br>')+'</p>',headers:{}})
      status=['rejected','rate_limited','unavailable'].includes(result.status)?'failed':result.status;provider=result.provider??'mail';providerReference=result.providerMessageId??''
     }else{status='failed';provider='unavailable'}
    }else if(!reason)reason='Recipient allowed hours or eligibility no longer permit handoff'

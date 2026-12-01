@@ -62,6 +62,13 @@ export async function declinedEligibilityJourney(){
   assert.equal(row.status,'failed');assert.equal(row.resolution.by.id,(await h.state()).actor.id);const resolvedId=row.id
   reject=false;const accepted=await approve();await Promise.all([h.cron('2026-11-01T14:20:00Z'),h.cron('2026-11-01T14:20:00Z')]);await h.restart();await h.cron('2026-11-01T14:25:00Z');assert.equal(sent(),count+2)
   row=await latest('outreach',accepted.id);assert.equal(row.status,'accepted');assert.equal(row.providerReference,'synthetic-mallet-821');assert.equal(h.messages.at(-1).text,row.content);assert.deepEqual(h.messages.at(-1).to,[row.to])
+  const transcript=await h.request('/app/jobs/'+job.id+'/notifications/history.json?q=synthetic-mallet-821')
+  assert.equal(transcript.status,200)
+  const {messages}=await transcript.json()
+  assert.deepEqual(messages.map(m=>[m.id,m.purpose,m.status]),[[row.id,'declined-work','accepted']])
+  assert.match(messages[0].content,/USD 66.65/)
+  const privateLink=new URL(row.content.match(/Stop declined-work emails: (https?:[^\s]+)/)[1]).pathname.split('/').at(-1)
+  assert.ok(!JSON.stringify(messages).includes(privateLink),'Transcript excludes the live customer capability')
   const used=await latest('declinedConsent',row.consentId)
   const replayed=await h.command('outreach.consent',declinedConsentInput(fixture,{to:used.to,consentedAt:used.consentedTime,captureChannel:used.captureChannel,sourceEvidence:used.sourceEvidence}))
   assert.equal(replayed.id,used.id,'A used one-email permission stays used when its capture is replayed')

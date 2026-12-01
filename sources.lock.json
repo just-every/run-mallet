@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "e63afcdbe62d463b999d8505df30e11ef4dd8532559e174fc18749ca2c9578f0",
+      "sha256": "40dae93dbbb23434a28dda8ff9e3b38fe3fbfe6fe0e3c4055e7a2a62d09b7fcc",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2152,11 +2152,11 @@
       "executable": false
     },
     "src/mallet/outreach-door.ts": {
-      "sha256": "9ee796d53f6a28d9e49656556c641439be3e8ae9d0c722b4b5d610213fbf59f8",
+      "sha256": "d33ced17df1207ccb642565db4d7c3300c8bccb4625dab8c434852f06ddd691f",
       "executable": false
     },
     "src/mallet/outreach.ts": {
-      "sha256": "44f3c9ad6713c2b7f186da2fb3cc81e73c39b47f04f703cf722f12199585bc25",
+      "sha256": "0ec4f17bfce6476bc1aed66f7eac717af7679bf43709828c54375ab546d495c6",
       "executable": false
     },
     "src/mallet/pay-rates.ts": {
@@ -2213,6 +2213,10 @@
     },
     "src/mallet/rate-profiles.ts": {
       "sha256": "dc5dfddfd8bc3c89ea97803ad82a4d368a040239141627e956c345bd6c867f88",
+      "executable": false
+    },
+    "src/mallet/read-model/repair-messages.ts": {
+      "sha256": "f275c53441e21716d140df6b0795a22782d7387a1715da8b84e6c541fb6a2812",
       "executable": false
     },
     "src/mallet/read-model/repair-reader.ts": {
@@ -2376,7 +2380,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "ece15b4b125521a66779074a4d9ff5f1356b269ae55dab65fb2e8d9227e9d20f",
+      "sha256": "c8083e2aea1883ef59258f69fcfd0d4b9ae34fc0ab201573df9bb4e817e2861b",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2388,7 +2392,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-status-notices.mjs": {
-      "sha256": "d37f65fc147155103f9acaa1dd7348854901ca161e0d809a54a3b943befea103",
+      "sha256": "cc141735f832faa2f1f1aa1ce98240e33fbd2eaecc44a504883db27bb65baf94",
       "executable": false
     },
     "src/mallet/restore/validate-stock.mjs": {
@@ -2492,11 +2496,11 @@
       "executable": false
     },
     "src/mallet/status-notice-door.ts": {
-      "sha256": "102214cc77e12f5c3ec2a30be3a9e07412d35d9190bda1b7020cf817b442c343",
+      "sha256": "5f8d66a8c3c5aa2e87d598304f1c4b68ec4319fd5abe093470dfa5cea1460f60",
       "executable": false
     },
     "src/mallet/status-notices.ts": {
-      "sha256": "8e01641a710786ab71a79275b93e5f6fbdd38b886fd9c79fd62b40d7e9d1e69c",
+      "sha256": "5da4a5f52d6f992c91c4f7e181f47d45d014b2fb909b88c66c5c70d431ce1386",
       "executable": false
     },
     "src/mallet/stock-replenishment.ts": {
@@ -2784,7 +2788,7 @@
       "executable": false
     },
     "src/mallet/ui/job.ts": {
-      "sha256": "3b70d4e558e5dde68dd04cddf196f0d8b81ed9a8ab1e2582b21899bc5f856123",
+      "sha256": "e2e0ef19e52a6cb89934d6ea70fd92f62fb2977dad77ab3ba07a02c7bc4ee7ea",
       "executable": false
     },
     "src/mallet/ui/jobs.ts": {
@@ -2888,7 +2892,7 @@
       "executable": false
     },
     "src/mallet/ui/status-notices.ts": {
-      "sha256": "45cd7b9e065e1731ebe410571a2f94413f0d0427974d42998bec4c95ff66c142",
+      "sha256": "5def4cde3357ab377392a2e35ae9dfa0b5ced1ea302ef95cac76402bfeb3ae33",
       "executable": false
     },
     "src/mallet/ui/stock-trace.ts": {
@@ -5476,7 +5480,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "e01001642ae9b945154ca836e45df15b81682dbcb87ca42f0b46c275365e043b",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5572,7 +5576,7 @@
       "executable": false
     },
     "tests/status-notices-browser.mjs": {
-      "sha256": "006c0bd25baa5951c0cc0e8ac91d12e9c581561dcbb88e48c85e0f12bb8b99fc",
+      "sha256": "ec5271b85b8173af4fbff5d02a101de0a3f669d5c457ed52a316009c21f1e757",
       "executable": false
     },
     "tests/stock-trace-browser.mjs": {
@@ -5708,7 +5712,7 @@
       "executable": false
     },
     "tests/support/declined-outreach-journey.mjs": {
-      "sha256": "ca5acc0af9cf5593fcf5ae2248b80790902730cb536900cb3552f69b527083e8",
+      "sha256": "b65e620e5d44741b119a8d28743d7b5fdd3ef103609cd8e88ff5ed5a6b5bd6a6",
       "executable": false
     },
     "tests/support/declined-work-cross-visit-journey.mjs": {
@@ -5875,6 +5879,10 @@
       "sha256": "eafa255c853a47266ca388ef0ff0747a5e5dde86ecd036250ea26678c3fbbb4e",
       "executable": false
     },
+    "tests/support/repair-messages-journey.mjs": {
+      "sha256": "1c37a879b94d65011db9c79c40606690d3203882c0a388b8dbc5e3c2a512ff1b",
+      "executable": false
+    },
     "tests/support/repair-read-journey.mjs": {
       "sha256": "7a1f50078c636516ddd24fbcbdc49c02008209dda4ce248f1c29457908489f4d",
       "executable": false
@@ -5940,7 +5948,7 @@
       "executable": false
     },
     "tests/support/status-notices-journey.mjs": {
-      "sha256": "b721a74b479b354bc5343f4b31151d2f5c529e0a6ce8980cdbf0f0497133da43",
+      "sha256": "fb5f8b89b213d435fdde4c7fa7cdf01a0a96bd0547f924f81719a3193d23a4f7",
       "executable": false
     },
     "tests/support/stock-consumption-journey.mjs": {

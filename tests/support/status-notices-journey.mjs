@@ -4,9 +4,9 @@ import {coilDiagnosis,shopSetup} from './diagnosis-journey.mjs'
 import {qualityReady} from './quality-ready.mjs'
 import {handoverInput} from './handover-input.mjs'
 export const noticeAt=(base,hours)=>new Date(base+hours*3600000).toISOString()
-export async function statusFixture(h){
- await shopSetup(h)
- const base=Date.now(),hour=new Date(base).getUTCHours(),{asset,job}=await booking(h,{startAt:noticeAt(base,24),endAt:noticeAt(base,25)}),owner=(await h.state()).actor
+export async function statusFixture(h,{asset:customerAsset,days=1}={}){
+ if(!customerAsset)await shopSetup(h)
+ const base=Date.now(),hour=new Date(base).getUTCHours(),{asset,job}=await booking(h,{asset:customerAsset,startAt:noticeAt(base,24*days),endAt:noticeAt(base,24*days+1)}),owner=(await h.state()).actor
  const current=async()=>(await h.state()).records.job.find(j=>j.id===job.id)
  const consentInput={jobId:job.id,version:job.version,to:asset.customerEmail,channel:'email',consent:true,wordingVersion:'repair-status-email-v1',consentedAt:noticeAt(base,-1),captureChannel:'in-person',sourceEvidence:'synthetic-mallet-940: customer chose status email at the counter'}
  const consent=await h.command('statusNotice.consent',consentInput)

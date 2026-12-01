@@ -22,6 +22,12 @@ export async function statusNoticesBrowser(){
    await p.screenshot({path:directory+'/'+name+'-'+width+'.png',fullPage:true})
   }await p.setViewportSize({width:1440,height:1000})}
   await p.goto(h.origin+'/app/jobs/'+f.job.id);await p.getByRole('link',{name:'Status & pickup notices',exact:true}).click();await shot('01-parts-stage')
+  const templateSummary=p.getByText('Parts delay · parts-v1',{exact:true})
+  await templateSummary.click()
+  const template=p.locator('details').filter({has:templateSummary})
+  await template.getByLabel('Template wording').fill('Your brake pads are delayed. Please call us to discuss the revised arrival time.')
+  await template.getByRole('button',{name:'Save new version'}).click()
+  await p.getByText('Parts delay · parts-v2',{exact:true}).waitFor()
   await p.getByText('Record customer permission',{exact:true}).click()
   const permission=p.locator('form').filter({has:p.locator('input[name="command"][value="statusNotice.consent"]')})
   await permission.getByLabel('Customer permission time with UTC offset').fill(noticeAt(f.base,-1))
@@ -31,7 +37,9 @@ export async function statusNoticesBrowser(){
   const consent=(await h.state()).records.statusConsent.find(c=>c.id!==f.consent.id);assert.ok(consent);assert.match(consent.sourceEvidence,/synthetic-mallet-950/)
   const approve=async(kind,message)=>{
    const form=p.locator('form').filter({has:p.locator('input[name="command"][value="statusNotice.approve"]')}).filter({has:p.locator('input[name="kind"][value="'+kind+'"]')})
-   await form.getByLabel('Customer-safe message',{exact:true}).fill(message)
+   const customerText=form.getByLabel('Customer-safe message',{exact:true})
+   if(kind==='parts')assert.equal(await customerText.inputValue(),message)
+   else await customerText.fill(message)
    await form.getByLabel('Send time with UTC offset').fill(noticeAt(f.base,-.01));await form.getByLabel('Approval expiry with UTC offset').fill(noticeAt(f.base,12))
    await form.getByLabel('Recipient timezone').fill('UTC');await form.getByLabel('First allowed hour').fill(String((f.hour+23)%24));await form.getByLabel('Last allowed hour (exclusive)').fill(String((f.hour+18)%24))
    if(['ready','pickup'].includes(kind)){await form.getByLabel('Pickup follow-up deadline with UTC offset').fill(noticeAt(f.base,3));await form.getByLabel('Shop pickup follow-up policy').fill('Owner calls after agreed pickup; no automatic fees or disposal.')}
@@ -57,6 +65,19 @@ export async function statusNoticesBrowser(){
   const withdraw=p.locator('form').filter({has:p.locator('input[name="command"][value="statusNotice.withdraw"]')}).last()
   await withdraw.getByLabel('Customer withdrawal evidence').fill('Customer asked at the counter to stop repair-status email.');await withdraw.getByRole('button',{name:'Withdraw email permission'}).click();await p.waitForLoadState('domcontentloaded')
   assert.equal(await p.getByRole('button',{name:'Approve one email'}).count(),0);await shot('08-withdrawn')
+  await p.goto(h.origin+'/app/jobs/'+f.job.id)
+  await p.getByRole('link',{name:'Message history',exact:true}).click()
+  const history=p.locator('#message-history')
+  await history.getByRole('searchbox').fill('brake pads')
+  await history.getByRole('button',{name:'Search',exact:true}).click()
+  assert.match(await history.innerText(),/Parts delay · accepted/)
+  assert.doesNotMatch(await history.innerText(),/Pickup reminder/)
+  const download=await history.getByRole('link',{name:'Export message history (JSON)'}).getAttribute('href')
+  const response=await context.request.get(h.origin+download)
+  assert.equal(response.status(),200)
+  const transcript=await response.json()
+  assert.deepEqual(transcript.messages.map(m=>[m.templateVersion,m.status]),[['parts-v2','accepted']])
+  await shot('09-filtered-message-history')
   assert.deepEqual(errors,[])
  }finally{await browser?.close();await h.close()}
 }
