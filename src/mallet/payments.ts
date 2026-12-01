@@ -1,6 +1,15 @@
 import {returnedPrincipal} from './stripe/return-ledger'
 import {event,expectVersion,fail,find,integer,put,rows,text,who,choice,type Handler,type State,type Row} from './model'
 export const depositReferenceUsed=(s:State,reference:string)=>rows(s,'deposit').some(d=>d.reference===reference||(d.refunds??[]).some((r:any)=>r.reference===reference))
+export const manualTenderMethods=['cash','check','other'] as const
+
+/** A counter return restores only the portion allocated from this same source. */
+export function counterCreditUsed(s:State,sourceKind:'deposit'|'creditNote',sourceId:string){
+ return rows(s,'counterReceipt').reduce((total,receipt)=>total+(receipt.kind==='return'?-1:1)*receipt.tenders
+  .filter((t:any)=>t.credit?.kind===sourceKind&&t.credit.sourceId===sourceId)
+  .reduce((sum:number,t:any)=>sum+t.amountCents,0),0)
+}
+
 export const paymentCommands=['payment.record','payment.verified'] as const
 export const publicInvoiceSnapshot=(invoice:Row)=>{const {billing,...snapshot}=invoice;return structuredClone(snapshot)}
 export const invoiceBalance=(s:State,i:Row)=>{
@@ -28,7 +37,7 @@ export const payments:Handler=(c,command,p)=>{
   if(amountCents>invoiceBalance(c.s,invoice).outstandingCents)fail('PAYMENT_AMOUNT','Do not apply a processor receipt beyond the invoice balance.')
   const row=put(c.s,'payment',{jobId:invoice.jobId,invoiceId:invoice.id,invoiceNumber:invoice.number,invoiceRevision:invoice.revision,invoiceTotalCents:invoice.totals.totalCents,amountCents,method:'stripe',reference,verified:true,receipt,by:who(c),at:c.now});event(c,command,invoice.jobId,row.id,{amountCents,method:'stripe'});return row
  }
- const amountCents=integer(p.amountCents,'tender amount in USD cents',1),method=choice(p.method,['cash','check','other'],'manual tender'),reference=text(p.reference,'unique tender reference',200),evidence=text(p.evidence,'staff tender evidence',2000)
+ const amountCents=integer(p.amountCents,'tender amount in USD cents',1),method=choice(p.method,manualTenderMethods,'manual tender'),reference=text(p.reference,'unique tender reference',200),evidence=text(p.evidence,'staff tender evidence',2000)
  const prior=rows(c.s,'payment').find(x=>x.reference===reference)
  if(prior){if(prior.invoiceId===invoice.id&&prior.invoiceRevision===invoice.revision&&prior.invoiceTotalCents===invoice.totals.totalCents&&prior.amountCents===amountCents&&prior.method===method&&prior.evidence===evidence)return prior;fail('PAYMENT_REPLAY','This tender reference already has different allocation or evidence.')}
  if(depositReferenceUsed(c.s,reference))fail('PAYMENT_REPLAY','This reference already records a deposit operation.')
