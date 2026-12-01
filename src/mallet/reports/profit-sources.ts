@@ -2,6 +2,7 @@ import {rows,type Row,type State} from '../model'
 import {timeRange} from '../time'
 import {subletBill} from '../sublet'
 import {purchaseStatus} from '../purchasing'
+import type {WarrantyClaim} from '../warranty'
 import {costRateOn} from './cost-rates'
 import {allocate,round,sum,type CostEvent,type ProfitLine} from './profit-money'
 const HOUR=3_600_000
@@ -84,6 +85,12 @@ export function repairCosts(s:State,job:Row,lines:ProfitLine[],now:string){
   })
  }
  for(const cost of recordedWarranty){const actual=job.actuals.find((a:any)=>a.id===cost.actualId);add('warranty-cost',cost.id,cost.at,cost.amountCents,lineFor(actual),{warrantyId:cost.warrantyId,actualId:cost.actualId,evidence:cost.evidence})}
- for(const warranty of rows(s,'warranty').filter(w=>w.jobId===job.id))for(const claim of warranty.claims)for(const outcome of claim.history.filter((o:any)=>o.status==='credited'))add('warranty-recovery',claim.id,outcome.at,-outcome.creditCents,undefined,{warrantyId:warranty.id,reference:claim.reference,evidence:outcome.evidence},{category:'warranty',service:'Warranty recovery',supplier:claim.claimant})
+ for(const warranty of rows(s,'warranty').filter(w=>w.jobId===job.id))for(const claim of warranty.claims as WarrantyClaim[]){
+  const attribution={category:'warranty',service:'Warranty recovery',supplier:claim.claimant}
+  for(const outcome of claim.history.filter(o=>o.status==='credited'))add('warranty-recovery',claim.id,outcome.at,-outcome.creditCents,undefined,{warrantyId:warranty.id,reference:claim.reference,evidence:outcome.evidence},attribution)
+  for(const remit of claim.laborRemittances??[])add('warranty-labor-remittance',remit.id,remit.at,-remit.amountCents,undefined,{
+   warrantyId:warranty.id,claimId:claim.id,claimReference:claim.reference,remittanceReference:remit.reference,evidence:remit.evidence
+  },attribution)
+ }
  return {events,missing}
 }

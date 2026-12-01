@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95b16e275283e02bb6156ea7a68f56aaecdaf39e9a2f8f9dee786119e54e9e51",
+      "sha256": "33a6afbdb6aa201e82b0956d5c41a4abf557aa7c71f2d4d3fa1b70da696409d1",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "107fa2fe0a49f2cd3ecc46e4c8ac2a2ae8670e7e136a6f265fb4b23efcefd8ff",
+      "sha256": "5edf0d51c8b36fbd301a7e4b9d86db626fcce27221fb7d1ab93ce2ce84bf1463",
       "executable": false
     },
     "deploy-demo.json": {
@@ -2288,11 +2288,11 @@
       "executable": false
     },
     "src/mallet/reports/profit-sources.ts": {
-      "sha256": "14d1064700f94a180ee18fa72274f8191acd5c6d0296c7966558e681f10e0a4e",
+      "sha256": "03afd18c4a21d4026a404a8fc79d168af8f1befc38745a9765192c1c0f198004",
       "executable": false
     },
     "src/mallet/reports/profitability.ts": {
-      "sha256": "e0890bb86a4fd4de3e134bc63402b9331b5c29760132ae5441b7930e288ded0f",
+      "sha256": "dd8323f6b34a002be1f5eb210fdd24509a91b080e64f80328255c0a25afc5fa0",
       "executable": false
     },
     "src/mallet/reports/sales.ts": {
@@ -2940,7 +2940,7 @@
       "executable": false
     },
     "src/mallet/ui/warranty.ts": {
-      "sha256": "34d533ced54a9aa17b7af11552640155df15ac9d3f6ceea7ef306908ec88c9da",
+      "sha256": "8559133bb469269f9ad2d6eb6c0ffe76b11a169f5572951aa993e5424f6924a1",
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
@@ -2956,7 +2956,7 @@
       "executable": false
     },
     "src/mallet/warranty.ts": {
-      "sha256": "6ab2f991cbe57afef25bc8d175366709bf29842094725958be7cf9fcc47b37a4",
+      "sha256": "7e86306e16b106dd9efc5d8d2bc00a3cce10fcf5b8dd51850e7d6539be22bb17",
       "executable": false
     },
     "src/mallet/webhook-door.ts": {
@@ -5476,7 +5476,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "f671f7e842613a1d42a646738c74ae057195bf102219eb8a57474ec5445dc330",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -6017,6 +6017,10 @@
     },
     "tests/support/warranty-journey.mjs": {
       "sha256": "44c4e4d7d93f12eaaa1939c441b965ac19504ce3b1930b8e7d3aafa7f9a929e8",
+      "executable": false
+    },
+    "tests/support/warranty-labor-journey.mjs": {
+      "sha256": "65952f31647c0063bd15c789584187b4a43229598595def009e88dcb8964afb9",
       "executable": false
     },
     "tests/support/warranty-pattern-journey.mjs": {

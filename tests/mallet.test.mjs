@@ -752,6 +752,8 @@ test('WARRANTY-001 / OPS-001: paid original, linked lot and no-charge comeback, 
 
 test('WARRANTY-001: original invoice, linked rework, no-charge costs and supplier claim at 1440/390',async()=>{const {warrantyBrowser}=await import('./warranty-browser.mjs');await warrantyBrowser()})
 
+test('BUY-006: matched labor underpayment and adjustment change repair margin once, with duplicate refusal and recovery',async()=>{const {warrantyLaborJourney}=await import('./support/warranty-labor-journey.mjs');await run(warrantyLaborJourney)})
+
 test('RETURN-001 / PAY-004 / OPS-001: failed quality and unpaid gates, processor receipts, exact cash delegate and identity evidence, immutable receipt and recovery',async()=>{const {returnJourney}=await import('./support/return-journey.mjs');await returnJourney()})
 
 test('RETURN-001: failed quality and unpaid refusal, processor confirmation, exact cash delegate receipt, recovery and owner exception at 1440/390',async()=>{const {returnBrowser}=await import('./return-browser.mjs');await returnBrowser()})

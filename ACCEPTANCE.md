@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -804,15 +804,15 @@ Core · target · **done** · Rules D-1, D-2, D-3
 
 #### BUY-006 — Supplier and warranty compensation reconciliation
 
-Core · target · **missing** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3
+Core · target · **partial** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3
 
 **Requirement.** Match supplier invoices, credits, freight and core charges to PO/receipt/repair cost, and warranty labor submissions to allowed hours/rates and remittance; exceptions go to a purchaser/manager before BOOKS-003 posts the bill or vendor credit to the connected QuickBooks Online, Xero or Pantry ledger.
 
 **Acceptance.**
 1. Process a short delivery, changed supplier price and underpaid warranty labor claim; reviewed adjustments reconcile to the BOOKS-003 bill and vendor-credit postings in the connected ledger and to RO margin.
 
-**Evidence.** None.
-**Gap.** No supplier invoice or warranty-labor matching, remittance or exception workflow.
+**Evidence.** `tests/mallet.test.mjs`; `tests/support/warranty-labor-journey.mjs`
+**Gap.** Owner/advisor record approved labor hours and rates, match evidenced payments and adjustments, and review shortfalls against repair margin. Duplicate remittance lines leave the ledger unchanged. Supplier invoice and receipt reconciliation across short deliveries and changed prices, and connected BOOKS-003 bill and vendor-credit posting, remain unproved.
 
 #### BUY-007 — MobileSentrix US parts
 

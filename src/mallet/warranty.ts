@@ -1,8 +1,17 @@
 import {bump,choice,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler} from './model'
+import {price,quantity} from './money'
 import {warrantyPacket} from './warranty-patterns'
 import {instant,workshop} from './workshop'
 import {invoiceBalance,publicInvoiceSnapshot} from './payments'
-export const warrantyCommands=['warranty.terms','warranty.open','warranty.decide','warranty.cost','warranty.claim','warranty.claimOutcome','warranty.patternReview','warranty.patternAction'] as const
+type ClaimEvidence={evidence:string;by:ReturnType<typeof who>;at:string}
+type LaborRemittance=ClaimEvidence&{id:string;reference:string;amountCents:number}
+export type WarrantyClaim={
+ id:string;reference:string;claimant:string;amountCents:number;status:string;label:string
+ history:(ClaimEvidence&{status:string;creditCents:number})[]
+ laborApproval?:ClaimEvidence&{hoursMilli:number;rateCents:number;allowedCents:number}
+ laborRemittances?:LaborRemittance[]
+}
+export const warrantyCommands=['warranty.terms','warranty.open','warranty.decide','warranty.cost','warranty.claim','warranty.claimOutcome','warranty.laborApprove','warranty.laborRemit','warranty.patternReview','warranty.patternAction'] as const
 export const warranty:Handler=(c,command,p)=>{
  if(!(warrantyCommands as readonly string[]).includes(command))return
  if(!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only an owner or service advisor manages warranty work.',null,403)
@@ -70,10 +79,35 @@ export const warranty:Handler=(c,command,p)=>{
   const claim={patternSources:packet.evidence.flatMap(w=>w.sources),patternMembers:packet.members,id:crypto.randomUUID(),reference,claimant,amountCents,evidence:text(p.evidence,'claim evidence',2000),status:'prepared',history:[],by:who(c),at:c.now,label:'Approved claim record only; not submitted by Mallet.'}
   return save({claims:[...row.claims,claim]},claim)
  }
- const claim=row.claims.find((x:any)=>x.id===p.claimId)
+ const claims:WarrantyClaim[]=row.claims
+ const claim=claims.find(x=>x.id===p.claimId)
  if(!claim)fail('NOT_FOUND','That claim does not belong to this warranty.',null,404)
+ const saveClaim=(changes:Partial<WarrantyClaim>,data:ClaimEvidence)=>save({claims:claims.map(x=>x.id===claim.id?{...x,...changes}:x)},{...data,claimId:claim.id})
+ if(command==='warranty.laborApprove'){
+  if(claim.status!=='accepted'||claim.laborApproval)fail('WARRANTY_LABOR','Record supplier-approved labor once against an accepted claim.')
+  if(!row.costs.some((cost:any)=>cost.kind==='labor'))fail('WARRANTY_LABOR','Record the authorized labor cost for this rework first.')
+  const hoursMilli=quantity(p.approvedHours),rateCents=integer(p.rateCents,'approved USD cents per hour',1)
+  const allowedCents=price({quantityMilli:hoursMilli,unitCents:rateCents,taxable:false,taxRateMillionths:0}).subtotalCents
+  if(!allowedCents)fail('WARRANTY_LABOR','The approved labor amount must be at least one cent.',null,400)
+  const approval={hoursMilli,rateCents,allowedCents,evidence:text(p.evidence,'supplier labor approval evidence',2000),by:who(c),at:c.now}
+  return saveClaim({laborApproval:approval},approval)
+ }
+ if(command==='warranty.laborRemit'){
+  if(claim.status!=='accepted'||!claim.laborApproval)fail('WARRANTY_LABOR','Record supplier-approved labor before matching a remittance.')
+  const reference=text(p.reference,'supplier remittance line reference')
+  const duplicate=rows(c.s,'warranty').some(w=>(w.claims as WarrantyClaim[]).some(other=>
+   other.claimant.toLowerCase()===claim.claimant.toLowerCase()&&
+   other.laborRemittances?.some(remit=>remit.reference.toLowerCase()===reference.toLowerCase())))
+  if(duplicate)fail('WARRANTY_REMITTANCE_REPLAY','This supplier remittance line is already recorded.')
+  const remittance={
+   id:crypto.randomUUID(),reference,amountCents:integer(p.amountCents,'received labor payment in USD cents',1),
+   evidence:text(p.evidence,'supplier remittance evidence',2000),by:who(c),at:c.now
+  }
+  return saveClaim({laborRemittances:[...(claim.laborRemittances??[]),remittance]},remittance)
+ }
  const status=choice(p.status,['submitted','accepted','rejected','credited'],'claim outcome'),previous=claim.history.at(-1)?.status??'prepared'
  if(!({prepared:['submitted'],submitted:['accepted','rejected'],accepted:['credited'],rejected:[],credited:[]} as Record<string,string[]>)[previous].includes(status))fail('WARRANTY_CLAIM_STATE','Retain the ordered claim outcome history; no automatic submission or credit is inferred.')
+ if(status==='credited'&&claim.laborApproval)fail('WARRANTY_LABOR','Record payments for this labor claim using its remittance form.')
  const outcome={status,evidence:text(p.evidence,'external claim outcome evidence',2000),creditCents:status==='credited'?integer(p.creditCents,'supplier credit in USD cents',1,claim.amountCents):0,by:who(c),at:c.now}
  return save({claims:row.claims.map((x:any)=>x.id===claim.id?{...x,status,history:[...x.history,outcome]}:x)},outcome)
 }

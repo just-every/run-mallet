@@ -2090,8 +2090,8 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 1 | 8 | 0 | 9 |
-| Target and push further | 22 | 80 | 59 | 161 |
-| All | 23 | 88 | 59 | 170 |
+| Target and push further | 22 | 81 | 58 | 161 |
+| All | 23 | 89 | 58 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2158,7 +2158,7 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | `PART-006` | ETA and special-order follow-through | target | done | `src/mallet/special-parts.ts`; `src/mallet/ui/special-parts.ts`; `src/mallet/promises.ts`; `src/mallet/workshop.ts`; `tests/support/special-part-journey.mjs`; `tests/special-part-browser.mjs` |  |
 | `PART-007` | Low-stock replenishment | target | partial | `tests/mallet.test.mjs`; `tests/support/replenishment-journey.mjs`; `tests/replenishment-browser.mjs` | Not asserted in the old cited evidence: Actual supplier order is placed exactly once. Asserted: Outstanding PO is subtracted from the demand; Repeated preparation keeps the same draft; Draft has exact unmet quantity; Approval retains exact cart. |
 | `PART-008` | Inter-store transfers | target | done | `tests/mallet.test.mjs`; `tests/support/transfers-journey.mjs`; `tests/transfers-browser.mjs` |  |
-| `BUY-006` | Supplier and warranty compensation reconciliation | target | missing |  | No supplier invoice or warranty-labor matching, remittance or exception workflow. |
+| `BUY-006` | Supplier and warranty compensation reconciliation | target | partial | `tests/mallet.test.mjs`; `tests/support/warranty-labor-journey.mjs` | Owner/advisor record approved labor hours and rates, match evidenced payments and adjustments, and review shortfalls against repair margin. Duplicate remittance lines leave the ledger unchanged. Supplier invoice and receipt reconciliation across short deliveries and changed prices, and connected BOOKS-003 bill and vendor-credit posting, remain unproved. |
 | `BUY-007` | MobileSentrix US parts | target | missing |  | No MobileSentrix connection or supplier cart/receipt handoff. |
 | `BUY-008` | Injured Gadgets order sync | target | missing |  | No Injured Gadgets OrderSync importer, POs or receiving integration. |
 | `INV-001` | USD invoices and customer delivery | target | partial | `tests/mallet.test.mjs`; `tests/support/invoice-documents-journey.mjs`; `tests/invoice-documents-browser.mjs`; `tests/sales-tax.test.mjs` | Email leg implemented; text delivery remains MSG-001, whose Twilio toll-free verification is in review. Financial corrections retain PAY-005 credit notes; issued-copy corrections preserve original financial amounts. Complete mixed sublet and pre-invoice deposit disclosure remain unproved. Standard-font PDF visible glyphs outside ASCII are substituted, with exact Unicode retained in ActualText and HTML and text copies. ct approved mallet-invoice-c30 on 23 Oct with the owner-only issue, private read and explicit audited email-consent default retained; one attempt per copy, no automatic retry, restored issue authority cannot send. INV-001 remains PARTIAL for the named remaining points. |
