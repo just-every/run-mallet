@@ -1,10 +1,20 @@
 # Refunds, credit notes and exchanges
 
-The current owner uses the authenticated `POST /api/mallet/commands` door.
-Every request has `{ "command": "…", "input": { … } }`, the native session
-cookie and the installation's Origin. Agents, members and admins cannot approve
-these money actions. Delegated finance roles and refund step-up remain GOV-001
-and GOV-004 work. ct approved this interim owner-only authority and consent policy on 22 October 2026.
+Open an approved invoice and choose **Refund a returned part**. Select the part,
+returned quantity, and original cash, check, or other manual tender. Record the
+return reason and the customer's instruction. Preview the exact before-tax amount,
+sales tax reversal, and total credit, then confirm and issue the credit note.
+
+After handling the refund with the customer, return to the invoice to record the
+observed outcome and evidence. Mallet records these facts without moving money.
+The owner and managers, cashiers, or advisors with a current refund grant can use
+this flow. Delegated staff open it from **Invoice refunds** in their workspace.
+Issuing the note and recording the outcome each require fresh confirmation.
+
+The authenticated `POST /api/mallet/commands` door accepts
+`{ "command": "…", "input": { … } }` with the native session cookie and the
+installation's Origin. Commands follow the current GOV-001 role, location and
+refund limits and GOV-004 confirmation requirements.
 
 Read current invoices, payments, credit notes and refund histories from
 `GET /api/mallet/state`. Invoice numbers, original lines, approved tax snapshots
@@ -47,8 +57,8 @@ move inventory, alter historical actual work or send money.
 A note for `original-tender` creates one `refund` row. For cash, check and other
 manual tender, `refund.record` requires `refundId`, current `version`, an observed
 `status` (`failed`, `disputed` or `refunded`), unique observation `reference`,
-`evidence`, and `confirm: "record-refund"`. It records the owner's evidence of the
-original-tender outcome; Mallet neither performs nor verifies that transfer.
+`evidence`, and `confirm: "record-refund"`. It records staff evidence of the
+original-tender outcome. Mallet records the observation without verifying it.
 Completed refunds cannot be paid again. A repeated observation reference cannot
 record different facts or create another financial effect.
 
@@ -111,10 +121,8 @@ staff reasons, customer instruction evidence or raw processor receipts.
 Owner-only record histories and all balances survive archive/restore under
 OPS-001; historical actors do not grant destination authority.
 
-Refund authoring is currently a command/API workflow; the customer billing page
-shows its results. Signed refund webhooks, native authoring forms, delegated
-cashier limits and privileged-action step-up are not implemented. Sales reports
-retain their disclosed original-invoice basis, not net-refund or filing totals;
-TAX-002 and the financial reporting clauses own those reports. Provider proof
-uses controlled network edges; no live money movement or merchant eligibility
-is claimed.
+The customer billing page shows refund and credit results. Stripe refund actions,
+account credit and exchanges use the command workflow. Stripe outcomes use
+explicit reconciliation. Sales reports retain their disclosed original-invoice
+basis. TAX-002 and the financial reporting clauses own net-refund and filing
+reports. Provider proof uses controlled network edges.

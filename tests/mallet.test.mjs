@@ -838,8 +838,9 @@ test('DIAG-002: native private result import, mismatch and raw evidence at 1440/
 import {invoiceDocumentsJourney} from './support/invoice-documents-journey.mjs'
 test('INV-001: exact mixed USD copies, linked corrections, single Base mail handoff and private archive recovery',invoiceDocumentsJourney)
 
-import {invoiceDocumentsBrowser,invoiceRefundBrowser} from './invoice-documents-browser.mjs'
+import {delegatedInvoiceRefundBrowser,invoiceDocumentsBrowser,invoiceRefundBrowser} from './invoice-documents-browser.mjs'
 test('PAY-005: native invoice refunds one of two cash-paid parts with exact tax and rejects excess quantity and duplicate effects',invoiceRefundBrowser)
+test('PAY-005: delegated native invoice refunds require a current grant, refund limit and fresh confirmation',delegatedInvoiceRefundBrowser)
 test('INV-001: owner issues, prints, emails and corrects invoice copies through native forms at 1440 and 390',invoiceDocumentsBrowser)
 
 test('PAY-004 / OPS-001: pre-order deposits, cross-invoice allocations, split tender, cancellation refunds and fresh recovery',async()=>{const {stripeEdge}=await import('./support/return-journey.mjs'),edge=stripeEdge();await run(async h=>{const {depositsJourney}=await import('./support/deposits-journey.mjs');await depositsJourney(h,{edge})},{bindings:{STRIPE_SECRET_KEY:'synthetic-mallet-91'},outboundService:edge.edge})})

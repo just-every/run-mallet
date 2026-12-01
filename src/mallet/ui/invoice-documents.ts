@@ -30,8 +30,9 @@ export function invoiceRefundPanel(s:State,invoice:Row,limit=Infinity) {
   area('Customer refund instruction','consentEvidence','','required maxlength="2000"'),
   'Preview credit note',{invoiceId:invoice.id,version:invoice.version}):'<p>No returnable parts with available manual tender.</p>'
  return box('Refund a returned part',`<p>${e(invoice.number)} · Original invoice total ${money(balance.totalCents)}</p>
+ ${Number.isFinite(limit)?`<p>Your refund limit is ${money(limit)} per credit note.</p>`:''}
  <p data-invoice-balance>Credit notes ${money(balance.creditedCents)} · Adjusted total ${money(balance.adjustedTotalCents)} · Recorded tender net of adjustments ${money(balance.paidCents)} · Refunds recorded ${money(balance.refundedCents)} · Balance due ${money(balance.outstandingCents)}</p>
- ${start}${refunds?`<h3>Manual refunds</h3><p>Use the original tender to make the refund, then record the observed outcome here.</p><ul class="list">${refunds}</ul>`:''}`,{id:'refunds'})
+ ${start}${refunds?`<h3>Manual refunds</h3><p>Make the refund outside Mallet using the original tender, then record the observed outcome here.</p><ul class="list">${refunds}</ul>`:''}`,{id:'refunds'})
 }
 
 export function invoiceRefundReview(review:CreditPreview,payment:Row,instruction:{reason:string;consentEvidence:string},proof:string){

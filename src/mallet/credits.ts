@@ -10,14 +10,14 @@ export function creditAccount(s:State,id:string|undefined):string|null{
  return null
 }
 const originalLine=(a:any,b:any)=>a.lineId===b.lineId&&a.sourceEstimateId===b.sourceEstimateId&&a.sourceRevision===b.sourceRevision
-export const invoiceLineSource=(line:Row)=>({lineId:line.id,sourceEstimateId:line.sourceEstimateId,sourceRevision:line.sourceRevision})
+const invoiceLineSource=(line:Row)=>({lineId:line.id,sourceEstimateId:line.sourceEstimateId,sourceRevision:line.sourceRevision})
 function creditedQuantity(notes:Row[],source:ReturnType<typeof invoiceLineSource>):number{
  return notes.flatMap(n=>n.lines).filter(l=>originalLine(l,source)).reduce((n,l)=>n+l.quantityMilli,0)
 }
 export function refundableParts(s:State,invoice:Row){
  const notes=rows(s,'creditNote').filter(n=>n.invoiceId===invoice.id)
  return (invoice.lines as Row[]).filter(l=>l.kind==='part'&&l.totalCents>0)
-  .map(line=>({line,source:invoiceLineSource(line),remainingMilli:line.quantityMilli-creditedQuantity(notes,invoiceLineSource(line))}))
+  .map(line=>{const source=invoiceLineSource(line);return {line,source,remainingMilli:line.quantityMilli-creditedQuantity(notes,source)}})
   .filter(part=>part.remainingMilli>0)
 }
 export const isManualRefundTender=(method:string)=>['cash','check','other'].includes(method)

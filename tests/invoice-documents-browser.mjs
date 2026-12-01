@@ -28,17 +28,17 @@ export async function invoiceRefundBrowser(){
   const p=await context.newPage(),form=c=>p.locator(`form:has(input[name="command"][value="invoiceRefund.${c}"])`)
   const submission=async c=>form(c).evaluate(f=>Object.fromEntries(new FormData(f)))
   const replay=async values=>p.request.post(h.origin+'/app/actions',{form:values,headers:{Origin:h.origin},maxRedirects:0})
-  const fillReturn=async quantity=>{
-   await form('preview').getByLabel('Returned part').selectOption({label:`Returned accessory · ${quantity===1?2:1} available`})
+  const fillReturn=async (quantity,available)=>{
+   await form('preview').getByLabel('Returned part').selectOption({label:`Returned accessory · ${available} available`})
    await form('preview').getByLabel('Returned quantity').fill(String(quantity))
    await form('preview').getByLabel('Original tender').selectOption(payment.id)
    await form('preview').getByLabel('Return reason').fill('Customer returned one accessory')
    await form('preview').getByLabel('Customer refund instruction').fill('Customer requested a cash refund')
   }
   await p.goto(h.origin+'/app/jobs/'+invoice.jobId)
-  await p.getByRole('link',{name:'Issue, print and email invoice copies'}).click()
+  await p.getByRole('link',{name:'Refund a returned part',exact:true}).click()
   const pdf=await (await p.request.get(pdfUrl)).body()
-  await fillReturn(1)
+  await fillReturn(1,2)
   const before=(await h.state()).records
   await p.getByRole('button',{name:'Preview credit note'}).click()
   assert.match(await p.locator('main').innerText(),/Returned accessory · Quantity 1/)
@@ -47,6 +47,9 @@ export async function invoiceRefundBrowser(){
   assert.deepEqual((await h.state()).records,before)
   await form('issue').getByRole('checkbox').check()
   const issue=await submission('issue')
+  assert.equal((await replay({...issue,confirm:''})).status(),409)
+  assert.equal((await replay({...issue,proof:'invalid-review'})).status(),409)
+  assert.deepEqual((await h.state()).records,before)
   await p.getByRole('button',{name:'Issue credit note'}).click()
   assert.match(await p.locator('#refunds').innerText(),/Awaiting manual refund/)
   assert.match(await p.locator('#refunds').innerText(),/Refunds recorded \$0\.00/)
@@ -68,11 +71,82 @@ export async function invoiceRefundBrowser(){
 
   assert.equal((await replay(issue)).status(),303)
   assert.equal((await replay(record)).status(),303)
+  assert.equal((await replay({...record,evidence:'A second cash payment'})).status(),409)
   await p.goto(invoiceUrl+'#refunds')
-  await fillReturn(2)
+  await fillReturn(2,1)
   await p.getByRole('button',{name:'Preview credit note'}).click()
   assert.match(await p.getByRole('alert').innerText(),/exceeds the uncredited original quantity/)
   assert.deepEqual((await h.state()).records,after)
+ }finally{await browser?.close();await h.close()}
+}
+
+export async function delegatedInvoiceRefundBrowser(){
+ const h=await installation({network:true,assets:true,secureNetwork:true,localhost:true});let browser
+ try{
+  const setup=await localHttps(h.origin+'/setup',{method:'POST',headers:{Origin:h.origin,Cookie:h.owner,'Content-Type':'application/x-www-form-urlencoded'},body:'confirm=yes&ratePercent=7.5&partsTaxable=yes'})
+  assert.equal(setup.status,303)
+  const {account}=await creditAccountFixture(h),{invoice}=await creditInvoice(h,account,'1',2)
+  const payment=await h.command('payment.record',{invoiceId:invoice.id,version:invoice.version,amountCents:432,method:'check',reference:'Check receipt 108',evidence:'Original check received'})
+  const cashier=await h.person('refund-cashier@example.test'),member=await h.person('refund-member@example.test')
+  const grant={operatorId:cashier.id,role:'cashier',location:'shop',reason:'Counter refunds for this shop',confirm:'grant-staff'}
+  await h.command('staff.grant',{...grant,version:0,refundCents:100})
+  browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
+  const context=await browser.newContext({ignoreHTTPSErrors:true})
+  await context.addCookies(cashier.cookie.split('; ').map(pair=>({name:pair.slice(0,pair.indexOf('=')),value:pair.slice(pair.indexOf('=')+1),url:h.origin})))
+  const p=await context.newPage(),invoiceUrl=h.origin+'/app/invoices/'+invoice.id
+  const post=(cookie,form)=>p.request.post(h.origin+'/app/actions',{form,headers:{Origin:h.origin,Cookie:cookie},maxRedirects:0})
+  await p.goto(h.origin+'/app/staff')
+  await p.getByRole('link',{name:invoice.number,exact:true}).click()
+  await p.getByRole('heading',{name:'Refund a returned part',exact:true}).waitFor()
+  assert.equal(await p.getByRole('heading',{name:'Issue customer invoice'}).count(),0)
+  assert.match(await p.locator('#refunds').innerText(),/Your refund limit is \$1\.00/)
+  const preview=p.locator('form:has(input[name="command"][value="invoiceRefund.preview"])')
+  const fillPreview=async()=>{
+   await preview.getByLabel('Returned part').selectOption({label:'Returned accessory · 2 available'})
+   await preview.getByLabel('Returned quantity').fill('1')
+   await preview.getByLabel('Original tender').selectOption(payment.id)
+   await preview.getByLabel('Return reason').fill('Returned at the counter')
+   await preview.getByLabel('Customer refund instruction').fill('Customer asked for a check refund')
+  }
+  await fillPreview()
+  const values=await preview.evaluate(f=>Object.fromEntries(new FormData(f))),before=(await h.state()).records
+  assert.equal((await post(member.cookie,values)).status(),403)
+  await preview.getByRole('button',{name:'Preview credit note'}).click()
+  assert.match(await p.getByRole('alert').innerText(),/exceeds your delegated refund limit/)
+  assert.deepEqual((await h.state()).records,before)
+
+  await h.command('staff.grant',{...grant,version:1,refundCents:109})
+  const db=await h.mf.getD1Database('DB')
+  await db.prepare('UPDATE mallet_session_proofs SET step_up_until=0 WHERE operator_id=?').bind(cashier.id).run()
+  await p.goto(invoiceUrl)
+  await fillPreview()
+  await preview.getByRole('button',{name:'Preview credit note'}).click()
+  const issue=p.locator('form:has(input[name="command"][value="invoiceRefund.issue"])')
+  await issue.getByRole('checkbox').check()
+  const approved=await issue.evaluate(f=>Object.fromEntries(new FormData(f)))
+  const pending=(await h.state()).records
+  const stepUp=await post(cashier.cookie,approved)
+  assert.equal(stepUp.status(),303)
+  const stepUpUrl=new URL(stepUp.headers().location,h.origin)
+  assert.equal(stepUpUrl.pathname,'/app/security')
+  assert.equal(stepUpUrl.searchParams.get('returnTo'),'/app/invoices/'+invoice.id+'#refunds')
+  assert.deepEqual((await h.state()).records,pending)
+
+  await h.stepUp(cashier.cookie)
+  await issue.getByRole('button',{name:'Issue credit note'}).click()
+  const record=p.locator('form:has(input[name="command"][value="invoiceRefund.record"])')
+  await record.getByLabel('Observed refund outcome').selectOption('refunded')
+  await record.getByLabel('Refund outcome evidence').fill('Issued check 201 to the customer')
+  await record.getByRole('checkbox').check()
+  await record.getByRole('button',{name:'Record manual refund'}).click()
+  assert.match(await p.locator('#refunds').innerText(),/MC-000001 · \$1\.09 · Check\s+Refund recorded/)
+  const refunded=(await h.state()).records
+  assert.equal(refunded.creditNote.length,1)
+  assert.equal(refunded.creditNote[0].by.id,cashier.id)
+  assert.equal(refunded.refund[0].history[0].by.id,cashier.id)
+  await h.command('staff.revoke',{...grant,version:2,refundCents:109})
+  assert.equal((await post(cashier.cookie,approved)).status(),403)
+  assert.equal((await p.goto(invoiceUrl)).status(),403)
  }finally{await browser?.close();await h.close()}
 }
 export async function invoiceDocumentsBrowser(){

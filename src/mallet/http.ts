@@ -26,7 +26,7 @@ import {reviewPanel} from './ui/reviews'
 import {internalOutreachCommands} from './outreach'
 import {outreachCommand} from './outreach-door'
 import {stripeResponse} from './stripe/door'
-import {staffCommand,grantStaff,staffSettings,staffState,staffPage} from './staff'
+import {staffCommand,grantStaff,staffSettings,staffState,staffPage,hasStaffRefundGrant,staffInvoiceInShop} from './staff'
 import {auditReport,auditPage,auditCsv} from './audit'
 import {receivablesPage,receivablesInput,filingPage,balanceReviewSettings} from './ui/receivables'
 import {filingTax} from './filing-tax'
@@ -47,7 +47,7 @@ import {replenishmentPage,replenishmentFormInput} from './ui/replenishment'
 import {replenishmentReport} from './stock-replenishment'
 import {taxCustodyPage} from './ui/tax-custody'
 import {jurisdictionReport} from './tax'
-import {invoiceDocumentsPage,invoiceRefundPath} from './ui/invoice-documents'
+import {invoiceDocumentsPage,invoiceRefundPanel,invoiceRefundPath} from './ui/invoice-documents'
 import {invoiceRefundAction,invoiceRefundActions} from './invoice-refund-door'
 import {documentHtml,internalDocumentCommands} from './invoice-documents'
 import {sendInvoice} from './invoice-document-door'
@@ -335,7 +335,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    throw new HttpError(403,'api_transport_scope')
   }
   if(path==='/app'&&actor.staff)return redirect('/app/staff')
-  if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const view=staffState(await load(env.DB),actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view),actor,200,{section:'data'}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
+  if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const state=await load(env.DB),view=staffState(state,actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view,state,actor.staff),actor,200,{section:'data'}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
   if(path==='/app/settings/assistants'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Assistant settings',assistantsPage(await load(env.DB),new Set((await env.DB.prepare('SELECT grant_id FROM mallet_assistant_keys').all<{grant_id:string}>()).results.map(k=>k.grant_id))),actor,200,{section:'data'})}
   if(path==='/app/staff-access'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Staff roles & limits',await staffSettings(env.DB),actor,200,{section:'data'})}
   if(path==='/api/mallet/woocommerce'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');if(request.method!=='GET')throw new HttpError(405,'method_not_allowed');return json(await wooView(env))}
@@ -544,6 +544,17 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(!job)throw new HttpError(404,'not_found')
    return page('Declined-work review',declinedReviewPage(raw,job),actor,200,{section:'jobs'})
   }
+  const invoicePage=path.match(/^\/app\/invoices\/([^/]+)$/)
+  if(invoicePage){
+   if(actor.role!=='owner'&&!hasStaffRefundGrant(actor.staff))throw new HttpError(403,'owner_required')
+   const state=await load(env.DB),invoice=rows(state,'invoice').find(i=>i.id===invoicePage[1])
+   if(!invoice||invoice.status==='draft'||actor.staff&&!staffInvoiceInShop(invoice,actor.staff))throw new HttpError(404,'not_found')
+   if(actor.staff){
+    if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required')
+    return page('Invoice refunds',invoiceRefundPanel(state,invoice,actor.staff.refund_cents)+'<p><a href="/app/staff">Back to staff workspace</a></p>',actor,200,{section:'data'})
+   }
+   return page('Issued invoices',invoiceDocumentsPage(visible(state,actor),invoice),actor,200,{section:'jobs'})
+  }
   const state=visible(await load(env.DB),actor)
   if(path==='/app/retention'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Retention & erasure',retentionPage(state,url.searchParams.get('customerId')??''),actor,200,{section:'data'})}
   if(path==='/api/mallet/catalogue'){if(actor.role==='member')throw new HttpError(403,'manager_required');return json(await catalogue(env,await connectorSecret(env,'pier','PIER_SESSION')))}
@@ -553,8 +564,6 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(patternMatch){if(!human(actor))throw new HttpError(403,'manager_required');return json(warrantyPacket(state,patternMatch[1]))}
   if(path==='/api/mallet/state')return json({actor,...state})
   if(path==='/api/mallet/board')return json(repairBoard(state,new Date().toISOString(),boardFilter(url.searchParams)))
-  const invoicePage=path.match(/^\/app\/invoices\/([^/]+)$/)
-  if(invoicePage){if(actor.role!=='owner')throw new HttpError(403,'owner_required');const invoice=rows(state,'invoice').find(i=>i.id===invoicePage[1]);if(!invoice||invoice.status==='draft')throw new HttpError(404,'not_found');return page('Issued invoices',invoiceDocumentsPage(state,invoice),actor,200,{section:'jobs'})}
   const documentPath=path.match(/^\/(app|api\/mallet)\/invoice-documents\/([^/.]+)(\.pdf|\.txt|\/print)$/)
   if(documentPath){if(actor.role!=='owner')throw new HttpError(403,'owner_required');const d=rows(state,'invoiceDocument').find(d=>d.id===documentPath[2]);if(!d)throw new HttpError(404,'not_found');if(documentPath[3]==='/print')return page('Issued invoice',documentHtml(d),actor,200,{section:'jobs'});const pdf=documentPath[3]==='.pdf';return new Response(pdf?Uint8Array.from(atob(d.pdfBase64),c=>c.charCodeAt(0)):d.content,{headers:{...headers,'content-type':pdf?'application/pdf':'text/plain; charset=utf-8','content-disposition':'attachment; filename="'+d.number+(pdf?'.pdf':'.txt')+'"'}})}
   const receiptMatch=path.match(/^\/api\/mallet\/approval-receipts\/([^/]+)$/)

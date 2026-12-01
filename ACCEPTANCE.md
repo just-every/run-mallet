@@ -937,8 +937,8 @@ Core · target · **partial** · From PAY-005 · Cites BASE-ROLE-001 · Rules D-
 4. Account-credit backing leaves the original paid balance and may be allocated once to an approved invoice of the same current account; an accessory exchange links returned parts to a separately authorized replacement invoice.
 5. Manual original-tender outcomes are owner-recorded, not money moved or verified by Mallet.
 
-**Evidence.** `tests/mallet.test.mjs`; `tests/support/refunds-journey.mjs`; `tests/customers-browser.mjs`; `docs/refunds.md`
-**Gap.** Refund authority, consent and recovery policy approved with change by ct (22 Oct 2026, be4ec20); the failed-refund redirection change is now built and asserted. GOV-004 refund step-up is built (every credit and refund command needs a confirmation from the last five minutes). Native refund-authoring forms and signed provider-webhook intake are not built; Stripe outcomes use explicit owner reconciliation. An uncertain refund that reconciliation never matches has no in-product resolution and stays reserved. PAY-005 remains PARTIAL.
+**Evidence.** `tests/mallet.test.mjs`; `tests/support/refunds-journey.mjs`; `tests/customers-browser.mjs`; `tests/invoice-documents-browser.mjs`; `docs/refunds.md`
+**Gap.** Refund authority, consent and recovery policy approved with change by ct (22 Oct 2026, be4ec20); failed-refund redirection is built and asserted. The invoice screen previews the original pretax and tax cents for a returned part, issues an exact credit note, and records a separate outcome for the original cash, check or other manual tender. Owner and delegated refund staff need fresh GOV-004 confirmation for issue and outcome, with current staff limits enforced. Native forms for other credit and refund operations and signed refund webhooks remain unbuilt. Stripe outcomes use explicit owner reconciliation. An uncertain refund that reconciliation never matches stays reserved. PAY-005 remains PARTIAL.
 
 #### PAY-008 — Uncertain refund recovery
 
