@@ -702,6 +702,11 @@ test('DIAG-001: codes, measurements, staff-only notes, reviewed sharing and a re
 
 test('DIAG-001: native diagnosis form, advisor sharing and customer link at 1440/390',diagnosisBrowser)
 
+test('DIAG-003: native NHTSA model-level recall lookup, failure and empty results, and durable campaign reference',async()=>{
+ const {recallJourney}=await import('./support/recall-journey.mjs')
+ await recallJourney()
+})
+
 test('EST-003: emailed approval link, signed line decision, replay, stale and revoked links and receipt recovery',()=>run(approvalJourney))
 
 test('EST-003: customer approves and declines lines on a phone with a signed receipt at 390/1440',approvalBrowser)

@@ -122,7 +122,8 @@ import {scopedTime} from './time'
 import {period,technicianReport} from './reports/technicians'
 import {technicianReportPage} from './ui/reports'
 import {createLink,customerLinkResponse,diagnosisInput,diagnosisMedia} from './diagnosis-links'
-import {diagnosisFormInput} from './ui/diagnostics'
+import {lookupRecalls,recallReferenceInput} from './diagnostics'
+import {diagnosisFormInput,recallResults} from './ui/diagnostics'
 import {approvalReceipt,approvalResponse,sendApprovalLink} from './approval-door'
 import {internalApprovalCommands} from './approval-links'
 import {internalChaseCommands} from './approval-chasing'
@@ -214,11 +215,11 @@ export function visible(s:State,actor:Actor):State {
  if(actor.role!=='owner')s={...s,records:{...s.records,payment:rows(s,'payment').map(p=>{if(!p.depositId)return p;const {depositId,evidence,...allocation}=p;return allocation})}}
  if(actor.role!=='owner'){const {costRate:_costRates,payRate:_rates,creditNote:_credits,refund:_refunds,...records}=s.records;s={...s,records:{...records,event:rows(s,'event').filter(x=>!x.kind.startsWith('credit.')&&!x.kind.startsWith('refund.'))}}}
  // Diagnostic notes and customer links are native staff evidence; agents never receive them.
- if(actor.role==='agent'){const {diagnosis:_d,diagnosisLink:_l,diagnosisLinkView:_v,approvalLink:_a,approvalChase:_c,chaseOptOut:_o,chaseTask:_t,...records}=s.records;s={...s,records:{...records,event:rows(s,'event').filter(x=>!x.kind.startsWith('diagnosis'))}}}
+ if(actor.role==='agent'){const {diagnosis:_d,diagnosisLink:_l,diagnosisLinkView:_v,recallReference:_recalls,approvalLink:_a,approvalChase:_c,chaseOptOut:_o,chaseTask:_t,...records}=s.records;s={...s,records:{...records,event:rows(s,'event').filter(x=>!x.kind.startsWith('diagnosis'))}}}
  if(actor.role==='agent'){const {routingPolicy:_routingPolicy,routingCase:_routingCase,routingBlocker:_routingBlocker,specialPart:_parts,specialPartNotice:_notices,sublet:_sublets,...records}=s.records;return withoutInspections({...s,records:{...records,event:(records.event??[]).filter(x=>!x.kind.startsWith('sublet.')),invoice:(records.invoice??[]).map(withoutSubletCosts)}})}
  if(actor.role!=='member')return s
  const jobs=rows(s,'job').filter(j=>onCrew(j,actor.id)),ids=new Set(jobs.map(j=>j.id)),assets=new Set(jobs.map(j=>j.assetId))
- return {version:s.version,records:{reportDelivery:rows(s,'reportDelivery'),reportFilter:rows(s,'reportFilter'),jobNote:rows(s,'jobNote'),subtask:rows(s,'subtask'),handoff:rows(s,'handoff'),promiseSettings:rows(s,'promiseSettings'),promise:rows(s,'promise'),promisePlan:rows(s,'promisePlan'),timeEntry:rows(s,'timeEntry'),timeCorrection:rows(s,'timeCorrection'),job:jobs,asset:rows(s,'asset').filter(a=>assets.has(a.id)).map(a=>({...a,visits:a.visits.filter((id:string)=>ids.has(id))})),estimate:rows(s,'estimate').filter(x=>ids.has(x.jobId)),declinedWork:rows(s,'declinedWork').filter(x=>ids.has(x.jobId)),reading:rows(s,'reading').filter(x=>ids.has(x.jobId)),serviceInterval:rows(s,'serviceInterval').filter(x=>ids.has(x.jobId)),quality:rows(s,'quality').filter(x=>ids.has(x.jobId)),diagnosis:rows(s,'diagnosis').filter(x=>ids.has(x.jobId)),flow:scopedFlow(s,ids),inspection:rows(s,'inspection').filter(x=>ids.has(x.jobId)),stageEvent:rows(s,'stageEvent').filter(x=>ids.has(x.jobId)),event:rows(s,'event').filter(x=>!x.kind.startsWith('sublet.')&&(ids.has(x.jobId)||x.kind.startsWith('time.')&&x.data.ownerId===actor.id))}}
+ return {version:s.version,records:{reportDelivery:rows(s,'reportDelivery'),reportFilter:rows(s,'reportFilter'),jobNote:rows(s,'jobNote'),subtask:rows(s,'subtask'),handoff:rows(s,'handoff'),promiseSettings:rows(s,'promiseSettings'),promise:rows(s,'promise'),promisePlan:rows(s,'promisePlan'),timeEntry:rows(s,'timeEntry'),timeCorrection:rows(s,'timeCorrection'),job:jobs,asset:rows(s,'asset').filter(a=>assets.has(a.id)).map(a=>({...a,visits:a.visits.filter((id:string)=>ids.has(id))})),estimate:rows(s,'estimate').filter(x=>ids.has(x.jobId)),declinedWork:rows(s,'declinedWork').filter(x=>ids.has(x.jobId)),reading:rows(s,'reading').filter(x=>ids.has(x.jobId)),serviceInterval:rows(s,'serviceInterval').filter(x=>ids.has(x.jobId)),quality:rows(s,'quality').filter(x=>ids.has(x.jobId)),diagnosis:rows(s,'diagnosis').filter(x=>ids.has(x.jobId)),recallReference:rows(s,'recallReference').filter(x=>ids.has(x.jobId)),flow:scopedFlow(s,ids),inspection:rows(s,'inspection').filter(x=>ids.has(x.jobId)),stageEvent:rows(s,'stageEvent').filter(x=>ids.has(x.jobId)),event:rows(s,'event').filter(x=>!x.kind.startsWith('sublet.')&&(ids.has(x.jobId)||x.kind.startsWith('time.')&&x.data.ownerId===actor.id))}}
 }
 async function operators(db:D1Database) {
  const people=(await db.prepare("SELECT id,version,display_name AS name,role,status FROM oa_operators WHERE status IN ('active','invited') ORDER BY created_at,id").all<{id:string,version:number,name:string,role:string,status:string}>()).results
@@ -441,6 +442,11 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
     const checkpoint=await imports.portabilityCheckpoint(env.DB)
     result=await imports.erase(env.DB,actor,input.assetId,auth.authority,{nativeStatements:[{sql:"DELETE FROM mallet_records WHERE kind='event' AND json_extract(value,'$.assetId')=? AND json_extract(value,'$.jobId') IS NULL",params:[input.assetId]}],checkpoint})
    } else if(command==='diagnosisLink.create'){if(!human(actor))throw new HttpError(403,'manager_required');result=await createLink(env.DB,actor,auth.authority,input,env.AUTH_ORIGIN)}
+   else if(command==='diagnosis.recallLookup'){
+    const lookup=await lookupRecalls(env.DB,actor,auth.authority,input)
+    return isApi?json({matchLevel:'model',...lookup}):page('Vehicle recall lookup',recallResults(lookup),actor,200,{section:'jobs'})
+   }
+   else if(command==='diagnosis.recallAttach')result=await execute(env.DB,actor,command,await recallReferenceInput(env.DB,actor,auth.authority,input),auth.authority)
    else if(['diagnosis.record','intake.record'].includes(command)&&actor.role!=='agent'){if(command==='intake.record'&&!human(actor))throw new HttpError(403,'manager_required');const checked=await diagnosisInput(env.DB,actor,auth.authority,input);result=await execute(env.DB,actor as any,command,checked.input,checked.authority)}
    else if(['crew.add','handoff.propose','note.add'].includes(command)&&actor.role!=='agent'){
     // FLOW-004: people named in a command are resolved here against active operators; client claims are discarded.
@@ -452,6 +458,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    else result=await execute(env.DB,actor as any,command,input,auth.authority)
    if(actor.role!=='owner')result=withoutFleetApproval(result)
    if(actor.staff){if(isApi)return json(result);return redirect('/app/staff')}
+   if(command==='diagnosis.recallAttach'&&!isApi)return redirect('/app/jobs/'+encodeURIComponent(result.jobId)+'#recalls')
    if(command.startsWith('woocommerce.')){if(isApi)return json(result);return redirect('/app/connectors')}
    if(command.startsWith('staff.')){if(isApi)return json(result);return redirect('/app/staff-access')}
    if(isApi){if(!human(actor)&&result&&typeof result==='object'&&'billing' in result){const {billing,...rest}=result;result=rest}return json(actor.role==='agent'?withoutSubletCosts(withoutInspectionSource(result)):result)}
@@ -670,6 +677,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    return page('Booking conflict',conflictPage(clashes,names,back),actor,status,{section:command==='job.book'?'customers':'jobs'})
   }
   if(status===404&&code==='not_found')return page('Page not found',notFound(),actor,404,{section:null,heading:false})
+  if(['RECALL_LOOKUP_FAILED','RECALL_NOT_FOUND'].includes(code)&&submitted?.input?.jobId){
+   const jobId=encodeURIComponent(String(submitted.input.jobId))
+   return page('Vehicle recall lookup',`<section class="card"><p role="alert">${e(error.message)}</p><p><a href="/app/jobs/${jobId}#recalls">Return to the repair order</a></p></section>`,actor,status,{section:'jobs'})
+  }
   if(error instanceof MalletError&&error.code==='QUALITY_BLOCKED'&&Array.isArray(error.details?.blockers)) {
    const jobId=error.details.jobId??submitted?.input?.jobId
    return page('Quality clearance needed',`<section class="card"><p>${e(error.message)}</p><ul>${error.details.blockers.map((b:any)=>`<li>${e(b.reason)}</li>`).join('')}</ul>${jobId?`<p><a href="/app/jobs/${encodeURIComponent(String(jobId))}#quality">Return to this repair’s quality checks</a></p>`:''}</section>`,actor,status,{section:'jobs'})

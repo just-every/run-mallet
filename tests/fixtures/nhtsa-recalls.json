@@ -1,0 +1,29 @@
+{
+  "matches": {
+    "Count": 2,
+    "Message": "Results returned successfully",
+    "results": [
+      {
+        "NHTSACampaignNumber": "18V629000",
+        "Component": "BACK OVER PREVENTION: SENSING SYSTEM: CAMERA",
+        "Summary": "The rearview camera image may not display.",
+        "ModelYear": "2018",
+        "Make": "HONDA",
+        "Model": "ACCORD"
+      },
+      {
+        "NHTSACampaignNumber": "23V158000",
+        "Component": "SEAT BELTS:FRONT:BUCKLE ASSEMBLY",
+        "Summary": "The front seat belt buckles may fail to latch.",
+        "ModelYear": "2018",
+        "Make": "HONDA",
+        "Model": "ACCORD"
+      }
+    ]
+  },
+  "empty": {
+    "Count": 0,
+    "Message": "Results returned successfully",
+    "results": []
+  }
+}

@@ -358,10 +358,11 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 *Tier:* Core · *Rules:* D-1, D-2, D-3 · *Register:* R-6
 
-**Requirement.** Open licensed OEM repair procedures, fluid specifications, technical service bulletins, recall references and maintenance schedules matched to VIN/engine through MOTOR, ALLDATA and ProDemand; show provenance and licensing restrictions. Recall completion requires an authorized repair record.
+**Requirement.** Open licensed OEM repair procedures, fluid specifications, technical service bulletins, recall references and maintenance schedules matched to VIN/engine through MOTOR, ALLDATA and ProDemand; show provenance and licensing restrictions. Recall completion requires an authorized repair record. On a vehicle repair order, staff can search the public NHTSA recall feed by model year, make and model. Label results as model-level matches and retain the selected campaign and source on the repair order.
 
 **Acceptance.**
 1. Look up the same VIN in each licensed connector, attach a cited procedure/TSB and recall reference to a job, and refuse a mismatched engine or expired entitlement.
+2. Look up possible recalls on a vehicle repair order and attach one selected NHTSA campaign. Reload the order and verify the campaign and its source. A successful search with zero results is distinguishable from a failed lookup.
 
 ### Estimates and customer authorization
 
@@ -2090,8 +2091,8 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 1 | 8 | 0 | 9 |
-| Target and push further | 22 | 80 | 59 | 161 |
-| All | 23 | 88 | 59 | 170 |
+| Target and push further | 22 | 81 | 58 | 161 |
+| All | 23 | 89 | 58 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2123,7 +2124,7 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | `DVI-004` | Inspection history comparison | target | done | `src/mallet/media/history.ts`; `src/mallet/media/validation.ts`; `src/mallet/media/browser-history.ts`; `src/mallet/ui/media.ts`; `migrations/core/0020_inspection_resolution.sql`; `tests/media.test.mjs`; `tests/inspection-history-browser.mjs` |  |
 | `QUALITY-001` | Completion tests and return clearance | target | partial | `src/mallet/quality.ts`; `src/mallet/ui/quality.ts`; `src/mallet/workshop.ts`; `tests/mallet.test.mjs`; `tests/support/quality-journey.mjs`; `tests/quality-browser.mjs`; `tests/support/portable-repair.mjs` | The native physical-quality sequence and independent sign-off are asserted. The agent’s own commitment decision under the company’s policy remains unasserted. |
 | `DIAG-002` | Specialist diagnostics connections | target | partial | `tests/mallet.test.mjs`; `tests/support/diagnostic-results-journey.mjs`; `tests/diagnostic-results-browser.mjs`; `docs/diagnostic-results.md` | Phonecheck result-file intake is asserted; vehicle scan-tool and Blackbelt360 adapters, complete source schemas and all provider result cases remain unbuilt or unproved. RL-104 governs privacy and separate action authority. |
-| `DIAG-003` | OEM service information and recall context | target | missing |  | No automotive technical-data, TSB, recall or maintenance-schedule integration. |
+| `DIAG-003` | OEM service information and recall context | target | partial | `tests/mallet.test.mjs` — DIAG-003; `tests/support/recall-journey.mjs` | The public NHTSA search and saved model-level campaign references are fixture-tested. Licensed VIN/engine matching, technical data and recall completion remain open. |
 | `EST-001` | Parts and labor pricing | target | done | `tests/mallet.test.mjs`; `tests/support/estimate-pricing-journey.mjs`; `tests/estimate-pricing-browser.mjs` |  |
 | `EST-002` | Canned jobs and pricing matrices | target | partial | `src/mallet/pricing.ts`; `src/mallet/inspections.ts`; `src/mallet/ui/pricing.ts`; `tests/mallet.test.mjs`; `tests/support/pricing-journey.mjs`; `tests/pricing-browser.mjs` | Not asserted in the old cited evidence: Package originates from an inspection finding. Asserted: Cost matrix prices the package; Override reason and actor are retained; Matrix edits preserve the full old estimate. |
 | `EST-003` | Customer approval and decline by link | target | done | `src/mallet/approval-links.ts`; `src/mallet/approval-door.ts`; `src/mallet/ui/approval.ts`; `migrations/core/0022_approval_links.sql`; `tests/support/approval-journey.mjs`; `tests/approval-browser.mjs` |  |
