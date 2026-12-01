@@ -58,6 +58,22 @@ export async function returnBrowser(){
    assert.ok(p.url().endsWith('/return'));await shot('return-09-'+method+'-tender')
    const handoverBefore=new Date().toISOString()
    await fill(form('flow.collect'),{collectorName:pickup.collectorName,delegateId:pickup.delegateId,comparisonId:pickup.comparisonId,readingId:pickup.readingId,identityEvidence:pickup.identityEvidence,warrantyAdvice:pickup.warrantyAdvice},'Record documented handover');const handoverAfter=new Date().toISOString(),copy=await p.locator('main').innerText();assert.ok(copy.includes('Tender recorded by staff; Mallet did not verify funds'));assert.equal(copy.includes('not cleared'),method==='check');await shot('return-10-'+method+'-handover')
+   if(method==='check'){
+    const receipt=await p.locator('#handover-receipt').innerHTML()
+    const payment=(await h.state()).records.payment.find(r=>r.invoiceId===manual.invoice.id)
+    await fill(form('tender.returnCheck'),{returnedOn:new Date().toISOString().slice(0,10),reason:'Bank declined the paper check'},'Record returned check')
+    assert.equal(new URL(p.url()).pathname,'/app/jobs/'+manual.job.id+'/return')
+    assert.equal(await p.locator('#handover-receipt').innerHTML(),receipt)
+    assert.match(await p.locator('main').innerText(),/Returned check.*Bank declined the paper check/)
+    assert.equal((await h.state()).records.checkReturn.find(r=>r.paymentId===payment.id).amountCents,payment.amountCents)
+    assert.equal(await form('flow.collect').count(),0)
+    await shot('return-15-returned-check')
+    const replacement=form('payment.record').filter({has:p.getByRole('button',{name:'Record tender evidence',exact:true})})
+    await fill(replacement,{method:'cash',reference:'replacement-check-cash',evidence:'Cash received for the reopened balance'},'Record tender evidence')
+    assert.match(await p.locator('main').innerText(),/Balance due \$0\.00/)
+    assert.equal(await p.locator('#handover-receipt').innerHTML(),receipt)
+    assert.equal(await form('payment.record').count(),0)
+   }
    if(method==='cash'){
     const state=await h.state(),saved=state.records.handover.find(r=>r.jobId===manual.job.id)
     assert.equal(saved.jobId,manual.job.id);assert.equal(saved.assetId,asset.id);assert.equal(saved.invoiceId,manual.invoice.id);assert.equal(saved.collectorName,'Cash pickup delegate')

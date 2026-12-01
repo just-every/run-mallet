@@ -2,7 +2,7 @@ import {openTermsRelease} from '../receivables'
 import {assetType,assetTypeName,requiresReturnReading} from '../asset-types'
 import {area,box,e,field,form,money,rows,select,when} from './common'
 import {flowRecord} from '../flow'
-import {checkReturnFor,handoverTender,invoiceBalance,isDirectCheckPayment} from '../payments'
+import {checkReturnConflict,checkReturnFor,handoverTender,invoiceBalance,isDirectCheckPayment} from '../payments'
 import {readings} from '../mileage'
 import {reviewPanel} from './reviews'
 import type {Row,State} from '../model'
@@ -23,6 +23,7 @@ export function checkReturnsPanel(s:State,invoice:Row,source:Record<string,strin
   const returned=checkReturnFor(s,p.id)
   const summary=`<p>${checkDescription(p)} · ${money(p.amountCents)}</p>`
   if(returned)return summary+`<p><strong>Returned check</strong> · ${e(returned.returnedOn)} · ${e(returned.reason)}. ${money(returned.amountCents)} reopened on this invoice.</p>`
+  if(checkReturnConflict(s,invoice,p))return summary+'<p>Reconcile the existing refund or issued credit before recording a return for this check.</p>'
   return summary+form('tender.returnCheck',
    field('Bank return date (UTC)','returnedOn','date','','required')+
    area('Reason for check return','reason','','required maxlength="2000"')+
@@ -30,26 +31,36 @@ export function checkReturnsPanel(s:State,invoice:Row,source:Record<string,strin
    'Record returned check',{jobId:invoice.jobId,invoiceId:invoice.id,paymentId:p.id,...source})
  }).join('')
 }
+function tenderForms(invoice:Row,outstandingCents:number){
+ const source={jobId:invoice.jobId,invoiceId:invoice.id,version:invoice.version,invoiceRevision:invoice.revision,returnTo:'return'}
+ const amount=field('Amount (USD)','amountUsd','number',outstandingCents/100,'required min="0.01" step="0.01"')
+ const reference=field('Unique tender reference','reference','text','','required maxlength="200"')
+ const manual=form('payment.record',amount+select('Tender','method',[['cash','Cash'],['other','Shop-defined other tender']])+reference+
+  area('Staff tender evidence; name shop-defined tender here','evidence','','required maxlength="2000"'),'Record tender evidence',source)
+ const check=form('payment.record',amount+
+  field('Check number','checkNumber','text','','required maxlength="100"')+
+  field('Payer on check','checkPayer','text','','required maxlength="200"')+
+  field('Bank on check','checkBank','text','','required maxlength="200"')+
+  field('Check date','checkDate','date','','required')+reference+
+  area('Staff check evidence','evidence','','required maxlength="2000"'),'Record paper check',{...source,method:'check'})
+ return box('Record staff tender',manual)+box('Record a paper check',check)
+}
 export function returnPage(s:any,job:any,actor:any){
  const invoice=rows(s,'invoice').find(i=>i.jobId===job.id),collection=flowRecord(s,job.id)?.collection,receipt=rows(s,'handover').find(r=>r.jobId===job.id)
  let body=(actor.role==='owner'?`<p><a href="/app/jobs/${e(job.id)}/storage">Storage & notices</a></p>`:'')+`<p><a href="/app/jobs/${e(job.id)}">Back to repair</a> · <a href="/app/jobs/${e(job.id)}/intake">Condition & custody checklists</a></p><p>Complete current quality clearance, ${requiresReturnReading(job.asset)?assetType(job.asset)==='equipment'?'record hours-out, and ': 'record mileage-out, and ':''}have the actual collector acknowledge every custody item. Customer-authorized delegates require retained evidence. Staff-recorded cash, check or other tender can permit release for the exact invoice revision; Mallet does not verify those funds. Stripe evidence is rechecked at handover.</p>`
  const checkReturns=actor.role==='owner'&&invoice?checkReturnsPanel(s,invoice):''
- if(receipt)return `<div class="narrow">${body}<p><a href="/app/handovers/${e(receipt.id)}/print">Print or save handover receipt</a></p>${handoverReceipt(receipt)}${checkReturns?box('Paper check history',checkReturns):''}${reviewPanel(s,job,actor)}</div>`
+ if(receipt){
+  const balance=invoice&&invoiceBalance(s,invoice)
+  const current=balance?.returnedCheckCents?box('Current invoice balance',`<p>Balance due ${money(balance.outstandingCents)}</p>`):''
+  const replacement=balance?.returnedCheckCents&&balance.outstandingCents?tenderForms(invoice,balance.outstandingCents):''
+  return `<div class="narrow">${body}<p><a href="/app/handovers/${e(receipt.id)}/print">Print or save handover receipt</a></p>${handoverReceipt(receipt)}${checkReturns?box('Paper check history',checkReturns):''}${current}${replacement}${reviewPanel(s,job,actor)}</div>`
+ }
  if(collection)return `<div class="narrow">${body}${box('Historical staff collection','<p>This earlier collection was recorded before documented handover shipped. No payment, key or identity verification is inferred from it.</p>')}</div>`
  if(!invoice||!['approved','exported'].includes(invoice.status))return `<div class="narrow">${body}${box('Invoice approval needed','<p>Complete the quality-cleared repair and approve its invoice before handover.</p>')}</div>`
  const balance=invoiceBalance(s,invoice),tender=handoverTender(s,invoice),delegates=rows(s,'returnDelegate').filter(d=>d.jobId===job.id&&!d.revoked),comparisons=rows(s,'intakeComparison').filter(r=>r.jobId===job.id).filter(r=>!rows(s,'intakeComparison').some(other=>other.intakeId===r.intakeId&&(other.n??0)>(r.n??0))),out=readings(s,job.assetId).filter(r=>r.jobId===job.id&&r.stage==='out'),overrides=rows(s,'returnOverride').filter(r=>r.jobId===job.id&&r.expiresAt>new Date().toISOString())
  body+=box('Payment & tender evidence',`<p>${e(invoice.number)} · total ${money(balance.totalCents)} · staff/provider recorded tender ${money(balance.paidCents)}</p><ul>${balance.payments.map((p:any)=>`<li>${money(p.amountCents)} · ${e(p.method)} · ${e(p.receipt?.label??p.label)}${p.check?' · '+checkDescription(p):''}${p.receipt?` · ${p.receipt.livemode?'Live':'Test'} mode · checked ${when(p.receipt.observedAt)}`:''}</li>`).join('')}</ul><p>Stripe receipts must name this invoice in metadata mallet_invoice_id. The shop configures its Stripe secret privately. This check reads processor evidence; it creates no charge or refund. Every collection relying on Stripe rechecks captured, unrefunded, undisputed USD funds. Production installations require live-mode receipts.</p>${form('payment.verifyStripe',field('Stripe payment intent ID','paymentIntentId','text','','required maxlength="200"'),'Check processor receipt',{jobId:job.id,invoiceId:invoice.id,version:invoice.version})}`)
- const tenderSource={jobId:job.id,invoiceId:invoice.id,version:invoice.version,invoiceRevision:invoice.revision,returnTo:'return'}
- const tenderAmount=field('Amount (USD)','amountUsd','number',balance.outstandingCents/100,'required min="0.01" step="0.01"')
- const tenderReference=field('Unique tender reference','reference','text','','required maxlength="200"')
- body+=box('Record staff tender',`<p>${e(tender.label)}. ${money(tender.recordedCents)} is allocated to this invoice revision.</p>${balance.outstandingCents?form('payment.record',tenderAmount+select('Tender','method',[['cash','Cash'],['other','Shop-defined other tender']])+tenderReference+area('Staff tender evidence; name shop-defined tender here','evidence','','required maxlength="2000"'),'Record tender evidence',tenderSource):''}`)
- if(balance.outstandingCents)body+=box('Record a paper check',form('payment.record',tenderAmount+
-  field('Check number','checkNumber','text','','required maxlength="100"')+
-  field('Payer on check','checkPayer','text','','required maxlength="200"')+
-  field('Bank on check','checkBank','text','','required maxlength="200"')+
-  field('Check date','checkDate','date','','required')+tenderReference+
-  area('Staff check evidence','evidence','','required maxlength="2000"'),
- 'Record paper check',{...tenderSource,method:'check'}))
+ body+=`<p>${e(tender.label)}. ${money(tender.recordedCents)} is allocated to this invoice revision.</p>`
+ if(balance.outstandingCents)body+=tenderForms(invoice,balance.outstandingCents)
  if(checkReturns)body+=box('Paper check history',checkReturns)
  body+=box('Customer delegate authority',form('return.delegate',field('Customer granting authority','customerName','text',job.asset.customerName,'required')+field('Authorized delegate','delegateName','text','','required')+area('Customer authorization evidence','evidence','','required maxlength="2000"')+'<label><input type="checkbox" name="consent" value="yes" required> The customer explicitly authorized this delegate for this repair.</label>','Record delegate authority',{jobId:job.id,version:job.version})+delegates.map(d=>`<p>${e(d.delegateName)} · ${e(d.customerName)} · ${e(d.evidence)}</p>${form('return.revokeDelegate',field('Revocation reason','reason','text','','required'),'Revoke delegate authority',{jobId:job.id,version:job.version,delegateId:d.id,delegateVersion:d.version})}`).join(''))
  if(actor.role==='owner')body+=box('Owner unpaid-release exception',`<p>An exception permits release without verified settlement. It never records payment and expires after 24 hours. Release may end the shop’s possessory lien.</p>${form('return.override',area('Explicit unpaid-release reason','reason','','required maxlength="2000"'),'Permit unpaid release',{jobId:job.id,version:job.version})}`)

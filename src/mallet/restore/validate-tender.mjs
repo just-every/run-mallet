@@ -84,17 +84,19 @@ export async function validateTender({db,records,get,each}){
   }
  }
  for await(const returned of each('checkReturn')){
-  const payment=await get('payment',returned.paymentId)
-  insist(payment.method==='check'&&payment.verified===false&&!payment.depositId&&payment.invoiceId===returned.invoiceId&&payment.jobId===returned.jobId&&payment.invoiceRevision===returned.invoiceRevision&&payment.amountCents===returned.amountCents,'check_return_source')
+  const payment=await get('payment',returned.paymentId),invoice=await get('invoice',returned.invoiceId)
+  insist(payment.method==='check'&&payment.verified===false&&!payment.depositId&&payment.invoiceId===invoice.id&&payment.jobId===returned.jobId&&payment.invoiceRevision===returned.invoiceRevision&&payment.invoiceRevision===invoice.revision&&payment.invoiceTotalCents===invoice.totals.totalCents&&payment.amountCents===returned.amountCents,'check_return_source')
   insist(returned.version===1&&actor(returned.by,['owner'])&&text(returned.reason,2000)&&date(returned.returnedOn)&&Number.isFinite(Date.parse(returned.at))&&Number.isFinite(Date.parse(payment.at))&&payment.at<=returned.at&&payment.at.slice(0,10)<=returned.returnedOn&&returned.returnedOn<=returned.at.slice(0,10),'check_return_evidence')
   const refunds=await aggregate('refund','paymentId',payment.id,"json_extract(value,'$.amountCents')")
   const basis=await db.prepare(`SELECT 1 FROM ${records} b,json_each(b.value,'$.allocations') a WHERE b.kind='taxCreditBasis' AND json_extract(a.value,'$.paymentId')=? LIMIT 1`).bind(payment.id).first()
   insist(!refunds&&!basis,'check_return_conflict')
+  const lateClearance=await db.prepare(`SELECT 1 FROM ${records} WHERE kind='tenderClearance' AND json_extract(value,'$.sourceKind')='payment' AND json_extract(value,'$.sourceId')=? AND json_extract(value,'$.at')>? LIMIT 1`).bind(payment.id,returned.at).first()
+  insist(!lateClearance,'check_return_clearance')
  }
  for await(const invoice of each('invoice')){
   const paid=await aggregate('payment','invoiceId',invoice.id,"json_extract(value,'$.amountCents')")
   const credits=await aggregate('creditNote','invoiceId',invoice.id,"json_extract(value,'$.totals.totalCents')")
   const returned=await aggregate('checkReturn','invoiceId',invoice.id,"json_extract(value,'$.amountCents')")
-  insist(paid-returned<=invoice.totals.totalCents&&credits<=paid,'invoice_allocation')
+  insist(paid-returned<=invoice.totals.totalCents&&credits<=paid-returned,'invoice_allocation')
  }
 }

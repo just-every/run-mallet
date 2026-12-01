@@ -23,6 +23,12 @@ export function handoverTender(s:State,invoice:Row){
  const balance=invoiceBalance(s,invoice),recordedCents=Math.max(0,Math.min(payments.reduce((n,p)=>n+p.amountCents-rows(s,'refund').filter(r=>r.paymentId===p.id&&(r.redirect?.status??r.status)==='refunded').reduce((sum,r)=>sum+r.amountCents,0),0),balance.paidCents))
  return {recordedCents,payments,label:'Tender recorded by staff; Mallet did not verify funds'+(payments.some(p=>p.method==='check')?'; check not cleared':'')}
 }
+export function checkReturnConflict(s:State,invoice:Row,payment:Row){
+ if(rows(s,'refund').some(r=>r.paymentId===payment.id)||rows(s,'taxCreditBasis').some(b=>b.allocations.some((a:any)=>a.paymentId===payment.id)))return true
+ const balance=invoiceBalance(s,invoice)
+ const remaining=balance.payments.reduce((sum,p)=>sum+p.amountCents,0)-balance.returnedCheckCents-payment.amountCents
+ return remaining<balance.creditedCents
+}
 function recordCheckReturn(c:Context,p:any){
  if(c.actor.role!=='owner')fail('FORBIDDEN','Only the current owner records a returned check.',null,403)
  const invoice=find(c.s,'invoice',p.invoiceId),payment=find(c.s,'payment',p.paymentId)
@@ -34,7 +40,7 @@ function recordCheckReturn(c:Context,p:any){
   if(prior.returnedOn===returnedOn&&prior.reason===reason)return prior
   fail('CHECK_RETURN_REPLAY','A return is already recorded for this original check.')
  }
- if(rows(c.s,'refund').some(r=>r.paymentId===payment.id)||rows(c.s,'taxCreditBasis').some(b=>b.allocations.some((a:any)=>a.paymentId===payment.id)))fail('CHECK_RETURN_CONFLICT','This payment already has a related refund or reviewed credit. Reconcile that record before reversing the check.')
+ if(checkReturnConflict(c.s,invoice,payment))fail('CHECK_RETURN_CONFLICT','This check has a linked refund or credit, or its return would leave issued credit without enough tender. Reconcile the credit and payment first.')
  const row=put(c.s,'checkReturn',{jobId:invoice.jobId,invoiceId:invoice.id,invoiceRevision:invoice.revision,paymentId:payment.id,amountCents:payment.amountCents,returnedOn,reason,by:who(c),at:c.now})
  event(c,'tender.returnCheck',invoice.jobId,row.id,{paymentId:payment.id,amountCents:row.amountCents})
  return row

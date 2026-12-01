@@ -431,6 +431,13 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    else if(['purchase.compare','purchase.submit','purchase.reconcile','purchase.cancel','purchase.rejectSubstitution'].includes(command))result=await supplierDoor(env,actor,auth.authority,command,input)
    else if(command==='refund.submit'||command==='refund.reconcile')result=await refundDoor(env,actor,auth.authority,command,input)
    else if(command==='payment.verifyStripe')result=await verifyStripePayment(env,actor,auth.authority,input)
+   else if(command==='tender.returnCheck'){
+    try{result=await execute(env.DB,actor,command,input,auth.authority)}
+    catch(error){
+     if(!(error instanceof MalletError)||error.code!=='CONCURRENT_CHANGE')throw error
+     result=await execute(env.DB,actor,command,input,auth.authority)
+    }
+   }
    else if(command==='flow.collect'){if(input.termsAssignmentId)auth.authority=requireStepUp(auth);const checked=await collectionInput(env,actor,input,auth.authority);result=await execute(env.DB,actor as any,command,checked.input,checked.authority);await purgeIntakeSecrets(env,'job_id=?',[input.jobId])}
    else if(['intake.secretStore','intake.secretReveal','intake.secretEnd','intake.secretEraseCustomer'].includes(command))result=await intakeSecret(env,actor,auth.authority,command,input)
    else if(command.startsWith('statusNotice.'))result=await statusNoticeCommand(env,actor,auth.authority,command,input)
@@ -491,7 +498,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command.startsWith('intake.'))return redirect(`/app/jobs/${e(input.jobId)}/intake`)
    if(command.startsWith('storage.'))return redirect(command==='storage.rule'?'/app/settings/storage':'/app/jobs/'+encodeURIComponent(String(input.jobId))+'/storage')
    if(command.startsWith('return.')||command==='payment.verifyStripe'||command==='flow.collect')return redirect(`/app/jobs/${e(input.jobId)}/return`)
-   if(command==='payment.record'&&input.returnTo==='return')return redirect(`/app/jobs/${e(input.jobId)}/return`)
+   if(command==='payment.record'&&input.returnTo==='return')return redirect(`/app/jobs/${encodeURIComponent(result.jobId)}/return`)
    if(command.startsWith('declineReview.'))return redirect('/app/jobs/'+encodeURIComponent(String(input.jobId))+'/declined-review')
    if(command.startsWith('coverage.'))return redirect('/app/jobs/'+encodeURIComponent(String(input.jobId))+'/coverage')
    if(command.startsWith('warranty.')||command==='payment.record')return redirect(`/app/jobs/${e(command==='warranty.open'?result.jobId:input.jobId)}/warranty`)
@@ -667,6 +674,13 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(isApi)return json({error:code,message:known?error.message:'The operation failed.',details:error instanceof MalletError?error.details:undefined},status)
   if(code==='second_factor_required'||code==='step_up_required') {
    // A person is taken to confirm, then returns to the page they were on to repeat the action.
+   if(!submitted&&path==='/app/actions'&&request.method==='POST'){
+    try{
+     originGuard(request,env)
+     const fields=await nativeForm(request)
+     if(fields.get('command')==='tender.returnCheck')submitted={command:'tender.returnCheck',input:Object.fromEntries(fields)}
+    }catch{/* Without a usable same-origin form the security page returns to the app. */}
+   }
    const input=submitted?.input??{},back=request.method==='GET'?path+url.search:String(submitted?.command).startsWith('ar.')?'/app/receivables?'+new URLSearchParams({accountId:String(input.accountId??'')}):submitted?.command==='tender.returnCheck'?checkReturnLocation(input):submitted?.command==='tender.clearance'?'/app/tax/filing':String(submitted?.command).startsWith('deposit.')?'/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}):typeof input.jobId==='string'?'/app/jobs/'+encodeURIComponent(input.jobId):retentionCommands.includes(String(submitted?.command))?'/app/retention':String(submitted?.command).startsWith('agent.')?'/app/data':submitted?.command==='asset.erase'?'/app/customers':'/app'
    return redirect('/app/security?'+(code==='step_up_required'?'stepUp=1&':'')+'returnTo='+encodeURIComponent(back))
   }
