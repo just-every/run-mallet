@@ -148,7 +148,7 @@ export const tax: Handler = (c, command, p) => {
 }
 
 /** Upgrade restored archives too, without repricing a single historical amount. */
-export function migrateSalesTax(s: State): void {
+export function migrateSalesTax(s: State, { includePendingPolicy = true } = {}): void {
   function visit(value: any): void {
     if (!value || typeof value !== 'object') return
     if (Array.isArray(value)) { for (const item of value) visit(item); return }
@@ -173,5 +173,5 @@ export function migrateSalesTax(s: State): void {
       }
     }
   }
-  if (!rows(s, 'taxSettings').some(row => row.id === settingsId)) rows(s, 'taxSettings').push({ id: settingsId, version: 1, currency: 'USD', ratePercent: null, rateMillionths: null, partsTaxable: true, laborTaxable: false })
+  if (includePendingPolicy && !rows(s, 'taxSettings').some(row => row.id === settingsId)) rows(s, 'taxSettings').push({ id: settingsId, version: 1, currency: 'USD', ratePercent: null, rateMillionths: null, partsTaxable: true, laborTaxable: false })
 }

@@ -2260,7 +2260,7 @@
       "executable": false
     },
     "src/mallet/model.ts": {
-      "sha256": "36fc2335d480acb1040d5fa3d8b4478a6ca3c3e3693b00b03290f7ed8d096600",
+      "sha256": "068d3173c750852b79ff6c2e2f24452055d4cfa98c75a985a87b7975c05ecbe0",
       "executable": false
     },
     "src/mallet/money.ts": {
@@ -2828,7 +2828,7 @@
       "executable": false
     },
     "src/mallet/tax.ts": {
-      "sha256": "5515110d88b89dce14c01db803a90072583dc3c5c900c79ebcd025cb899692af",
+      "sha256": "b6b6a39bbc8d09283de4ce50f5e9357cadef3f30006d88680c7b1ef90b7cf4a1",
       "executable": false
     },
     "src/mallet/tender-clearance.ts": {
@@ -5836,7 +5836,7 @@
       "executable": false
     },
     "tests/sales-tax.test.mjs": {
-      "sha256": "5b14c4a2912ae262968451103b115bb26514f47c974790f0a594eefc992378e0",
+      "sha256": "fd3313d84fbdb867e0ec02fec6129aac4ee88ec69566701f71f543c8140336d6",
       "executable": false
     },
     "tests/search-browser.mjs": {

@@ -20,7 +20,10 @@ test('shop setup, taxability, frozen Dana invoice and USD CSV use per-line sales
  const board=await h.request('/app')
  assert.equal(board.status,200)
  assert.match(await board.text(),/href="\/app\/tax"/)
- assert.equal((await h.state()).records.taxSettings?.find(row=>row.id==='shop-tax')?.ratePercent??null,null)
+ const emptyShop=(await h.state()).records
+ assert.equal(emptyShop.taxSettings?.find(row=>row.id==='shop-tax')?.ratePercent??null,null)
+ await h.cron(Date.now())
+ assert.deepEqual((await h.state()).records,emptyShop,'Scheduled work leaves a fresh shop empty with tax policy pending')
  const {job}=await booking(h)
  assert.equal((await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:danaLines},{status:409})).error,'TAX_NOT_CONFIGURED')
  assert.equal((await h.state()).records.estimate,undefined)
