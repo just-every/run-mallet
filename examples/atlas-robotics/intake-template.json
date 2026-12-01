@@ -1,0 +1,14 @@
+{
+  "name": "Atlas Robotics – warehouse robot service intake",
+  "kind": "device",
+  "fields": [
+    {
+      "key": "isolation_contact",
+      "label": "Warehouse contact for battery isolation and handoff",
+      "required": true
+    }
+  ],
+  "diagnosticFeeCents": 0,
+  "storageTerms": "Atlas will hold the robot in its Berlin service area and coordinate collection with the named warehouse contact.",
+  "teardownTerms": "This intake covers initial diagnosis under the support agreement. Atlas will ask before carrying out battery or drive assembly work."
+}

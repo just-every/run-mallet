@@ -14,7 +14,13 @@ Members cannot approve prices or export invoices.
 
 ## Invite your team
 
-Invitations use Base's sign-in service, which Mallet includes. With an owner or admin session, in the same browser:
+Open **People** from the workshop navigation and choose **Invite a teammate**. Choose **Member** for an assigned-job technician. The owner can also invite admins. The member picks up the invitation through their email when the installation has a configured sender. The People page shows invited and active accounts.
+
+For local development, invite a synthetic address such as `nina@example.test`. Dev suppresses email. From the same checkout run `rer dev --as nina@example.test` and open its private opening link in a separate browser profile or context. It creates a real local session for that invitation. Keep the owner and member browser contexts separate since signing in replaces the session in a given context. Use `rer dev --as owner` to open the owner session again. Keep both links private.
+
+Before handing over access, sign in as the member and check that their assigned job appears in **Repair orders**, an unassigned job is unavailable, and that price approval and workshop exports are refused. A recovered installation needs fresh invitations. Historic assignments retain their old operator IDs. An owner can use the takeover action on the affected repair where supported, or assign fresh bookings to the new accounts. See [recovery](/docs/operations#recover-the-pre-update-shop-in-a-fresh-checkout).
+
+The same operations are available through Base's authenticated routes:
 
 | Request | What it does |
 | --- | --- |

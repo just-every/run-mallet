@@ -30,6 +30,10 @@ The owner guides live in [`docs/`](docs/) as Markdown, listed in [`docs/site.jso
 
 `rer build --site` builds Mallet's public run site into `dist/site`: the homepage, the Run page at `/run` and those docs at `/docs`, as static pages with no script on the homepage and nothing loaded from another origin. `rer dev` also serves it, printed as `RER_SITE`. Its source is `src/site/`; the domain it publishes to is in `deploy-site.json`, and `.github/workflows/run-site.yml` deploys it only when the repository variable `RUN_SITE_DEPLOY` is `true`. The run site is live at [https://run-mallet.com](https://run-mallet.com), and its run page is [https://run-mallet.com/run](https://run-mallet.com/run) (public). The same page from a local checkout is the local `/run` page on the `RER_SITE` address printed by `rer dev` (this computer only).
 
+## Adapt Mallet and keep it up to date
+
+The [Atlas Robotics example](examples/atlas-robotics/) uses setup branding, a versioned customer intake template and an optional searchable register field. Put the company's configuration on its own branch. Use [Backups, updates and recovery](docs/operations.md#update-a-copy-with-business-changes) to rehearse merging a seed release and updating an existing database.
+
 ## Complete a repair
 
 1. In the workshop, use **Add a customer's asset**. Enter the customer, vehicle/device label and unique plate, VIN or serial. Open the saved asset.
@@ -47,7 +51,7 @@ The invoice file is a generic Mallet CSV: unit, subtotal, sales tax and total co
 
 Owners and admins manage jobs and approve estimates, dispatch plans and invoices. Members see their assigned jobs and record their authorized work, quality results, corrective-work evidence and technician sign-off. A different owner/admin makes the independent quality decision; agents cannot record or sign quality checks. Members cannot approve prices or export invoices. Only the owner can restore backups or erase assets.
 
-People management uses Base's authenticated routes. Read the current operator list at `GET /auth/operators`; invite with `POST /auth/invite` and `{email,displayName,role:"member"}` (or `"admin"`). Change access through `POST /auth/operator/role` with `{operatorId,role}` and `POST /auth/operator/status` with `{operatorId,status:"active"}` or `"inactive"`. These require an authorized native session and Base's CSRF checks: use the app's exact origin, send its session cookie and the matching `Origin` header on mutations. Operator role limits still apply; a bearer agent key cannot manage people. See the [Base auth contract](src/modules/operator-auth/README.md#http-contract). Hosted invitations need configured mail; development suppresses delivery.
+Open **People** in the app to invite a teammate and see their role and status. For automation, use Base's authenticated routes. Read the current operator list at `GET /auth/operators`; invite with `POST /auth/invite` and `{email,displayName,role:"member"}` (or `"admin"`). Change access through `POST /auth/operator/role` with `{operatorId,role}` and `POST /auth/operator/status` with `{operatorId,status:"active"}` or `"inactive"`. These require an authorized native session and Base's CSRF checks: use the app's exact origin, send its session cookie and the matching `Origin` header on mutations. Operator role limits still apply; a bearer agent key cannot manage people. See the [Base auth contract](src/modules/operator-auth/README.md#http-contract). Hosted invitations need configured mail. For a local member walkthrough, use a separate browser context and the documented local sign-in. [Invite your team](docs/people-and-agents.md#invite-your-team)
 
 In **Data & access** (`/app/data`), create a labelled preparation key and copy it once to your agent's private environment. Keys expire after 30 days and can be revoked there. An agent may read workshop state and prepare estimates, estimate revisions, dispatch proposals and invoice drafts. A person must decide them. Agents cannot share or authorize estimates, approve, record work, export, import, restore or erase. [docs/agent-commands.md](docs/agent-commands.md) gives payloads, versions and access boundaries.
 
@@ -62,7 +66,7 @@ rer dev --stop
 rer export --output exports/workshop.rer
 ```
 
-Keep the archive private. A browser download lands outside the checkout and readable by other users, but `rer import` accepts only a regular file you own with mode 0600, addressed by a path inside the checkout. Move the download into `exports/` and make it private first:
+Keep the archive private. The owner can also download the full asset register CSV from **Customers**. For a complete data handoff, use the workshop archive. A browser download can inherit broader permissions. For a CLI restore, `rer import` accepts only a regular file you own with mode 0600, addressed by a path inside the checkout. Move the download into `exports/` and make it private first:
 
 ```sh
 mkdir -p exports

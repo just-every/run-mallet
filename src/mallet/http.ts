@@ -134,14 +134,14 @@ import {inspectionFormInput} from './ui/inspections'
 import {inspectionRecordInput,inspectionPhotos} from './inspection-photo'
 import {withoutInspectionSource,withoutInspections} from './inspection-visibility'
 import type { Bindings } from '../auth.server'
-import { runtimeBindings } from '../auth.server'
+import { operatorAuth, runtimeBindings } from '../auth.server'
 import {boundedJson} from '@runeditrun/rer/modules/portability/http'
 import {MAX_LINE_BYTES} from '@runeditrun/rer/modules/portability/format'
 import { createPortability } from '@runeditrun/rer/modules/portability'
 import policy from './archive-policy.mjs'
 import {identity,originGuard,human,agentKey,HttpError,type Actor} from './auth'
 import {execute,load,MalletError,type State} from './model'
-import {assetHistoryCsv} from './workshop'
+import {assetHistoryCsv,assetRegisterCsv} from './workshop'
 import {catalogue} from './pier'
 import {mediaResponse} from './media/http'
 import {uploadScope} from './media/service'
@@ -159,7 +159,7 @@ import {repair,waiting} from './ui/repair'
 import {qualityFormInput} from './ui/quality'
 import {jobPage} from './ui/job'
 import {taxPage,taxNotice,taxPolicyLink,invoiceTotals,lineTax} from './ui/tax'
-import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
+import {moveIn,importPreview,importJournal,dataPage,peoplePage} from './ui/data'
 import * as imports from './imports/index'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
@@ -337,6 +337,18 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const view=staffState(await load(env.DB),actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view),actor,200,{section:'data'}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
   if(path==='/app/settings/assistants'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Assistant settings',assistantsPage(await load(env.DB),new Set((await env.DB.prepare('SELECT grant_id FROM mallet_assistant_keys').all<{grant_id:string}>()).results.map(k=>k.grant_id))),actor,200,{section:'data'})}
   if(path==='/app/staff-access'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Staff roles & limits',await staffSettings(env.DB),actor,200,{section:'data'})}
+  if(path==='/app/people'){
+   if(!human(actor))throw new HttpError(403,'manager_required')
+   const native=await operatorAuth(env)
+   if(request.method==='POST'){
+    const input=await nativeForm(request),role=input.get('role')
+    if(role!=='member'&&role!=='admin')throw new HttpError(400,'invalid_role')
+    await native.invite(request,{email:String(input.get('email')??''),displayName:String(input.get('displayName')??''),role,returnTo:'/app'})
+    return redirect('/app/people?invited=1')
+   }
+   if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
+   return page('People',peoplePage(actor,await native.listOperators(request),url.searchParams.get('invited')==='1',env.AUTH_LOCAL==='true'||env.RER_DEMO==='1'),actor,200,{section:'people'})
+  }
   if(path==='/api/mallet/woocommerce'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');if(request.method!=='GET')throw new HttpError(405,'method_not_allowed');return json(await wooView(env))}
   if(['/app/audit','/api/mallet/audit'].includes(path)){
    if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
@@ -543,6 +555,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const patternMatch=path.match(/^\/api\/mallet\/warranty-patterns\/([^/]+)$/)
   if(patternMatch){if(!human(actor))throw new HttpError(403,'manager_required');return json(warrantyPacket(state,patternMatch[1]))}
   if(path==='/api/mallet/state')return json({actor,...state})
+  if(path==='/api/mallet/assets.csv'){
+   if(actor.role!=='owner')throw new HttpError(403,'owner_required')
+   return csv(assetRegisterCsv(state),'mallet-asset-register')
+  }
   if(path==='/api/mallet/board')return json(repairBoard(state,new Date().toISOString(),boardFilter(url.searchParams)))
   const invoicePage=path.match(/^\/app\/invoices\/([^/]+)$/)
   if(invoicePage){if(actor.role!=='owner')throw new HttpError(403,'owner_required');const invoice=rows(state,'invoice').find(i=>i.id===invoicePage[1]);if(!invoice||invoice.status==='draft')throw new HttpError(404,'not_found');return page('Issued invoices',invoiceDocumentsPage(state,invoice),actor,200,{section:'jobs'})}
@@ -613,7 +629,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(path==='/app/time'){if(actor.role==='agent')throw new HttpError(403,'staff_required');return page('Time & attendance',`<div class="narrow">${timePanel(state,actor,(await operators(env.DB)).names)}</div>`,actor,200,frame('jobs'))}
   if(path==='/app/check-ins'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Counter & after-hours check-ins',checkInQueuePage(state,(await operators(env.DB)).list,actor),actor,200,frame('jobs'))}
   if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
-  if(path==='/app/customers')return page('Customers',customers(state,actor,url.searchParams.get('type')??'vehicle'),actor,200,frame('customers',{subtitle:'Every customer’s asset and its visits.'}))
+  if(path==='/app/customers')return page('Customers',customers(state,actor,url.searchParams.get('type')??'vehicle',(url.searchParams.get('q')??'').trim().slice(0,200)),actor,200,frame('customers',{subtitle:actor.role==='member'?'Assets on your repair orders.':'Every customer’s asset and its visits.'}))
   if(path==='/app/approvals')return page('Approvals',(human(actor)?chasePage(state):'')+approvals(state),actor,200,frame('approvals',{subtitle:'Every price, dispatch plan and invoice a person approved, at its exact revision.'}))
   if(path==='/app/tax/custody'||path==='/api/mallet/tax/report'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return path.startsWith('/api/')?json(jurisdictionReport(state)):page('Tax certificates & invoice report',taxCustodyPage(state),actor,200,frame('tax'))}
   if(path==='/app/tax'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Shop sales tax',`<div class="narrow">${taxPage(state,url.searchParams.has('saved'))}</div>`,actor,200,frame('tax',{subtitle:'The sales tax rate Mallet applies to new estimates, in USD.'}))}

@@ -1,14 +1,14 @@
-Your workshop lives with you, so the backups are yours too. Mallet makes one file that holds the whole workshop, and restores it into a fresh installation on any computer.
+A Mallet workshop archive holds portable product data and restores it into a fresh installation on another computer. For a spreadsheet copy of your current register, open **Customers → Download full asset register CSV** as owner. It includes every asset, regardless of the current search, with IDs, contact details, specifications, current service location and visit counts. For full history and original documents and media, keep the workshop archive.
 
 ## What a backup holds
 
-A backup holds your workshop records: assets, jobs, estimates and their frozen approvals, authorizations, recorded work, invoices and their saved CSVs, the original files from any move-in, and private inspection findings, original/shared photo and video bytes, provenance and resumable upload chunks. It leaves out sign-in identities, sessions, agent keys and private settings: the installation you restore into has its own owner and its own keys.
+A backup holds your workshop records: assets, jobs, estimates and their frozen approvals, authorizations, recorded work, invoices and their saved CSVs, the original files from any move-in, and private inspection findings, original/shared photo and video bytes, provenance and resumable upload chunks. It leaves out sign-in identities, sessions, agent keys, customer access links, private settings and temporary unlock material. For an adapted installation, retain the exact source commit and business configuration alongside the private archive. Published intake templates are workshop records. Source settings like the brand and the register field label come from the checkout. [Recovery inventory and steps](/docs/operations#recover-the-pre-update-shop-in-a-fresh-checkout)
 
 Keep backups private. They contain your customers' names and contact details.
 
 ## Download a backup
 
-The owner can download one at any time from **Data & access**: press **Download workshop backup**. You get `workshop.rer`. Your browser saves it outside the `run-mallet` folder, readable by other users. Before you can import it, move it into the folder's `exports/` directory and make it private:
+The owner can download one at any time from **Data & access**: press **Download workshop backup**. You get `workshop.rer`. Your browser chooses where to save it and may use broader file permissions. Before you can import it, move it into the folder's `exports/` directory and make it private:
 
 ```sh
 mkdir -p exports
@@ -27,18 +27,19 @@ rer export --output exports/workshop.rer
 
 Restore goes into an empty installation, so nothing already there is overwritten.
 
-1. On the new computer, get Mallet with the one line in [Get started](/docs/getting-started), `npx -y @runeditrun/rer dev just-every/run-mallet`.
-2. That line starts Mallet: finish setup as the new owner, then stop it with `rer dev --stop`.
-3. Import the backup and start again:
+1. Obtain a fresh checkout at the saved source revision, including business settings. Keep the original installation available.
+2. Run `rer install` in the destination. Put the archive and the latest trusted archive to use as its erasure journal in `exports/`, both with mode 0600.
+3. Import, set up the destination owner and start the app:
 
 ```sh
-rer import --input exports/workshop.rer --yes
+rer import --input exports/workshop.rer --journal exports/latest-journal.rer --yes
+rer setup
 rer dev
 ```
 
 `rer import` has two path rules. The file must be a regular file you own with mode 0600, or it stops with `Input must be an owned regular private file (0600)`. Use paths inside the `run-mallet` folder, such as `exports/workshop.rer`, for `--input` and `--journal`: an absolute `--journal`, or any path containing `..`, stops with `Path must be a contained checkout path without traversal`, which does not say which argument it means.
 
-Mallet refuses to import into an installation that already has workshop records. Moved-in records stay usable by the new owner, including their journals and undo.
+Mallet refuses to import into an installation that already has workshop records. After setup, confirm the new owner at `/setup`. Compare a re-export of the register and check representative jobs, approvals, saved invoices, intake receipts and retained originals. Moved-in records stay usable by the new owner, including their journals and undo. Recreate user access and provider connections separately.
 
 ## Erase an unused vehicle
 
@@ -48,7 +49,7 @@ A vehicle with visits keeps its service and financial history.
 
 ## Backups made before an erasure
 
-An older backup still contains what you erased, so Mallet will not restore it. After erasing, download a fresh backup and restore from that one: it holds everything the workshop kept, without the erased asset.
+An older backup still contains what you erased. Mallet refuses it when the destination has evidence of a later erasure. After erasing, download a fresh backup and restore from that one: it holds everything the workshop kept, without the erased asset.
 
 If you try the older backup with the later one as its erasure journal, the import stops and restores nothing:
 

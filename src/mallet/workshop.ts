@@ -9,6 +9,9 @@ import { approval, bump, event, expectVersion, fail, find, put, rows, selfApprov
 import { assertQualityReady } from './quality'
 import { quantity } from './money'
 import { authorizedCap, estimateForWork } from './supplement-scope'
+import registerSettings from './register-settings.json'
+
+export const serviceLocationLabel = registerSettings.serviceLocationLabel.trim()
 
 export function instant(value: unknown, label: string) {
   const raw = text(value, label, 40)
@@ -40,7 +43,10 @@ export function openJob(c: Context, p: any) {
 function assetFields(p: any, previous?: Row) {
   const customerEmail = text(p.customerEmail, 'customerEmail', 254, true)
   if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) fail('INPUT', 'Provide a valid customer email.', null, 400)
-  return { customerName: text(p.customerName, 'customerName'), customerEmail, label: text(p.label, 'label'), identifier: text(p.identifier, 'identifier', 100), ...typedAssetFields(p,previous) }
+  const serviceLocation = p.serviceLocation === undefined
+    ? previous?.serviceLocation
+    : text(p.serviceLocation, 'service location', 200, true)
+  return { customerName: text(p.customerName, 'customerName'), customerEmail, label: text(p.label, 'label'), identifier: text(p.identifier, 'identifier', 100), ...typedAssetFields(p,previous), ...(serviceLocation !== undefined ? {serviceLocation} : {}) }
 }
 export const workshop: Handler = (c, command, p) => {
   switch (command) {
@@ -136,7 +142,24 @@ export function assetHistory(s: State, assetId: string) {
   return { asset, jobs, estimates: rows(s, 'estimate').filter(e => ids.has(e.jobId)), invoices: rows(s, 'invoice').filter(i => ids.has(i.jobId)), events: rows(s, 'event').filter(e => e.assetId === asset.id || ids.has(e.jobId)).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id)) }
 }
 const csvCell = (value: unknown) => { const raw = String(value ?? ''), safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return `"${safe.replace(/"/g, '""')}"` }
+const csvRows = (data: unknown[][]) => data.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
+
+export function assetRegister(s: State, query = '') {
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  return rows(s, 'asset').filter(asset => {
+    const searchable = [asset.customerName, asset.customerEmail, asset.label, asset.identifier, asset.serviceLocation].join(' ').toLowerCase()
+    return terms.every(term => searchable.includes(term))
+  }).sort((a, b) => a.customerName.localeCompare(b.customerName) || a.label.localeCompare(b.label) || a.id.localeCompare(b.id))
+}
+
+export function assetRegisterCsv(s: State) {
+  return csvRows([
+    ['Asset ID', 'Customer', 'Email', 'Asset', 'Identifier', 'Type', 'Specifications (JSON)', 'Service location', 'Visits'],
+    ...assetRegister(s).map(a => [a.id, a.customerName, a.customerEmail, a.label, a.identifier, a.assetType, JSON.stringify(a.specifications ?? {}), a.serviceLocation, a.visits?.length ?? 0]),
+  ])
+}
+
 export function assetHistoryCsv(s: State, assetId: string) {
   const history = assetHistory(s, assetId)
-  return [['When', 'Asset', 'Identifier', 'Job', 'Event', 'Actor', 'Details'], ...history.events.map(e => [e.at, history.asset.label, history.asset.identifier, e.jobId ?? '', e.kind, e.actor.name, JSON.stringify(e.data)])].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
+  return csvRows([['When', 'Asset', 'Identifier', 'Job', 'Event', 'Actor', 'Details'], ...history.events.map(e => [e.at, history.asset.label, history.asset.identifier, e.jobId ?? '', e.kind, e.actor.name, JSON.stringify(e.data)])])
 }

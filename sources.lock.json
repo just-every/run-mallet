@@ -580,7 +580,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "c979880374b169b87f36ae9bb848c580acf2fd1ee59d31ea81b18e3e5e412fd6",
+      "sha256": "20b84c212db23a961533cc361d2d96dd6f62e536c4e7c3bd7133b673bdf5ae55",
       "executable": false
     },
     "base-copies.json": {
@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df62e4f32b429fc9d7f988245fb94045b0ff8db90090c50b6ad73aeae26c9d8f",
+      "sha256": "0c9df8d14ed0dae44c3e31cab08812dda8012b66200c6e848a52c6d708d36e48",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -696,11 +696,11 @@
       "executable": false
     },
     "docs/operations.md": {
-      "sha256": "df7278e90cc83232989dea3fac01909f97fea5eec6e9c4089dca32b5844c2d46",
+      "sha256": "2a4244708c1cf612013934e1fe918a453040e4bc478c773e90266b0b0db94437",
       "executable": false
     },
     "docs/people-and-agents.md": {
-      "sha256": "7fbd711d79e49af54beddd1ef9f8d9b6e3a1fc06fe65e715965d1452ef18117d",
+      "sha256": "ff873bdae739e957d0754b9019b83bb183022f4f7938c43d091cd7cf408fc5e2",
       "executable": false
     },
     "docs/performance.md": {
@@ -1280,7 +1280,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "2da2b5bcbd5065647361975d9d4ebb655e94c29b23612d588ae8d4e93cd56613",
+      "sha256": "7a27ad87bca7150075bfca027b0d7fd8d3b9a36362fd9c8d0cf1038b953ba260",
       "executable": false
     },
     "RELEASE.json": {
@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "e63afcdbe62d463b999d8505df30e11ef4dd8532559e174fc18749ca2c9578f0",
+      "sha256": "f6794669d7b19fc3d65c37cfb31e793ab118efb65391e1ac7550a04872f26cbe",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2028,7 +2028,7 @@
       "executable": false
     },
     "src/mallet/intake-form-door.ts": {
-      "sha256": "56506b08f44f0781592871bb0bb166b7e310492ab6c26a77623aa62b010de5c3",
+      "sha256": "44b52dc4ce55728e47f8ee20979db70e91ba2f1d92c6eef5da17952a83468c39",
       "executable": false
     },
     "src/mallet/intake-forms.ts": {
@@ -2652,7 +2652,7 @@
       "executable": false
     },
     "src/mallet/ui/asset-types.ts": {
-      "sha256": "787cf63ba01308cec7e088e45cf05fe5041eeff577a2ab99c3027efc56bce3e8",
+      "sha256": "b63a89c72a390ac1026cfda413ce1c6e78029f9d1a6964a1248862c2ebc94932",
       "executable": false
     },
     "src/mallet/ui/assistants.ts": {
@@ -2712,7 +2712,7 @@
       "executable": false
     },
     "src/mallet/ui/data.ts": {
-      "sha256": "02fadfb1edbc9d26efe4161f614d2fecc2c12fd3966d390540382cbbd9bfcd86",
+      "sha256": "3010836c66a3722236a420d03ca5c3bdeba9910ea52f032a391032048b8bb247",
       "executable": false
     },
     "src/mallet/ui/declined-outreach.ts": {
@@ -2880,7 +2880,7 @@
       "executable": false
     },
     "src/mallet/ui/shell.ts": {
-      "sha256": "0b63e560472621e65aaade54e7ad030494f5577fd66ec01e49836b7bba38731e",
+      "sha256": "2c02604c5be6ba0e5ea8edf561cef58947677481fe2b4ceecff5f93c365d3bde",
       "executable": false
     },
     "src/mallet/ui/special-parts.ts": {
@@ -2944,7 +2944,7 @@
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
-      "sha256": "f3bf99db7f39e9aff3323f9739ec07799883294cded63521628d695bc2dfccc8",
+      "sha256": "e7d69b7bf9d5495e4163baeca43c9f2ea4d5415924a91e4c3e58b3908999d6c2",
       "executable": false
     },
     "src/mallet/waitlist-door.ts": {
@@ -2980,7 +2980,7 @@
       "executable": false
     },
     "src/mallet/workshop.ts": {
-      "sha256": "9f45d10d65338170d260f287fcccf8094d14eb971183f7968cb773f411be1e2e",
+      "sha256": "0db6f0748c6f2df9e1a2a411507fcc2fa540c7d231f7a98b3d1240e654a0739b",
       "executable": false
     },
     "src/modules/agent-door/admission.ts": {
@@ -5476,7 +5476,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "a150e428036bce929e271161356a1a80c87650787804a53f81606ee2f48cbd57",
       "executable": false
     },
     "tests/media-browser.mjs": {

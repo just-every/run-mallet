@@ -117,6 +117,10 @@ flags, private state, deployment inputs and remote limitations.
 `.cache/typecheck.tsbuildinfo`; deleting it forces a full check, while
 `rer build` builds the real Worker and assets.
 
+## Maintain an adapted shop
+
+Use the [Atlas Robotics example](examples/atlas-robotics/) to locate the register setting, setup branding and intake template extension points. Follow [Backups, updates and recovery](docs/operations.md#update-a-copy-with-business-changes) before merging a seed release into a company branch. Verify recovery using the company source revision and an empty checkout. [People and roles](docs/people-and-agents.md#invite-your-team) includes separate local member sign-in and the checks to run before reopening a shop.
+
 ## Work on this foundation
 
 Choose and verify the edition UX before adding product functionality. This
