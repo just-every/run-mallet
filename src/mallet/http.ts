@@ -235,6 +235,7 @@ export function visible(s:State,actor:Actor):State {
  if(actor.role!=='owner'){const {audit:_audit,dailyClose:_close,dailyCloseCorrection:_closeCorrections,...records}=s.records;s={...s,records}}
  if(actor.role!=='owner')s={...s,records:Object.fromEntries(Object.entries(s.records).filter(([kind])=>!['taxCreditBasis','tenderClearance','arTerms','arInvoice','arDispute','arPromise','arReminder','arFleetStatement','balanceReminderResolution','balanceReminderTask','balanceReminderStep','balanceReviewPolicy','balanceReviewPlan','deposit','retentionPolicy','retentionHold','retentionReceipt','diagnosticResult'].includes(kind)))}
  if(actor.role!=='owner')s={...s,records:{...s.records,event:rows(s,'event').filter(row=>!row.kind.startsWith('tax.creditBasis')&&!row.kind.startsWith('tender.')&&!row.kind.startsWith('ar.')&&!row.kind.startsWith('deposit.')&&!row.kind.startsWith('diagnosticResult.'))}}
+ if(actor.role!=='owner'&&s.records.checkReturn){const {checkReturn,...records}=s.records;s={...s,records:{...records,...(actor.role==='admin'?{checkReturn:checkReturn.map(({id,version,jobId,invoiceId,paymentId,amountCents})=>({id,version,jobId,invoiceId,paymentId,amountCents}))}:{})}}}
  if(!human(actor))s={...s,records:Object.fromEntries(Object.entries(s.records).map(([k,v])=>[k,(k.startsWith('calendar')||k==='bookingWaitlist'||k==='waitlistOffer'||k==='appointment'||k==='bookingService'||k==='counterIntake'||k.startsWith('intake')||['warranty','warrantyTerms','payment','handover','returnDelegate','returnOverride'].includes(k))?[]:k==='event'?v.filter(x=>!x.kind.startsWith('calendar.')&&!x.kind.startsWith('waitlist.')&&!x.kind.startsWith('booking.')&&!x.kind.startsWith('checkin.')&&!x.kind.startsWith('intake.')&&!x.kind.startsWith('warranty.')&&!x.kind.startsWith('payment.')&&!x.kind.startsWith('return.')):v]))}
  s=scopedCollaboration(scopedPromises(s,actor),actor)
  s=scopedTime(s,actor)
@@ -270,6 +271,13 @@ export function visible(s:State,actor:Actor):State {
  if(actor.role!=='member')return s
  const jobs=rows(s,'job').filter(j=>onCrew(j,actor.id)),ids=new Set(jobs.map(j=>j.id)),assets=new Set(jobs.map(j=>j.assetId))
  return {version:s.version,records:{reportDelivery:rows(s,'reportDelivery'),reportFilter:rows(s,'reportFilter'),jobNote:rows(s,'jobNote'),subtask:rows(s,'subtask'),handoff:rows(s,'handoff'),promiseSettings:rows(s,'promiseSettings'),promise:rows(s,'promise'),promisePlan:rows(s,'promisePlan'),timeEntry:rows(s,'timeEntry'),timeCorrection:rows(s,'timeCorrection'),job:jobs,asset:rows(s,'asset').filter(a=>assets.has(a.id)).map(a=>({...a,visits:a.visits.filter((id:string)=>ids.has(id))})),estimate:rows(s,'estimate').filter(x=>ids.has(x.jobId)),declinedWork:rows(s,'declinedWork').filter(x=>ids.has(x.jobId)),reading:rows(s,'reading').filter(x=>ids.has(x.jobId)),serviceInterval:rows(s,'serviceInterval').filter(x=>ids.has(x.jobId)),quality:rows(s,'quality').filter(x=>ids.has(x.jobId)),diagnosis:rows(s,'diagnosis').filter(x=>ids.has(x.jobId)),recallReference:rows(s,'recallReference').filter(x=>ids.has(x.jobId)),flow:scopedFlow(s,ids),inspection:rows(s,'inspection').filter(x=>ids.has(x.jobId)),stageEvent:rows(s,'stageEvent').filter(x=>ids.has(x.jobId)),event:rows(s,'event').filter(x=>!x.kind.startsWith('sublet.')&&!['inspectionReport.ask','inspectionReport.approveReply'].includes(x.kind)&&(ids.has(x.jobId)||x.kind.startsWith('time.')&&x.data.ownerId===actor.id))}}
+}
+function checkReturnLocation(input:any,result?:any){
+ if(input.returnTo==='receivables'){
+  const qs=new URLSearchParams({accountId:String(input.accountId??''),asOf:String(input.asOf??new Date().toISOString().slice(0,10))})
+  return '/app/receivables?'+qs+'#ar-'+encodeURIComponent(String(result?.invoiceId??input.invoiceId??''))
+ }
+ return '/app/jobs/'+encodeURIComponent(String(result?.jobId??input.jobId??''))+'/return'
 }
 async function operators(db:D1Database) {
  const people=(await db.prepare("SELECT id,version,display_name AS name,role,status FROM oa_operators WHERE status IN ('active','invited') ORDER BY created_at,id").all<{id:string,version:number,name:string,role:string,status:string}>()).results
@@ -590,6 +598,13 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    else if(['purchase.compare','purchase.submit','purchase.reconcile','purchase.cancel','purchase.rejectSubstitution'].includes(command))result=await supplierDoor(env,actor,auth.authority,command,input)
    else if(command==='refund.submit'||command==='refund.reconcile')result=await refundDoor(env,actor,auth.authority,command,input)
    else if(command==='payment.verifyStripe')result=await verifyStripePayment(env,actor,auth.authority,input)
+   else if(command==='tender.returnCheck'){
+    try{result=await execute(env.DB,actor,command,input,auth.authority)}
+    catch(error){
+     if(!(error instanceof MalletError)||error.code!=='CONCURRENT_CHANGE')throw error
+     result=await execute(env.DB,actor,command,input,auth.authority)
+    }
+   }
    else if(command==='flow.collect'){if(input.termsAssignmentId)auth.authority=requireStepUp(auth);const checked=await collectionInput(env,actor,input,auth.authority);result=await execute(env.DB,actor as any,command,checked.input,checked.authority);await purgeIntakeSecrets(env,'job_id=?',[input.jobId])}
    else if(['intake.secretStore','intake.secretReveal','intake.secretEnd','intake.secretEraseCustomer'].includes(command))result=await intakeSecret(env,actor,auth.authority,command,input)
    else if(command.startsWith('statusNotice.'))result=await statusNoticeCommand(env,actor,auth.authority,command,input)
@@ -633,6 +648,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command==='ar.saveBalanceReviewPolicy')return redirect('/app/settings/balance-reviews')
    if(command==='ar.issueFleetStatement')return redirect('/app/receivables/statements/'+encodeURIComponent(result.id))
    if(command.startsWith('ar.'))return redirect('/app/receivables?'+new URLSearchParams({accountId:String(result.accountId??input.accountId??''),...(command==='ar.resolveBalanceReminder'?{recovery:'balance'}:{})}))
+   if(command==='tender.returnCheck')return redirect(checkReturnLocation(input,result))
    if(command==='tender.clearance'||command==='tax.creditBasis')return redirect('/app/tax/filing')
    if(command==='counter.sale'||command==='counter.return')return redirect(counterReceiptUrl(result.id))
    if(command==='drawer.close'||command==='drawer.move')return redirect(drawerCloseUrl(input.drawerId))
@@ -661,7 +677,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command.startsWith('intake.'))return redirect(`/app/jobs/${e(input.jobId)}/intake`)
    if(command.startsWith('storage.'))return redirect(command==='storage.rule'?'/app/settings/storage':'/app/jobs/'+encodeURIComponent(String(input.jobId))+'/storage')
    if(command.startsWith('return.')||command==='payment.verifyStripe'||command==='flow.collect')return redirect(`/app/jobs/${e(input.jobId)}/return`)
-   if(command==='payment.record'&&input.returnTo==='return')return redirect(`/app/jobs/${e(input.jobId)}/return`)
+   if(command==='payment.record'&&input.returnTo==='return')return redirect(`/app/jobs/${encodeURIComponent(result.jobId)}/return`)
    if(command.startsWith('declineReview.'))return redirect('/app/jobs/'+encodeURIComponent(String(input.jobId))+'/declined-review')
    if(command.startsWith('coverage.'))return redirect('/app/jobs/'+encodeURIComponent(String(input.jobId))+'/coverage')
    if(command.startsWith('warranty.')||command==='payment.record')return redirect(`/app/jobs/${e(command==='warranty.open'?result.jobId:input.jobId)}/warranty`)
@@ -944,7 +960,14 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(isApi)return json({error:code,message:known?error.message:'The operation failed.',details:error instanceof MalletError?error.details:undefined},status)
   if(code==='second_factor_required'||code==='step_up_required') {
    // A person is taken to confirm, then returns to the page they were on to repeat the action.
-   const input=submitted?.input??{},command=String(submitted?.command),back=request.method==='GET'?path+url.search:command.startsWith('counter.')||command.startsWith('drawer.')?counterActionBack(command,input):String(submitted?.command).startsWith('ar.')?'/app/receivables?'+new URLSearchParams({accountId:String(input.accountId??'')}):submitted?.command==='tender.clearance'?'/app/tax/filing':String(submitted?.command).startsWith('deposit.')?'/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}):typeof input.jobId==='string'?'/app/jobs/'+encodeURIComponent(input.jobId):retentionCommands.includes(String(submitted?.command))?'/app/retention':String(submitted?.command).startsWith('agent.')?'/app/data':submitted?.command==='asset.erase'?'/app/customers':'/app'
+   if(!submitted&&path==='/app/actions'&&request.method==='POST'){
+    try{
+     originGuard(request,env)
+     const fields=await nativeForm(request)
+     if(fields.get('command')==='tender.returnCheck')submitted={command:'tender.returnCheck',input:Object.fromEntries(fields)}
+    }catch{/* Without a usable same-origin form the security page returns to the app. */}
+   }
+   const input=submitted?.input??{},command=String(submitted?.command),back=request.method==='GET'?path+url.search:command.startsWith('counter.')||command.startsWith('drawer.')?counterActionBack(command,input):String(submitted?.command).startsWith('ar.')?'/app/receivables?'+new URLSearchParams({accountId:String(input.accountId??'')}):submitted?.command==='tender.returnCheck'?checkReturnLocation(input):submitted?.command==='tender.clearance'?'/app/tax/filing':String(submitted?.command).startsWith('deposit.')?'/app/deposits?'+new URLSearchParams({accountId:String(input.accountId??'')}):typeof input.jobId==='string'?'/app/jobs/'+encodeURIComponent(input.jobId):retentionCommands.includes(String(submitted?.command))?'/app/retention':String(submitted?.command).startsWith('agent.')?'/app/data':submitted?.command==='asset.erase'?'/app/customers':'/app'
    return redirect('/app/security?'+(code==='step_up_required'?'stepUp=1&':'')+'returnTo='+encodeURIComponent(back))
   }
   if(status===401)return redirect('/signin?returnTo='+encodeURIComponent(path))

@@ -1,6 +1,6 @@
 import {bump,choice,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type State,type Row} from './model'
 import {quantity,totals} from './money'
-import {counterCreditUsed,invoiceBalance,depositReferenceUsed} from './payments'
+import {counterCreditUsed,invoiceBalance,checkReturnFor,depositReferenceUsed} from './payments'
 export const creditCommands=['credit.preview','credit.issue','credit.apply','credit.exchange','refund.record','refund.redirect','refund.claim','refund.outcome'] as const
 export const internalRefundCommands=['refund.claim','refund.outcome']
 export function creditAccount(s:State,id:string|undefined):string|null{
@@ -30,12 +30,13 @@ function preview(s:State,r:ReturnType<typeof request>){
   return {...selected,description:source.description,kind:source.kind,quantity:selected.quantityMilli/1000,subtotalCents,salesTaxCents,totalCents:subtotalCents+salesTaxCents,taxRateMillionths:source.taxRateMillionths,taxable:source.taxable}
  }),amount=totals(lines),accountId=creditAccount(s,invoice.billing?.accountId)
  if(amount.totalCents<=0)fail('CREDIT_AMOUNT','The selected quantity must credit at least one cent.')
- const paid=rows(s,'payment').filter(p=>p.invoiceId===invoice.id).reduce((n,p)=>n+p.amountCents,0),reserved=notes.reduce((n,r)=>n+r.totals.totalCents,0)
+ const balance=invoiceBalance(s,invoice),paid=balance.payments.reduce((n,p)=>n+p.amountCents,0)-balance.returnedCheckCents,reserved=notes.reduce((n,r)=>n+r.totals.totalCents,0)
  if(amount.totalCents>paid-reserved)fail('CREDIT_AMOUNT','Do not refund or create spendable credit beyond recorded uncredited tender.')
  let method='account-credit'
  if(r.destination==='original-tender'){
   const payment=find(s,'payment',r.paymentId)
   if(payment.invoiceId!==invoice.id)fail('CREDIT_PAYMENT','Refund only tender allocated to this invoice.')
+  if(checkReturnFor(s,payment.id))fail('CREDIT_PAYMENT','A returned check cannot fund a refund.')
   if(!['cash','check','other','stripe'].includes(payment.method))fail('CREDIT_PAYMENT','Return a customer-credit allocation to account credit, never to cash or another tender.')
   const reserved=rows(s,'refund').filter(x=>x.paymentId===payment.id).reduce((n,x)=>n+x.amountCents,0)+rows(s,'taxCreditBasis').filter(b=>!rows(s,'refund').some(r=>r.creditNoteId===b.creditNoteId&&r.paymentId===payment.id)).flatMap(b=>b.allocations).filter((a:any)=>a.paymentId===payment.id).reduce((n:number,a:any)=>n+a.amountCents,0)
   if(amount.totalCents>payment.amountCents-reserved)fail('CREDIT_AMOUNT','The original tender has insufficient unreserved refundable balance.')

@@ -1,7 +1,8 @@
 import {clearance} from './tender-clearance'
+import {checkReturnFor} from './payments'
 import {event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type State,type Row} from './model'
 export const taxBasisCommands=['tax.creditBasis']
-export function recognizedOriginalTender(s:State,p:Row){return p.method==='cash'||p.method==='stripe'&&p.verified===true||['check','other'].includes(p.method)&&!!clearance(s,p)}
+export function recognizedOriginalTender(s:State,p:Row){return p.method==='cash'||p.method==='stripe'&&p.verified===true||['check','other'].includes(p.method)&&!!clearance(s,p)&&!checkReturnFor(s,p.id)}
 /** This review attributes retained tender; it never creates cash, moves credit or files tax. */
 export const taxCreditBasis:Handler=(c,command,p)=>{
  if(!taxBasisCommands.includes(command))return

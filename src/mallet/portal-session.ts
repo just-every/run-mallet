@@ -17,14 +17,15 @@ export async function portalRecords(env:Bindings,request:Request){
  const auth=await env.DB.prepare(`SELECT t.account_id,t.contact_id FROM mallet_portal_tokens t WHERE t.token_hash=? AND t.kind='session' AND t.used_at IS NULL AND t.expires_at>? AND ${currentPortal}`).bind(hash,now).first<{account_id:string;contact_id:string}>()
  if(!auth)return null
  // The same current-authority condition gates the data query, including a payer change between reads.
- const result=await env.DB.prepare(`SELECT r.kind,r.value FROM mallet_records r WHERE r.kind IN ('customerAccount','invoice','payment','creditNote','refund') AND EXISTS(SELECT 1 FROM mallet_portal_tokens t WHERE t.token_hash=? AND t.kind='session' AND t.used_at IS NULL AND t.expires_at>? AND ${currentPayer})`).bind(hash,now).all<{kind:string;value:string}>()
+ const result=await env.DB.prepare(`SELECT r.kind,r.value FROM mallet_records r WHERE r.kind IN ('customerAccount','invoice','payment','checkReturn','creditNote','refund') AND EXISTS(SELECT 1 FROM mallet_portal_tokens t WHERE t.token_hash=? AND t.kind='session' AND t.used_at IS NULL AND t.expires_at>? AND ${currentPayer})`).bind(hash,now).all<{kind:string;value:string}>()
  const account=result.results.filter(r=>r.kind==='customerAccount').map(r=>JSON.parse(r.value)).find(a=>a.id===auth.account_id)
  if(!account)return {denied:true as const}
  const aliases=result.results.filter(r=>r.kind==='customerAccount').map(r=>JSON.parse(r.value)).filter(a=>a.mergedInto===account.id),ids=new Set([account.id,...aliases.map(a=>a.id)]),payments=result.results.filter(r=>r.kind==='payment').map(r=>JSON.parse(r.value))
+ const checkReturns=result.results.filter(r=>r.kind==='checkReturn').map(r=>JSON.parse(r.value))
  const invoices=result.results.filter(r=>r.kind==='invoice').map(r=>JSON.parse(r.value)).filter(i=>ids.has(i.billing?.accountId)&&['approved','exported'].includes(i.status)).map(i=>{
   const creditNotes=result.results.filter(r=>r.kind==='creditNote').map(r=>JSON.parse(r.value)).filter(n=>n.invoiceId===i.id),refunds=result.results.filter(r=>r.kind==='refund').map(r=>JSON.parse(r.value)).filter(r=>r.invoiceId===i.id)
-  const balance=invoiceBalance({version:0,records:{payment:payments,creditNote:creditNotes,refund:refunds}},i)
-  const tender=payments.filter(p=>p.invoiceId===i.id).map(p=>({amountCents:p.amountCents,method:p.method,at:p.at,verified:p.verified,label:p.verified?'Processor-verified captured payment':p.label}))
+  const balance=invoiceBalance({version:0,records:{payment:payments,checkReturn:checkReturns.filter(r=>r.invoiceId===i.id),creditNote:creditNotes,refund:refunds}},i)
+  const tender=balance.payments.map(p=>({amountCents:p.amountCents,method:p.method,at:p.at,verified:p.verified,label:checkReturns.some(r=>r.paymentId===p.id)?'Returned check':p.verified?'Processor-verified captured payment':p.label}))
   return {id:i.id,number:i.number,at:i.preparedAt,vehicle:i.customer.label,identifier:i.customer.identifier,lines:i.lines.map((l:any)=>({description:l.description,quantity:l.quantity,totalCents:l.totalCents})),totalCents:i.totals.totalCents,paidCents:balance.paidCents,outstandingCents:balance.outstandingCents,creditedCents:balance.creditedCents,refundedCents:balance.refundedCents,credits:creditNotes.map(n=>({number:n.number,at:n.at,totalCents:n.totals.totalCents,salesTaxCents:n.totals.salesTaxCents,destination:refunds.find(r=>r.creditNoteId===n.id)?.redirect?.destination??n.destination})),refunds:refunds.map(r=>({amountCents:r.amountCents,method:r.redirect?.method??r.method,status:r.redirect?.status??r.status})),payments:tender}
  })
  return {account:{id:account.id,name:account.name},invoices,balanceCents:invoices.reduce((n,i)=>n+i.outstandingCents,0)}

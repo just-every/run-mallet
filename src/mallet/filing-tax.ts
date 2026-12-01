@@ -1,4 +1,5 @@
 import {clearance} from './tender-clearance'
+import {checkReturnFor} from './payments'
 import {utcDate} from './receivables'
 import {fail,find,rows,type State,type Row} from './model'
 const portion=(tax:number,paid:number,total:number)=>total>0?Number((BigInt(tax)*BigInt(Math.min(total,paid))*2n+BigInt(total))/(2n*BigInt(total))):0
@@ -9,18 +10,34 @@ export function filingTax(s:State,fromValue:unknown,toValue:unknown){
  for(const invoice of invoices){
   const jurisdiction=rows(s,'taxJurisdiction').find(r=>r.invoiceId===invoice.id)?.jurisdiction??'Unassigned - not filing ready'
   const payments=rows(s,'payment').filter(p=>p.invoiceId===invoice.id).sort((a,b)=>a.at.localeCompare(b.at)||a.id.localeCompare(b.id))
-  const recognized: {payment:Row;date:string}[]=[]
+  const recognized: {payment:Row;date:string}[]=[],releases: {payment:Row;date:string;at:string}[]=[]
   for(const p of payments){
    if(p.creditNoteId){const basis=rows(s,'taxCreditBasis').find(r=>r.creditNoteId===p.creditNoteId&&r.at.slice(0,10)<=to);if(basis){recognized.push({payment:p,date:[p.at.slice(0,10),basis.at.slice(0,10)].sort().at(-1)!});continue}excluded.push({date:p.at.slice(0,10),invoiceId:invoice.id,paymentId:p.id,amountCents:p.amountCents,reason:'Customer-credit transfer: original cash basis requires review; no new cash recognized.'});continue}
-   const clear=clearance(s,p),eligible=p.method==='cash'||p.method==='stripe'&&p.verified===true||['check','other'].includes(p.method)&&!!clear
+   const clear=clearance(s,p),returned=checkReturnFor(s,p.id)
+   if(returned&&returned.returnedOn<=to){
+    if(!clear)continue
+    excluded.push({date:returned.returnedOn,invoiceId:invoice.id,paymentId:p.id,amountCents:returned.amountCents,reason:'Returned check with prior clearance evidence: review the tax reversal separately.'})
+   }
+   const eligible=p.method==='cash'||p.method==='stripe'&&p.verified===true||['check','other'].includes(p.method)&&!!clear
    if(!eligible){excluded.push({date:p.at.slice(0,10),invoiceId:invoice.id,paymentId:p.id,amountCents:p.amountCents,reason:'Uncleared '+p.method+' tender.'});continue}
    // Deposit allocations recognize the invoice basis only when allocated; receipt time remains disclosed.
    const date=[p.at.slice(0,10),clear?.observedOn??''].sort().at(-1)!
    recognized.push({payment:p,date})
+   if(returned&&returned.returnedOn<=to){
+    const releaseDate=returned.returnedOn>date?returned.returnedOn:date
+    const at=returned.at.slice(0,10)===releaseDate?returned.at:releaseDate+'T00:00:00.000Z'
+    releases.push({payment:p,date:releaseDate,at:releaseDate===date&&at<p.at?p.at:at})
+   }
   }
-  recognized.sort((a,b)=>a.date.localeCompare(b.date)||a.payment.at.localeCompare(b.payment.at)||a.payment.id.localeCompare(b.payment.id))
+  const movements=[
+   ...recognized.map(r=>({...r,at:r.payment.at,returned:false})),
+   ...releases.map(r=>({...r,returned:true})),
+  ].sort((a,b)=>a.date.localeCompare(b.date)||a.at.localeCompare(b.at)||Number(a.returned)-Number(b.returned)||a.payment.id.localeCompare(b.payment.id))
   let paid=0
-  for(const {payment:p,date} of recognized){
+  for(const {payment:p,date,returned} of movements){
+   // Keep the original collection and flag its reversal for review. Later
+   // receipts still need their share of tax on the reopened principal.
+   if(returned){paid-=p.amountCents;continue}
    const taxCents=portion(invoice.totals.salesTaxCents,paid+p.amountCents,invoice.totals.totalCents)-portion(invoice.totals.salesTaxCents,paid,invoice.totals.totalCents);paid+=p.amountCents
    const source=p.depositId?find(s,'deposit',p.depositId):p,basis=p.creditNoteId?rows(s,'taxCreditBasis').find(b=>b.creditNoteId===p.creditNoteId):null
    const originalReceipts=basis?basis.allocations.map((a:any)=>{const payment=find(s,'payment',a.paymentId),receipt=payment.depositId?find(s,'deposit',payment.depositId):payment;return {sourceId:receipt.id,paymentId:payment.id,reference:receipt.reference,receiptOn:receipt.at.slice(0,10),amountCents:a.amountCents}}):[]
@@ -32,7 +49,7 @@ export function filingTax(s:State,fromValue:unknown,toValue:unknown){
    if((r.redirect?.status??r.status)!=='refunded'||!recognized.some(p=>p.payment.id===r.paymentId)){excluded.push({date:(r.redirect?.at??r.at).slice(0,10),invoiceId:invoice.id,refundId:r.id,amountCents:r.amountCents,reason:'Refund is incomplete or original tender is excluded.'});continue}
    const outcome=r.history.find((o:any)=>o.status==='refunded'),note=find(s,'creditNote',r.creditNoteId)
    if(!outcome){excluded.push({date:(r.redirect?.at??r.at).slice(0,10),invoiceId:invoice.id,refundId:r.id,reason:'Missing completed refund date.'});continue}
-   const receivedBeforeRefund=recognized.filter(p=>p.payment.at<=outcome.at&&p.date<=outcome.at.slice(0,10)).reduce((n,p)=>n+p.payment.amountCents,0)
+   const receivedBeforeRefund=movements.filter(p=>p.at<=outcome.at&&p.date<=outcome.at.slice(0,10)).reduce((n,p)=>n+(p.returned?-1:1)*p.payment.amountCents,0)
    const reviewedCreditTax=rows(s,'taxCreditBasis').filter(b=>b.invoiceId===invoice.id&&b.at<=outcome.at).reduce((n,b)=>n+find(s,'creditNote',b.creditNoteId).totals.salesTaxCents,0)
    const taxCents=Math.min(note.totals.salesTaxCents,Math.max(0,portion(invoice.totals.salesTaxCents,receivedBeforeRefund,invoice.totals.totalCents)-reversed-reviewedCreditTax));reversed+=taxCents
    if(taxCents!==note.totals.salesTaxCents)excluded.push({date:(r.redirect?.at??r.at).slice(0,10),invoiceId:invoice.id,refundId:r.id,amountCents:r.amountCents,reason:'Refund tax exceeds recognized collection at its recorded completion time; review required.'})
