@@ -991,7 +991,7 @@ Core · target · **partial** · Rules D-1, D-2, D-3
 1. Sell a scanned accessory, return one, split tender between cash and a check and close the drawer with a variance; cash movement, check list, deposit batch and daily sales reports reconcile.
 
 **Evidence.** `tests/mallet.test.mjs`; `tests/counter-browser.mjs`; `tests/support/counter-journey.mjs`
-**Gap.** The native counter scans and sells stocked parts without a repair, applies shop tax and existing customer credit, records split tender, and issues printable sale and return receipts. Cashiers reconcile opening float, paid-ins, paid-outs, refunds, check and manual-tender counts, and variance by stock location. Cash and paper checks stay itemized in a printable bank deposit batch. Daily counter sales and taxes reconcile to retained receipts. Lot and serial sales and integration with the shop-wide REPORT-005 close remain open.
+**Gap.** The native counter scans and sells stocked parts without a repair, applies shop tax and existing same-account credit with fresh enrolled owner proof, records split tender, and issues printable sale and return receipts. Lot and serial returns restore the original stock provenance. Owners and native admins reconcile their own opening float, paid-ins, paid-outs, cash variance, counted paper checks, and received and refunded manual tender totals by stock location. Cash and paper checks have separate deposit totals on a printable batch. Daily counter sales and taxes reconcile to retained receipts, including after installation restore. Dedicated cashier and multi-shop authority, a correction flow for missing paper checks, and the shop-wide REPORT-005 close remain open.
 
 #### AR-001 — Terms statements and payment follow-up
 

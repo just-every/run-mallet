@@ -217,6 +217,19 @@ export function visible(s:State,actor:Actor):State {
   const records=Object.fromEntries(Object.entries(s.records).filter(([k])=>!['counterDrawer','counterReceipt','counterTender','drawerMovement'].includes(k)))
   s={...s,records:{...records,event:(records.event??[]).filter(r=>!r.kind.startsWith('counter.')&&!r.kind.startsWith('drawer.'))}}
  }
+ if(human(actor)){
+  const privateDrawers=new Set(rows(s,'counterDrawer').filter(d=>!d.close&&d.cashier.id!==actor.id).map(d=>d.id))
+  if(privateDrawers.size){
+   const movements=rows(s,'drawerMovement')
+   const privateIds=new Set([...privateDrawers,...movements.filter(m=>privateDrawers.has(m.drawerId)).map(m=>m.id)])
+   s={...s,records:{...s.records,counterDrawer:rows(s,'counterDrawer').filter(d=>!privateDrawers.has(d.id)),
+    drawerMovement:movements.filter(m=>!privateDrawers.has(m.drawerId)),event:rows(s,'event').filter(e=>!privateIds.has(e.subjectId))}}
+  }
+ }
+ if(actor.role==='admin')s={...s,records:{...s.records,counterReceipt:rows(s,'counterReceipt').map(receipt=>{
+  const {creditInstruction,...record}=receipt
+  return {...record,tenders:receipt.tenders.map(({credit,...tender}:any)=>tender)}
+ })}}
  if(!human(actor)){const records=Object.fromEntries(Object.entries(s.records).filter(([k])=>!k.startsWith('stock')&&!k.startsWith('purchase')));s={...s,records:{...records,event:(records.event??[]).filter(x=>!x.kind.startsWith('stock.')&&!x.kind.startsWith('purchase.'))}}}
  if(!human(actor))s={...s,records:{...s.records,event:rows(s,'event').filter(e=>!e.kind.startsWith('routing.'))}}
  if(actor.role!=='owner')s={...s,records:{...s.records,payment:rows(s,'payment').map(p=>{if(!p.depositId)return p;const {depositId,evidence,...allocation}=p;return allocation})}}
@@ -401,7 +414,18 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    let result:any
    if(['connector.save','connector.revoke'].includes(command)&&actor.role==='owner'&&!auth.gate?.enrolled)throw new HttpError(403,'step_up_required','Enrol your own second factor before opening the credential door.')
    if(command.startsWith('apiClient.')&&actor.role==='owner')auth.authority=requireStepUp(auth)
-   if(needsStepUp(command,actor.role))auth.authority=requireStepUp(auth,command.startsWith('deposit.'))
+   if(needsStepUp(command,actor.role)){
+    let depositProof=command.startsWith('deposit.')
+    if(actor.role==='owner'&&command==='counter.sale'){
+     depositProof=Array.isArray(input.tenders)&&input.tenders.some((t:any)=>t?.method==='customer-credit')
+    }
+    if(actor.role==='owner'&&command==='counter.return'&&typeof input.saleId==='string'){
+     const sale=await env.DB.prepare(`SELECT 1 FROM mallet_records r,json_each(r.value,'$.tenders') tender
+      WHERE r.kind='counterReceipt' AND r.id=? AND json_extract(tender.value,'$.method')='customer-credit' LIMIT 1`).bind(input.saleId).first()
+     depositProof=!!sale
+    }
+    auth.authority=requireStepUp(auth,depositProof)
+   }
    if(command.startsWith('woo.'))throw new HttpError(404,'unknown_command')
    if(command.startsWith('woocommerce.'))auth.authority=requireStepUp(auth,true)
    if(command==='coverage.sweep')throw new HttpError(404,'unknown_command')
@@ -547,7 +571,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(!job)throw new HttpError(404,'not_found')
    return page('Declined-work review',declinedReviewPage(raw,job),actor,200,{section:'jobs'})
   }
-  const state=visible(await load(env.DB),actor)
+  const fullState=await load(env.DB),state=visible(fullState,actor)
   if(path==='/app/retention'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Retention & erasure',retentionPage(state,url.searchParams.get('customerId')??''),actor,200,{section:'data'})}
   if(path==='/api/mallet/catalogue'){if(actor.role==='member')throw new HttpError(403,'manager_required');return json(await catalogue(env,await connectorSecret(env,'pier','PIER_SESSION')))}
   if(path==='/app/calendar'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Resource calendar',calendarPage(state,(await operators(env.DB)).names,url.searchParams),actor,200,{section:'jobs'})}
@@ -627,11 +651,12 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(path==='/app/counter')return page('Retail counter',counterPage(state,actor,url.searchParams),actor,200,frame('counter'))
    if(path==='/app/counter/sales')return page('Daily counter sales',dailyCounterPage(salesReport(state,url.searchParams)),actor,200,frame('counter'))
    if(path==='/api/mallet/counter/quote'){
-    const drawer=openDrawer(state,actor.id)
+    const drawer=openDrawer(fullState,actor.id)
     if(!drawer)throw new HttpError(409,'drawer_required','Open a drawer to review the transaction.')
     const saleId=url.searchParams.get('saleId')
-    const quote=saleId?returnQuote(state,drawer,find(state,'counterReceipt',saleId),counterJson(url.searchParams.get('lines'),'return lines')):
-     saleQuote(state,drawer,counterJson(url.searchParams.get('cart'),'cart'))
+    const quote=saleId?returnQuote(fullState,drawer,find(fullState,'counterReceipt',saleId),counterJson(url.searchParams.get('lines'),'return lines')):
+     saleQuote(fullState,drawer,counterJson(url.searchParams.get('cart'),'cart'))
+    if(actor.role!=='owner'&&'tenders' in quote&&quote.tenders.some(t=>t.credit))throw new HttpError(403,'owner_required','The owner must record the return of existing customer credit.')
     return json({drawerId:drawer.id,...quote})
    }
    const receipt=path.match(/^\/app\/counter\/receipts\/([^/]+)(\/(print|return))?$/)
@@ -639,13 +664,13 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
     const record=find(state,'counterReceipt',receipt[1])
     if(receipt[3]==='return'){
      if(record.kind!=='sale')throw new HttpError(404,'not_found')
-     return page('Retail return',counterReturnPage(state,actor,record,url.searchParams),actor,200,frame('counter'))
+     return page('Retail return',counterReturnPage(fullState,actor,find(fullState,'counterReceipt',receipt[1]),url.searchParams),actor,200,frame('counter'))
     }
     return page(record.kind==='sale'?'Sale receipt':'Return receipt',receiptPage(record,receipt[3]==='print'),actor,200,frame('counter'))
    }
    const drawerPath=path.match(/^\/(app|api\/mallet)\/counter\/drawers\/([^/]+)(\/print)?$/)
    if(drawerPath){
-    const drawer=find(state,'counterDrawer',drawerPath[2])
+    const drawer=find(fullState,'counterDrawer',drawerPath[2])
     if(!drawer.close&&drawer.cashier.id!==actor.id)throw new HttpError(403,'drawer_cashier_required')
     if(drawerPath[3]&&!drawer.close)throw new HttpError(404,'not_found')
     if(drawerPath[1]!=='app')return json({...drawer,ledger:drawer.close??drawerLedger(state,drawer)})

@@ -11,37 +11,56 @@ import {lotRemaining} from './stock-trace'
 import {configuredTax} from './tax'
 
 export const counterCommands=['counter.price','counter.tender','counter.sale','counter.return']
-type CounterLine=Line&{sku:string;barcode:string}
+type CounterLine=Line&{sku:string;barcode:string;stock?:{itemId:string;lotId:string;reference:string;serial:string;supplierLot:string}}
 type Check={number:string;payer:string;bank:string;on:string}
 type Credit={kind:'deposit'|'creditNote';sourceId:string;accountId:string}
-export type CounterTender={method:string;label:string;amountCents:number;tenderId?:string;check?:Check;credit?:Credit}
+export type CounterTender={method:string;label:string;amountCents:number;tenderId?:string;clearingAccount?:string;check?:Check;credit?:Credit}
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex')
+export const counterLots=(s:State,binId:string)=>rows(s,'stockLot').filter(lot=>lot.binId===binId&&lotRemaining(s,lot)>0)
 
 function pricedCart(s:State,drawer:Row,cart:unknown){
  if(!Array.isArray(cart)||!cart.length||cart.length>25)fail('INPUT','Scan 1–25 cart lines.',null,400)
  const bin=find(s,'stockBin',drawer.binId)
  if(binLocation(bin)!==drawer.location)fail('COUNTER_LOCATION','The stock bin moved. Open a drawer for its current location.')
- const quantities=new Map<string,{item:Row;quantityMilli:number}>()
+ const quantities=new Map<string,{item:Row;lot?:Row;quantityMilli:number}>()
+ const itemQuantities=new Map<string,number>()
+ const lots=counterLots(s,bin.id)
  for(const raw of cart){
   const entry=object(raw,'cart line'),item=scan(s,'stockItem',entry.barcode)
-  const quantityMilli=amount(entry.quantity)+(quantities.get(item.id)?.quantityMilli??0)
-  quantities.set(item.id,{item,quantityMilli})
+  const code=text(entry.lot??'','lot reference or serial',200,true).toLowerCase()
+  const matching=code?lots.filter(lot=>lot.itemId===item.id&&[lot.reference,lot.serial,lot.supplierLot].some(value=>value?.toLowerCase()===code)):[]
+  if(code&&matching.length!==1)fail('COUNTER_LOT','Choose one available lot using its receiving reference or serial.')
+  const lot=matching[0],id=lot?item.id+':'+lot.id:item.id
+  const added=amount(entry.quantity),quantityMilli=added+(quantities.get(id)?.quantityMilli??0)
+  quantities.set(id,{item,lot,quantityMilli})
+  itemQuantities.set(item.id,(itemQuantities.get(item.id)??0)+added)
  }
  const tax=configuredTax(s)
- const items=[...quantities.values()]
- const priced=lines(items.map(({item,quantityMilli})=>{
-  if(item.retailPriceCents===undefined)fail('COUNTER_PRICE',`Set a retail price for ${item.sku} before selling it.`)
+ const items=[...quantities]
+ const priced=lines(items.map(([id,{item,lot,quantityMilli}])=>{
+  const unitCents=item.retailPriceCents??item.sellCents
+  if(unitCents===undefined)fail('COUNTER_PRICE',`Set a retail price for ${item.sku} before selling it.`)
   const balance=stockBalance(s,item.id,bin.id)
-  const traced=rows(s,'stockLot').filter(l=>l.itemId===item.id&&l.binId===bin.id).reduce((n,l)=>n+lotRemaining(s,l),0)
-  if(quantityMilli>Math.min(balance.availableMilli,balance.onHandMilli-traced))fail('STOCK_SHORTAGE',`There is insufficient available untracked stock for ${item.sku} in this bin.`)
-  return {id:item.id,kind:'part',description:item.name,quantity:quantityMilli/1000,unitCents:item.retailPriceCents}
- }),tax).map((line,i):CounterLine=>({...line,sku:items[i].item.sku,barcode:items[i].item.barcode}))
- return {lines:priced,totals:totals(priced),cart:priced.map(line=>({barcode:line.barcode,quantity:line.quantity}))}
+  if(itemQuantities.get(item.id)!>balance.availableMilli)fail('STOCK_SHORTAGE',`There is insufficient available stock for ${item.sku} in this bin.`)
+  if(lot){
+   if((lot.serial&&quantityMilli!==1000)||quantityMilli>lotRemaining(s,lot))fail('COUNTER_LOT','Choose an available quantity from the lot. A serial is one whole unit.')
+  }else{
+   const traced=lots.filter(l=>l.itemId===item.id).reduce((n,l)=>n+lotRemaining(s,l),0)
+   if(quantityMilli>balance.onHandMilli-traced)fail('COUNTER_LOT',`Choose a lot or serial for the tracked stock of ${item.sku}.`)
+  }
+  return {id,kind:'part',description:item.name,quantity:quantityMilli/1000,unitCents}
+ }),tax).map((line,i):CounterLine=>{
+  const {item,lot}=items[i][1]
+  const stock=lot&&{itemId:item.id,lotId:lot.id,reference:lot.reference,serial:lot.serial,supplierLot:lot.supplierLot}
+  return {...line,sku:item.sku,barcode:item.barcode,...(stock?{stock}:{})}
+ })
+ return {lines:priced,totals:totals(priced),cart:priced.map(line=>({barcode:line.barcode,quantity:line.quantity,...(line.stock?{lot:line.stock.reference}:{})}))}
 }
 
 export function saleQuote(s:State,drawer:Row,cart:unknown){
  const quote=pricedCart(s,drawer,cart)
- return {...quote,review:digest([drawer.id,quote.lines])}
+ const tenderVersions=rows(s,'counterTender').filter(t=>t.active).map(t=>[t.id,t.version]).sort()
+ return {...quote,review:digest([drawer.id,quote.lines,tenderVersions])}
 }
 
 export function counterCredits(s:State){
@@ -74,7 +93,7 @@ function receivedTenders(c:Context,input:unknown,accountId:string|null,totalCent
   }else if(method==='other'){
    const configured=find(c.s,'counterTender',row.tenderId)
    if(!configured.active)fail('COUNTER_TENDER','This manual tender is inactive.')
-   tender={method,amountCents,label:configured.name,tenderId:configured.id}
+   tender={method,amountCents,label:configured.name,tenderId:configured.id,clearingAccount:configured.clearingAccount}
   }else{
    tender={method,amountCents,label:method==='cash'?'Cash':'Paper check'}
    if(method==='check'){
@@ -103,6 +122,7 @@ export function returnQuote(s:State,drawer:Row,sale:Row,requested:unknown){
   if(!sold||seen.has(lineId))fail('COUNTER_RETURN','Choose each original sale line only once.')
   seen.add(lineId)
   const quantityMilli=amount(entry.quantity)
+  if(sold.stock?.serial&&quantityMilli!==1000)fail('COUNTER_LOT','Return a serial as one whole unit.')
   const remainingMilli=sold.quantityMilli-returned.flatMap(r=>r.lines as CounterLine[]).filter(line=>line.id===lineId).reduce((n,line)=>n+line.quantityMilli,0)
   if(quantityMilli>remainingMilli)fail('COUNTER_RETURN','The quantity exceeds the unreturned quantity on the original receipt.')
   // Differences of cumulative prices retain the original rounding across partial returns.
@@ -152,7 +172,7 @@ export const counter:Handler=(c,command,p)=>{
 
  const kind=command==='counter.sale'?'sale':'return'
  const reference=text(p.reference,'unique checkout reference'),review=text(p.review,'reviewed totals')
- const requestHash=digest([kind,p.drawerId,review,kind==='sale'?[p.cart,p.accountId??null,p.tenders]:[p.saleId,p.lines,p.reason,p.check??null]])
+ const requestHash=digest([kind,p.drawerId,review,kind==='sale'?[p.cart,p.accountId??null,p.tenders]:[p.saleId,p.lines,p.reason,p.check??null],...(p.creditInstruction?[p.creditInstruction]:[])])
  const prior=rows(c.s,'counterReceipt').find(r=>r.reference===reference)
  if(prior){
   if(prior.cashier.id===c.actor.id&&prior.requestHash===requestHash)return prior
@@ -180,10 +200,14 @@ export const counter:Handler=(c,command,p)=>{
   reason=text(p.reason,'return reason',2000)
   tenders=quote.tenders.map(t=>t.method==='check'?{...t,check:paperCheck(p.check)}:t)
  }
+ const creditInstruction=tenders.some(t=>t.credit)?text(p.creditInstruction,'customer instruction for the credit',2000):null
  const number='POS-'+String(rows(c.s,'counterReceipt').length+1).padStart(6,'0')
  const receipt=put(c.s,'counterReceipt',{kind,number,reference,requestHash,drawerId:drawer.id,location:drawer.location,binId,saleId,saleNumber,accountId,reason,
-  lines:quote.lines,totals:quote.totals,tenders,cashier:who(c),at:c.now})
- for(const line of quote.lines)moveStock(c,line.id,binId,(kind==='sale'?-1:1)*line.quantityMilli,{kind:'counterReceipt',id:receipt.id},kind==='sale'?'Retail checkout':'Retail return')
+  lines:quote.lines,totals:quote.totals,tenders,creditInstruction,cashier:who(c),at:c.now})
+ for(const line of quote.lines){
+  const source={kind:'counterReceipt',id:receipt.id,...(line.stock?{lotId:line.stock.lotId}:{})}
+  moveStock(c,line.stock?.itemId??line.id,binId,(kind==='sale'?-1:1)*line.quantityMilli,source,kind==='sale'?'Retail checkout':'Retail return')
+ }
  bump(c.s,'counterDrawer',drawer,{})
  event(c,command,null,receipt.id,{drawerId:drawer.id,totalCents:receipt.totals.totalCents,saleId})
  return receipt

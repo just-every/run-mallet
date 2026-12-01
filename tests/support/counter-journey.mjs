@@ -18,10 +18,10 @@ export async function counterCreditJourney(h){
  const cart=[{barcode:item.barcode,quantity:2}]
  const quotePath='/api/mallet/counter/quote?'
  const saleQuotePath=quotePath+new URLSearchParams({cart:JSON.stringify(cart)})
- const quote=await h.api(saleQuotePath)
  const helper=await h.person('second-cashier@example.test','admin')
  const technician=await h.person('counter-technician@example.test')
  await h.api(drawerPath,undefined,{as:helper.cookie,status:403})
+ assert.ok(!(await h.state({as:helper.cookie})).records.counterDrawer?.some(d=>d.id===drawer.id))
  await h.api(saleQuotePath,undefined,{as:technician.cookie,status:403})
  await h.api(saleQuotePath,undefined,{as:'',status:401})
  await h.stepUp(helper.cookie)
@@ -31,8 +31,13 @@ export async function counterCreditJourney(h){
  const account=await h.command('customer.save',{name:'Cedar Counter',kind:'person',contactIds:[contact.id],payerId:contact.id,billingContactId:contact.id,taxStatus:'standard'})
  const deposit=await h.command('deposit.record',{accountId:account.id,amountCents:300,method:'cash',reference:'POS-fixture-credit',evidence:'Customer prepaid three dollars for a future purchase.'})
  const tender=await h.command('counter.tender',{name:'Warranty account',clearingAccount:'Warranty receivables',active:true})
+ const quote=await h.api(saleQuotePath)
  const tenders=[{method:'customer-credit',sourceId:deposit.id,amountCents:300},{method:'other',tenderId:tender.id,amountCents:416}]
- const input={drawerId:quote.drawerId,cart,review:quote.review,reference:'POS-credit-sale',accountId:account.id,tenders}
+ const input={drawerId:quote.drawerId,cart,review:quote.review,reference:'POS-credit-sale',accountId:account.id,tenders,creditInstruction:'Use the three dollars prepaid on my account.'}
+ const db=await h.mf.getD1Database('DB')
+ await db.prepare("UPDATE mallet_session_proofs SET method='recovery'").run()
+ assert.equal((await h.command('counter.sale',input,{status:403})).error,'step_up_required')
+ await h.stepUp()
  await h.command('counter.sale',{...input,review:'older quote'},{status:409})
  await h.command('counter.sale',{...input,accountId:''},{status:409})
  await h.command('counter.sale',input,{as:technician.cookie,status:403})
@@ -49,7 +54,8 @@ export async function counterCreditJourney(h){
  const returnLines=[{lineId:sale.lines[0].id,quantity:1}],returnPath=quotePath+new URLSearchParams({saleId:sale.id,lines:JSON.stringify(returnLines)})
  const review=await h.api(returnPath)
  assert.deepEqual(review.tenders.map(t=>[t.method,t.amountCents]),[['customer-credit',300],['other',58]])
- const refund=await h.command('counter.return',{drawerId:drawer.id,saleId:sale.id,lines:returnLines,review:review.review,reference:'POS-credit-return',reason:'Returned unopened'})
+ const returnInput={drawerId:drawer.id,saleId:sale.id,lines:returnLines,review:review.review,reference:'POS-credit-return',reason:'Returned unopened',creditInstruction:'Restore the prepaid balance to my account.'}
+ const refund=await h.command('counter.return',returnInput)
  assert.equal(refund.totals.salesTaxCents,25)
  state=await h.state()
  assert.equal(state.records.deposit.find(d=>d.id===deposit.id).balance.unallocatedCents,300)
@@ -68,12 +74,50 @@ export async function counterCreditJourney(h){
  assert.equal(closed.close.deposit.totalCents,0)
  const fresh=await installation()
  try{
+  const before=await h.state()
   await restore(fresh,await archive(h))
   const recovered=await fresh.api(drawerPath)
   assert.deepEqual(recovered.close,closed.close)
   await shopSetup(fresh)
+  const after=await fresh.state()
+  for(const kind of ['counterReceipt','counterDrawer','counterTender','drawerMovement','stockMovement']){
+   assert.deepEqual(after.records[kind],before.records[kind],kind)
+  }
   const receipt=await fresh.request('/app/counter/receipts/'+refund.id+'/print')
   assert.equal(receipt.status,200)
   assert.match(await receipt.text(),/Total refunded/)
+ }finally{await fresh.close()}
+}
+
+export async function counterTrackedJourney(h){
+ const {item,bin}=await counterFixture(h)
+ const lot=await h.command('stock.lot',{itemBarcode:item.barcode,binBarcode:bin.barcode,quantity:1,serial:'LAMP-701',reference:'POS-serial-receipt',supplier:'Cedar',supplierLot:'L-101',unitCostCents:400,evidence:'Box label'})
+ const drawer=await h.command('drawer.open',{binId:bin.id,floatCents:1000})
+ const quoteCart=(cart,status=200)=>h.api('/api/mallet/counter/quote?'+new URLSearchParams({cart:JSON.stringify(cart)}),undefined,{status})
+ const cart=[{barcode:item.barcode,quantity:1,lot:lot.serial}]
+ await quoteCart([{...cart[0],quantity:0.5}],409)
+ const quote=await quoteCart(cart)
+ assert.equal(quote.lines[0].stock.serial,lot.serial)
+ const sale=await h.command('counter.sale',{drawerId:drawer.id,cart,review:quote.review,reference:'POS-tracked-sale',tenders:[{method:'cash',amountCents:quote.totals.totalCents}]})
+ const trace=()=>h.api('/api/mallet/trace?q=LAMP-701')
+ assert.equal((await trace()).lots[0].remainingMilli,0)
+ assert.equal((await trace()).counterReceipts[0].id,sale.id)
+ await quoteCart(cart,409)
+ const count=await h.command('stock.count',{itemBarcode:item.barcode,binBarcode:bin.barcode,mode:'blind',quantity:6,reason:'Attempt to count the sold serial again'})
+ await h.command('stock.approveCount',{countId:count.id,version:count.version,lotId:lot.id,reason:'Sold serial cannot be counted'}, {status:409})
+ const lines=[{lineId:sale.lines[0].id,quantity:1}]
+ const getReturn=(lines,status=200)=>h.api('/api/mallet/counter/quote?'+new URLSearchParams({saleId:sale.id,lines:JSON.stringify(lines)}),undefined,{status})
+ await getReturn([{...lines[0],quantity:0.5}],409)
+ const review=await getReturn(lines)
+ const returned=await h.command('counter.return',{saleId:sale.id,drawerId:drawer.id,lines,review:review.review,reference:'POS-tracked-return',reason:'Inspected original serial'})
+ assert.deepEqual(returned.lines[0].stock,sale.lines[0].stock)
+ assert.equal((await trace()).lots[0].remainingMilli,1000)
+ const fresh=await installation()
+ try{
+  await restore(fresh,await archive(h))
+  await shopSetup(fresh)
+  await fresh.api('/api/mallet/counter/drawers/'+drawer.id,undefined,{status:403})
+  const restored=await fresh.api('/api/mallet/trace?q=LAMP-701')
+  assert.deepEqual(restored,await trace())
  }finally{await fresh.close()}
 }

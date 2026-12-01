@@ -1,4 +1,4 @@
-import {lotRemaining} from './stock-trace'
+import {counterLotDelta,lotRemaining} from './stock-trace'
 // Stock is an append-only quantity ledger. Counts propose changes; approval never rewrites a receipt.
 import {bump,choice,event,expectVersion,fail,find,integer,put,rows,text,who,type Context,type Handler,type Row,type State} from './model'
 export const inventoryCommands=['stock.item','stock.bin','stock.receive','stock.reserve','stock.release','stock.count','stock.approveCount']
@@ -14,7 +14,7 @@ export function stockBalance(s:State,itemId:string,binId:string){
 // A count cannot recreate a serial held at another location or in non-saleable custody.
 function serialInCustody(s:State,serial:string){
  const key=serial.toLowerCase(),lots=rows(s,'stockLot').filter(l=>String(l.serial??'').toLowerCase()===key),ids=new Set(lots.map(l=>l.id))
- const available=lots.reduce((n,l)=>n+lotRemaining(s,l),0)
+ const available=lots.reduce((n,l)=>n+lotRemaining(s,l)-counterLotDelta(s,l.id),0)
  const inTransit=rows(s,'stockTransfer').filter(t=>t.status==='in-transit').flatMap(t=>t.lines).filter(l=>ids.has(l.lotId)).reduce((n,l)=>n+l.quantityMilli,0)
  const transferExceptions=rows(s,'stockTransferException').filter(e=>!e.correction&&ids.has(e.lotId)).reduce((n,e)=>n+e.quantityMilli,0)
  const quarantined=rows(s,'stockRma').filter(r=>String(r.serial??'').toLowerCase()===key).reduce((n,r)=>n+Math.max(0,r.quantityMilli-(r.shipment?.quantityMilli??0)-(r.disposition?.quantityMilli??0)),0)

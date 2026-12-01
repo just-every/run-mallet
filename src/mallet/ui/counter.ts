@@ -1,7 +1,7 @@
 import type {Actor} from '../auth'
-import {counterCredits,returnQuote,saleQuote,type CounterTender} from '../counter'
+import {counterCredits,counterLots,returnQuote,saleQuote,type CounterTender} from '../counter'
 import {binLocation,drawerLedger,openDrawer} from '../drawer'
-import {fail,find,rows,type Row,type State} from '../model'
+import {fail,MalletError,rows,type Row,type State} from '../model'
 import type {SalesReport} from '../reports/sales'
 import {area,box,e,field,form,hidden,money,select,when} from './common'
 
@@ -28,7 +28,11 @@ export function counterFormInput(input:Record<string,any>){
  switch(input.command){
   case 'drawer.open':input.floatCents=cents(input.floatUsd);break
   case 'drawer.move':input.amountCents=cents(input.movementUsd);break
-  case 'drawer.close':input.countedCashCents=cents(input.countedCashUsd);break
+  case 'drawer.close':
+   input.countedCashCents=cents(input.countedCashUsd)
+   if(input.countedCheckCount!==undefined)input.countedCheckCount=Number(input.countedCheckCount)
+   if(input.countedCheckUsd!==undefined)input.countedCheckCents=cents(input.countedCheckUsd)
+   break
   case 'counter.price':input.unitCents=cents(input.retailUsd);break
   case 'counter.tender':input.active=input.active==='yes';break
   case 'counter.sale': {
@@ -64,8 +68,9 @@ const checkFields=(label:string)=>`<fieldset><legend>${e(label)}</legend>${field
 function amountSummary(total:{subtotalCents:number;salesTaxCents:number;totalCents:number},label='Total'){
  return `<dl><dt>Subtotal</dt><dd>${money(total.subtotalCents)}</dd><dt>Sales tax</dt><dd>${money(total.salesTaxCents)}</dd><dt>${e(label)}</dt><dd><strong>${money(total.totalCents)}</strong></dd></dl>`
 }
-function lineList(lines:{description:string;sku:string;quantity:number;unitCents:number;subtotalCents:number}[]){
- return '<ul class="list">'+lines.map(l=>`<li><strong>${e(l.description)}</strong> · ${e(l.sku)} · ${e(l.quantity)} × ${money(l.unitCents)} · ${money(l.subtotalCents)}</li>`).join('')+'</ul>'
+const lotLabel=(lot?:{serial?:string;supplierLot:string})=>lot?' · '+(lot.serial?'Serial '+lot.serial:'Lot '+lot.supplierLot):''
+function lineList(lines:{description:string;sku:string;quantity:number;unitCents:number;subtotalCents:number;stock?:{serial:string;supplierLot:string}}[]){
+ return '<ul class="list">'+lines.map(l=>`<li><strong>${e(l.description)}</strong> · ${e(l.sku)}${e(lotLabel(l.stock))} · ${e(l.quantity)} × ${money(l.unitCents)} · ${money(l.subtotalCents)}</li>`).join('')+'</ul>'
 }
 function tenderList(tenders:CounterTender[]){
  return '<ul class="list">'+tenders.map(t=>`<li>${e(t.label)}${t.check?' #'+e(t.check.number):''} · ${money(t.amountCents)}</li>`).join('')+'</ul>'
@@ -73,7 +78,7 @@ function tenderList(tenders:CounterTender[]){
 function stockPrices(s:State,params:URLSearchParams){
  const code=params.get('price')??'',item=rows(s,'stockItem').find(i=>i.barcode.toLowerCase()===code.trim().toLowerCase())
  const lookup=get(root,field('Part barcode for pricing','price','text',code,'required maxlength="100"'),'Find part')
- const edit=item?`<p>${e(item.name)} · ${e(item.sku)}</p>`+form('counter.price',usd('Retail price (USD)','retailUsd',usdValue(item.retailPriceCents),true),'Save retail price',{barcode:item.barcode,version:item.version}):code?'<p role="alert">Unknown part barcode.</p>':''
+ const edit=item?`<p>${e(item.name)} · ${e(item.sku)}</p>`+form('counter.price',usd('Retail price (USD)','retailUsd',usdValue(item.retailPriceCents??item.sellCents),true),'Save retail price',{barcode:item.barcode,version:item.version}):code?'<p role="alert">Unknown part barcode.</p>':''
  return `<details ${code?'open':''}><summary>Set retail prices</summary>${lookup}${edit}</details>`
 }
 function tenderSettings(s:State){
@@ -88,11 +93,25 @@ function checkout(s:State,actor:Actor,drawer:Row,params:URLSearchParams){
  const cart=params.has('cart')?counterJson(params.get('cart'),'cart'):[]
  if(!Array.isArray(cart))fail('INPUT','Provide a valid cart.',null,400)
  const barcode=params.get('barcode')
- if(barcode)cart.push({barcode,quantity:Number(params.get('quantity')??1)})
- const quote=cart.length?saleQuote(s,drawer,cart):null
- const add=get(root,hidden('cart',JSON.stringify(quote?.cart??[]))+
-  field('Scan part barcode','barcode','text','','required autofocus maxlength="100" autocomplete="off"')+
-  quantity('Quantity','quantity',1,'required'),'Add to cart')
+ const lot=params.get('lot')??'',scanQuantity=Number(params.get('quantity')??1)
+ let quote=null,notice=''
+ try {
+  const wanted=barcode?[...cart,{barcode,quantity:scanQuantity,lot}]:cart
+  if(wanted.length)quote=saleQuote(s,drawer,wanted)
+ }catch(error){
+  if(!(error instanceof MalletError))throw error
+  notice=`<p role="alert">${e(error.message)}${error.code==='TAX_NOT_CONFIGURED'?' <a href="/app/tax">Configure shop tax</a>.':''}</p>`
+  if(barcode&&cart.length){
+   try{quote=saleQuote(s,drawer,cart)}catch(priorError){if(!(priorError instanceof MalletError))throw priorError}
+  }
+ }
+ const lots=counterLots(s,drawer.binId)
+ const options=lots.map(l=>`<option value="${e(l.reference)}">${e(l.catalog.sku+lotLabel({serial:l.serial,supplierLot:l.supplierLot}))}</option>`).join('')
+ const add=notice+get(root,hidden('cart',JSON.stringify(quote?.cart??cart))+
+  field('Scan part barcode','barcode','text',notice?barcode??'':'','required autofocus maxlength="100" autocomplete="off"')+
+  quantity('Quantity','quantity',notice?scanQuantity:1,'required')+
+  (lots.length?field('Lot reference or serial','lot','text',notice?lot:'','maxlength="200" list="counter-lots"')+`<datalist id="counter-lots">${options}</datalist>`:''),
+  'Add to cart')+(notice&&!quote&&cart.length?`<p><a href="${root}">Clear cart</a></p>`:'')
  if(!quote)return box('New sale',add)
  const adjust=quote.cart.map((_,i)=>`<li><a href="${root}?${e(new URLSearchParams({cart:JSON.stringify(quote.cart.filter((_x,index)=>index!==i))}))}">Remove ${e(quote.lines[i].description)}</a></li>`).join('')
  const tenders=usd('Cash (USD)','tender.cash',usdValue(quote.totals.totalCents))+usd('Paper check (USD)','tender.check')+
@@ -101,7 +120,7 @@ function checkout(s:State,actor:Actor,drawer:Row,params:URLSearchParams){
  const accounts=rows(s,'customerAccount').filter(a=>!a.mergedInto)
  const sources=actor.role==='owner'?counterCredits(s):[]
  const customer=accounts.length?select('Customer account','accountId',[['','Walk-in'],...accounts.map(a=>[a.id,a.name] as [string,string])]):''
- const credit=sources.length?select('Customer credit source','creditSource',[['','Choose credit'],...sources.map(source=>[source.sourceId,`${accounts.find(a=>a.id===source.accountId)?.name} · ${source.reference} · ${money(source.availableCents)} available`] as [string,string])])+usd('Customer credit (USD)','tender.credit'):''
+ const credit=sources.length?select('Customer credit source','creditSource',[['','Choose credit'],...sources.map(source=>[source.sourceId,`${accounts.find(a=>a.id===source.accountId)?.name} · ${source.reference} · ${money(source.availableCents)} available`] as [string,string])])+usd('Customer credit (USD)','tender.credit')+area('Customer instruction for the credit','creditInstruction','','maxlength="2000"'):''
  return box('Review sale',lineList(quote.lines)+amountSummary(quote.totals)+`<ul class="list">${adjust}</ul>`+add+
   form('counter.sale','<p>Enter the amounts received. For a split payment, enter each tender’s share of the total.</p>'+tenders+customer+credit,'Record sale and view receipt',
    {drawerId:drawer.id,cart:JSON.stringify(quote.cart),review:quote.review,reference:newReference()}))
@@ -112,11 +131,13 @@ export function returnPage(s:State,actor:Actor,sale:Row,params:URLSearchParams){
  if(!drawer)return back+box('Open a drawer to record a return','')
  const returned=rows(s,'counterReceipt').filter(r=>r.saleId===sale.id)
  const remaining=sale.lines.map((line:Row)=>({line,quantity:(line.quantityMilli-returned.flatMap(r=>r.lines).filter(l=>l.id===line.id).reduce((n,l)=>n+l.quantityMilli,0))/1000}))
- const fields=remaining.filter((entry:{quantity:number})=>entry.quantity>0).map(({line,quantity:available}:{line:Row;quantity:number})=>quantity(`${line.description} (up to ${available})`,'return.'+line.id,'',`max="${e(available)}"`)).join('')
+ const fields=remaining.filter((entry:{quantity:number})=>entry.quantity>0).map(({line,quantity:available}:{line:Row;quantity:number})=>quantity(`${line.description}${lotLabel(line.stock)} (up to ${available})`,'return.'+line.id,'',`max="${e(available)}"`)).join('')
  const lines=[...params.entries()].filter(([key,value])=>key.startsWith('return.')&&value!==''&&value!=='0').map(([key,value])=>({lineId:key.slice(7),quantity:Number(value)}))
  const quote=lines.length?returnQuote(s,drawer,sale,lines):null
- const review=quote?box('Review return',lineList(quote.lines)+amountSummary(quote.totals,'Refund total')+tenderList(quote.tenders)+
-  form('counter.return',area('Reason for return','reason','','required maxlength="2000"')+(quote.tenders.some(t=>t.method==='check')?checkFields('Issued refund check'):''),
+ const ownerRequired=actor.role!=='owner'&&quote?.tenders.some(t=>t.credit)
+ const review=ownerRequired?box('Owner confirmation required','<p>The owner must record the return of existing customer credit.</p>'):quote?box('Review return',lineList(quote.lines)+amountSummary(quote.totals,'Refund total')+tenderList(quote.tenders)+
+  form('counter.return',area('Reason for return','reason','','required maxlength="2000"')+(quote.tenders.some(t=>t.method==='check')?checkFields('Issued refund check'):'')+
+   (quote.tenders.some(t=>t.credit)?area('Customer instruction for the credit','creditInstruction','','required maxlength="2000"'):''),
    'Record return and view receipt',{saleId:sale.id,drawerId:drawer.id,review:quote.review,returnLines:JSON.stringify(lines),reference:newReference()})):''
  return `<div class="narrow">${back}${box('Original sale '+sale.number,lineList(sale.lines)+amountSummary(sale.totals)+
   (fields?get(counterReceiptUrl(sale.id)+'/return',fields,'Review quantities'):'<p>Every item on this sale has been returned.</p>'))}${review}</div>`
@@ -149,9 +170,10 @@ export function drawerPage(s:State,actor:Actor,drawer:Row,printing:boolean){
  const tenders='<ul class="list">'+ledger.tenders.map((t:{label:string;receivedCount:number;receivedCents:number;refundedCount:number;refundedCents:number})=>`<li>${e(t.label)} · Received ${t.receivedCount} / ${money(t.receivedCents)} · Refunded ${t.refundedCount} / ${money(t.refundedCents)}</li>`).join('')+'</ul>'
  const checks='<ul class="list">'+ledger.checks.map((c:{number:string;payer:string;bank:string;on:string;amountCents:number;receiptNumber:string})=>`<li>Check #${e(c.number)} · ${e(c.payer)} · ${e(c.bank)} · ${e(c.on)} · ${money(c.amountCents)} · ${e(c.receiptNumber)}</li>`).join('')+'</ul>'
  const movements='<ul class="list">'+ledger.movements.map((m:Row)=>`<li>${m.direction==='in'?'Paid in':'Paid out'} · ${money(m.amountCents)} · ${e(m.reason)} · ${when(m.at)}</li>`).join('')+'</ul>'
+ const countChecks=ledger.checks.length?field('Counted checks','countedCheckCount','number','','min="0" required')+usd('Counted check total (USD)','countedCheckUsd','',true):''
  const forms=drawer.cashier.id===actor.id?form('drawer.move',select('Direction','direction',[['in','Paid in'],['out','Paid out']])+
   usd('Cash movement (USD)','movementUsd','',true)+area('Movement reason','reason','','required maxlength="2000"'),'Record cash movement',{drawerId:drawer.id,version:drawer.version})+
-  form('drawer.close',usd('Counted drawer cash (USD)','countedCashUsd','',true)+area('Reason for any variance','reason','','maxlength="2000"'),'Close drawer and create deposit batch',{drawerId:drawer.id,version:drawer.version}):''
+  form('drawer.close',usd('Counted drawer cash (USD)','countedCashUsd','',true)+countChecks+area('Reason for any variance','reason','','maxlength="2000"'),'Close drawer and create deposit batch',{drawerId:drawer.id,version:drawer.version}):''
  const batch=close?box('Bank deposit batch',`<dl><dt>Cash deposit</dt><dd>${money(close.deposit.cashCents)}</dd><dt>Check deposit</dt><dd>${money(close.deposit.checkCents)} · ${e(close.deposit.checkCount)} checks</dd><dt>Total deposit</dt><dd>${money(close.deposit.totalCents)}</dd></dl>${checks}`+
   (printing?'<p class="counter-print-hide">Use your browser’s Print command to print or save the deposit slip.</p>':`<p class="counter-print-hide"><a href="${drawerCloseUrl(drawer.id)}/print">Print deposit slip</a></p>`)):''
  const balances=close?`<dl><dt>Counted cash</dt><dd>${money(close.countedCashCents)}</dd><dt>Over / short</dt><dd>${money(close.varianceCents)}</dd><dt>Float kept</dt><dd>${money(close.retainedFloatCents)}</dd></dl><p>${e(close.reason)}</p>`:''

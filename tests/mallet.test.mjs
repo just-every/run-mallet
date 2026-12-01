@@ -954,3 +954,4 @@ test('agent preparation resources retain exact outcomes and enforce current nati
 
 test('POS-001: exact customer credit, original tender, cashier authority and portable drawer records',async()=>{const {counterCreditJourney}=await import('./support/counter-journey.mjs');await run(counterCreditJourney)})
 test('POS-001: scan a split sale, print receipts, return stock and close a short drawer at 1440 and 390',async()=>{const {counterBrowser}=await import('./counter-browser.mjs');await counterBrowser()})
+test('POS-001: whole serial sale and return preserve stock provenance through recovery',async()=>{const {counterTrackedJourney}=await import('./support/counter-journey.mjs');await run(counterTrackedJourney)})
