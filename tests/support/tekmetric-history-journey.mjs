@@ -6,6 +6,7 @@ import {shopSetup} from './diagnosis-journey.mjs'
 
 const previewPath='/api/mallet/imports/tekmetric-preview',applyPath='/api/mallet/imports/tekmetric-apply'
 const history='/api/mallet/repair-history'
+const originalPath=digest=>'/api/mallet/imports/tekmetric-original?digest='+digest
 const fixture=()=>readFile(new URL('../fixtures/tekmetric/posted-orders.json',import.meta.url),'utf8')
 
 async function submit(h,action,raw,fields={}){
@@ -37,6 +38,7 @@ export async function tekmetricHistoryJourney(h){
  assert.match(review,/No VIN supplied/)
  assert.match(review,/\$678\.15/)
  assert.match(review,/one page of a multipage capture/)
+ assert.match(review,/supplied on 2 of 3 orders/)
  const fingerprint=review.match(/name="fingerprint" value="([a-f0-9]{64})"/)?.[1]
  assert.ok(fingerprint)
  const result=await h.api(previewPath,{raw})
@@ -48,6 +50,7 @@ export async function tekmetricHistoryJourney(h){
  assert.deepEqual(await h.state(),before,'preview leaves the live workshop version and records untouched')
  assert.deepEqual(await h.api('/api/mallet/audit?q=import.tekmetric.apply'),auditBefore)
  assert.deepEqual((await h.api(history)).orders,[],'preview publishes no history')
+ assert.equal((await h.request(originalPath(result.sourceDigest))).status,404,'preview never stores the source file')
 
  const changed=raw.replace('"totalSales": 53170','"totalSales": 53171')
  const stale=await submit(h,'apply',changed,{fingerprint,confirm:'yes'})
@@ -63,6 +66,11 @@ export async function tekmetricHistoryJourney(h){
  const applied=await submit(h,'apply',raw,{fingerprint,confirm:'yes'})
  assert.equal(applied.status,200)
  assert.match(await applied.text(),/3 orders added/)
+ const original=await h.request(originalPath(result.sourceDigest))
+ assert.equal(original.status,200)
+ assert.match(original.headers.get('content-disposition'),/attachment/)
+ assert.equal(await original.text(),raw,'the entire source stays byte-for-byte intact')
+ assert.equal((await h.request(originalPath(result.sourceDigest),{as:advisor.cookie})).status,403)
  const retained=(await h.api(history)).orders
  assert.equal(retained.length,3)
  assert.deepEqual(retained.map(row=>[row.sourceId,row.totals.totalSales,row.assetId]),[[803,2300,null],[802,12345,null],[801,53170,asset.id]])
@@ -84,7 +92,7 @@ export async function tekmetricHistoryJourney(h){
  assert.equal((await h.command('asset.erase',{assetId:asset.id,confirm:'ERASE'},{status:409})).error,'ASSET_IN_USE')
 
  const replay=await h.api(applyPath,{raw,fingerprint})
- assert.deepEqual(replay,{fingerprint,orders:3,matched:1,unmatched:2,totals:result.totals,added:0,updated:0})
+ assert.deepEqual(replay,{fingerprint,sourceDigest:result.sourceDigest,orders:3,matched:1,unmatched:2,totals:result.totals,added:0,updated:0})
  assert.deepEqual((await h.api(history)).orders,retained)
  assert.equal((await h.api('/api/mallet/audit?q=import.tekmetric.apply')).entries.length,1)
  assert.equal((await h.api(previewPath,{raw:changed},{status:409})).error,'TEKMETRIC_ORDER_CHANGED')
@@ -98,12 +106,46 @@ export async function tekmetricHistoryJourney(h){
  assert.ok(linked.every(receipt=>receipt.added===0))
  assert.equal((await h.api(history+'?assetId='+second.id)).orders[0].totals.totalSales,12345)
 
+ const overlapping=JSON.stringify({...capture, note:'é'.repeat(60000)})
+ const overlap=await h.api(previewPath,{raw:overlapping})
+ const repeat=await h.api(applyPath,{raw:overlapping,fingerprint:overlap.fingerprint})
+ assert.equal(repeat.added+repeat.updated,0)
+ assert.equal(await (await h.request(originalPath(overlap.sourceDigest))).text(),overlapping)
  const portable=await archive(h)
  await run(async destination=>{
+  assert.deepEqual((await destination.api(history)).orders,[],'an independent installation has its own history')
+  assert.equal((await destination.request(originalPath(result.sourceDigest))).status,404)
   await restore(destination,portable)
   assert.deepEqual((await destination.api(history)).orders,(await h.api(history)).orders)
+  assert.equal(await (await destination.request(originalPath(result.sourceDigest))).text(),raw)
+  assert.equal(await (await destination.request(originalPath(overlap.sourceDigest))).text(),overlapping)
   const replayed=await destination.api(applyPath,{raw,fingerprint:rematched.fingerprint})
   assert.equal(replayed.added+replayed.updated,0)
+ })
+
+ const contact=await h.command('contact.save',{name:'Synthetic customer',email:'tekmetric-customer@example.test',communication:'none'})
+ const account=await h.command('customer.save',{name:'Synthetic customer',kind:'person',contactIds:[contact.id],payerId:contact.id,billingContactId:contact.id,taxStatus:'unknown'})
+ await h.command('customer.linkAsset',{assetId:asset.id,version:asset.version,customerId:account.id,customerVersion:account.version,reason:'Customer verified the VIN'})
+ const customerId=account.id
+ const exported=await h.command('customer.export',{customerId})
+ assert.equal(exported.records.tekmetricOrder.length,1)
+ assert.ok(exported.tekmetricOriginals.some(source=>source.original===raw))
+ const categories=['personal','import'],hold=await h.command('retention.hold',{customerId,scope:'import',reason:'Preserve evidence',caseReference:'TM-1'})
+ assert.equal((await h.command('retention.preview',{customerId,categories})).counts.tekmetricOriginals,0)
+ await h.command('retention.release',{holdId:hold.id,version:hold.version,reason:'Hold satisfied',consent:true})
+ const erasure=await h.command('retention.preview',{customerId,categories})
+ assert.equal(erasure.counts.tekmetricOriginals,2)
+ const receipt=await h.command('customer.erase',{customerId,categories,fingerprint:erasure.fingerprint,reason:'Customer requested erasure',consentEvidence:'Owner verified request TM-1',consent:true,confirm:'ERASE'})
+ assert.equal(receipt.counts.tekmetricOriginals,2)
+ assert.equal((await h.request(originalPath(result.sourceDigest))).status,404)
+ assert.equal((await h.request(originalPath(overlap.sourceDigest))).status,404)
+ assert.equal((await h.api(previewPath,{raw:raw.trim()},{status:409})).error,'TEKMETRIC_SOURCE_WITHDRAWN')
+ assert.equal((await h.api(history+'?assetId='+asset.id)).orders[0].totals.totalSales,53170)
+ const afterErasure=await archive(h)
+ await run(async destination=>{
+  await restore(destination,afterErasure)
+  assert.equal((await destination.request(originalPath(result.sourceDigest))).status,404)
+  assert.equal((await destination.api(previewPath,{raw},{status:409})).error,'TEKMETRIC_SOURCE_WITHDRAWN')
  })
 }
 
@@ -119,5 +161,9 @@ export async function tekmetricInputJourney(h){
   const input=structuredClone(original);mutate(input)
   assert.equal((await h.api(previewPath,{raw:JSON.stringify(input)},{status:400})).error,code)
  }
+ const raw=await fixture()
+ assert.equal((await h.api(previewPath,{raw:raw.replace('53170,','53170.00000000000000001,')},{status:400})).error,'TEKMETRIC_MONEY')
+ assert.equal((await h.api(previewPath,{raw:raw.replace('"id": 801','"id": 999, "id": 801')},{status:400})).error,'TEKMETRIC_SHAPE')
+ assert.equal((await h.api(previewPath,{raw:raw.replace('"id": 801','"apiKey": "synthetic-placeholder", "id": 801')},{status:400})).error,'TEKMETRIC_SOURCE')
  assert.deepEqual((await h.api(history)).orders,[])
 }

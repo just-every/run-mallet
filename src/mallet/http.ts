@@ -160,7 +160,7 @@ import {qualityFormInput} from './ui/quality'
 import {jobPage} from './ui/job'
 import {taxPage,taxNotice,invoiceTotals,lineTax} from './ui/tax'
 import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
-import {previewTekmetric,applyTekmetric,hasTekmetricHistory} from './imports/tekmetric'
+import {previewTekmetric,applyTekmetric,hasTekmetricHistory,readTekmetricOriginal} from './imports/tekmetric'
 import {decodeTekmetricFile,tekmetricLimits} from './imports/tekmetric-source'
 import {repairHistoryPage,tekmetricReview,tekmetricApplied} from './ui/tekmetric'
 import * as imports from './imports/index'
@@ -376,7 +376,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(path==='/app/repair-history'||path==='/api/mallet/repair-history'){
    if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
    const result=await searchRepairHistory(env.DB,actor,auth.authority,url.searchParams)
-   return isApi?json(result):page('Repair history',repairHistoryPage(result),actor,200,{section:'customers'})
+   return isApi?json(result):page('Repair history',repairHistoryPage(result,actor.role==='owner'),actor,200,{section:'customers'})
   }
   if(path.startsWith('/api/mallet/media/'))return await mediaResponse(request,env,actor,auth.authority)
   if(!['GET','POST','PUT','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
@@ -391,6 +391,12 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(path.startsWith('/api/mallet/imports/') || path.startsWith('/app/move-in/')) {
    if(!human(actor))throw new HttpError(403,'manager_required')
    const api=path.startsWith('/api/'),action=path.split('/').at(-1)
+   if(action==='tekmetric-original'){
+    if(!api)throw new HttpError(404,'not_found')
+    if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
+    const original=await readTekmetricOriginal(env.DB,actor,auth.authority,url.searchParams.get('digest')??'')
+    return new Response(request.method==='HEAD'?null:original,{headers:{...headers,'content-type':'application/json; charset=utf-8','content-disposition':'attachment; filename="tekmetric-original.json"'}})
+   }
    if(action==='journal' && request.method==='GET') {
     const result=await imports.journal(env.DB,actor,url.searchParams.get('id')??'',auth.authority)
     return api?json(result):page('Import journal',importJournal(result),actor,200,{section:'move-in'})

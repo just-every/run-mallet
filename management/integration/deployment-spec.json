@@ -358,6 +358,12 @@
       "name": "core-0125_mallet_tekmetric_history.sql",
       "sha256": "f2272019178c824ad302289c8f6583030b73db69736286b4420a1e383536206d",
       "sql": "CREATE INDEX mallet_tekmetric_vehicle_history ON mallet_records(\n  json_extract(value,'$.assetId'), julianday(json_extract(value,'$.postedDate')) DESC, id DESC\n) WHERE kind='tekmetricOrder';\n\nCREATE INDEX mallet_tekmetric_posted_history ON mallet_records(\n  julianday(json_extract(value,'$.postedDate')) DESC, id DESC\n) WHERE kind='tekmetricOrder';\n\nCREATE INDEX mallet_tekmetric_match_vin ON mallet_records(upper(trim(json_extract(value,'$.identifier'))))\nWHERE kind='asset' AND coalesce(json_extract(value,'$.assetType'),'vehicle')='vehicle'\n  AND json_extract(value,'$.privacyErasedAt') IS NULL;\n\n-- Both one-at-a-time asset erasure and RepairShopr undo remove native assets.\nCREATE TRIGGER mallet_tekmetric_keep_vehicle BEFORE DELETE ON mallet_records\nWHEN OLD.kind='asset' AND EXISTS(\n  SELECT 1 FROM mallet_records WHERE kind='tekmetricOrder' AND json_extract(value,'$.assetId')=OLD.id\n) BEGIN\n  SELECT RAISE(ABORT,'TEKMETRIC_ASSET_IN_USE');\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0126_mallet_tekmetric_sources.sql",
+      "sha256": "b002df19e1feed8f9c24b65fcf731448390be06f0d14aeb7bda579304b7d7782",
+      "sql": "CREATE TABLE mallet_tekmetric_sources (\n  digest TEXT PRIMARY KEY NOT NULL,\n  order_ids TEXT NOT NULL CHECK(json_valid(order_ids) AND json_type(order_ids)='array'),\n  original TEXT,\n  withdrawn_at TEXT,\n  CHECK((original IS NULL) = (withdrawn_at IS NOT NULL))\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

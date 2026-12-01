@@ -76,7 +76,8 @@ The owner can import posted repair orders from a saved Tekmetric API capture.
 In **Move in**, choose the file and select **Preview Tekmetric history**.
 Review the order count, original amounts and unmatched vehicles, then choose
 the same file again and approve the import. Preview writes nothing. Changing any
-file bytes or a proposed vehicle link requires a fresh preview.
+file bytes or a proposed vehicle link requires a fresh preview. When an optional
+amount is present on only some orders, the preview shows how many supplied it.
 
 Use one authorized `GET /repair-orders` JSON response page from one Tekmetric
 shop. Keep the orders in `content`. Use posted or posted-to-A/R orders with
@@ -105,6 +106,11 @@ digest. Overlapping files add each source order once per Tekmetric shop.
 If a later capture changes the retained amounts or other order facts,
 Mallet refuses those changes and preserves the first record.
 
-The history is read-only. It creates no live repair orders, invoices or
-payments. Keep the original files to access fields outside this history
-view.
+The history is read-only and creates no live repair orders, invoices or
+payments. The owner can download each exact source file from its apply receipt.
+The history links to the first source file for each order when it is available.
+The original preserves all the fields supplied, including any report filters,
+snapshot metadata, job details and vehicle fields outside the search view.
+Files are included in the workshop backup. Eligible customer erasure withdraws
+whole affected files, including shared files, and leaves the permitted service
+and financial history. Import holds protect those shared files.

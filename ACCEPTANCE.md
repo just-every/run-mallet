@@ -1495,7 +1495,7 @@ Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-
 1. Import a real owner-authorized source capture spanning paid/open ROs, declined work, deposits and inspection media; reconcile customer populations beyond filtered customer reports, counts, dollars and attachment access; reproduce three Smart Jobs and one matrix-priced part with the source totals and reconcile inventory per SKU and bin as MOVE-013 requires.
 
 **Evidence.** `src/mallet/imports/tekmetric.ts`; `src/mallet/read-model/search.ts`; `tests/support/tekmetric-history-journey.mjs`
-**Gap.** Offline posted Tekmetric orders can be reviewed, linked by VIN and searched with original source totals. Synthetic file, replay and restore evidence only. Production extraction and reconciliation, customer CSV, open orders, decisions, deposits, media, setup and inventory remain outstanding.
+**Gap.** Offline posted Tekmetric orders can be reviewed, linked by VIN and searched with original source totals. Exact source files are retained, backed up and withdrawn by reviewed customer erasure. Synthetic evidence only. Production extraction and reconciliation, customer CSV, open orders, decisions, deposits, media, setup and inventory remain outstanding.
 
 #### MOVE-002 — Shopmonkey move-in
 

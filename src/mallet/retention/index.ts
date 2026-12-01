@@ -61,8 +61,10 @@ export async function retentionCommand(env:Bindings,actor:Actor,authority:Author
  const expectedMediaVersion=snap.mediaVersion+unlockKeys
  const checkedSnapshot=async()=>{const value=await snapshot(env,grant);if(value.state.version!==expectedVersion||value.mediaVersion!==expectedMediaVersion)fail('CONCURRENT_CHANGE','Records, media, temporary secrets or holds changed after approval. Preview the remaining work.');return value}
  let current=await checkedSnapshot()
- receipt={...receipt,version:receipt.version+1,phase:'keys-purged',counts:{...receipt.counts,unlockKeys}}
- await commit(env,grant,[write('retentionReceipt',receipt)],current)
+ const sourceDigests=reviewed.value.tekmetricSourceDigests
+ const withdrawOriginals=sourceDigests.length?[...await portabilityCheckpoint(env.DB),{sql:'UPDATE mallet_tekmetric_sources SET original=NULL,withdrawn_at=? WHERE digest IN (SELECT value FROM json_each(?)) AND withdrawn_at IS NULL',params:[now,JSON.stringify(sourceDigests)]}]:[]
+ receipt={...receipt,version:receipt.version+1,phase:'keys-purged',counts:{...receipt.counts,unlockKeys,tekmetricOriginals:sourceDigests.length}}
+ await commit(env,grant,[...withdrawOriginals,write('retentionReceipt',receipt)],current)
  expectedVersion++
  current=await checkedSnapshot()
   for(const assetId of reviewed.value.importAssetIds){

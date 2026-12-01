@@ -132,11 +132,13 @@ export async function searchRepairHistory(db:D1Database,actor:Actor,authority:Au
   )) WHERE instr(lower(value),lower(?))>0)`)
   bindings.push(q)
  }
- const records=await checked<{value:string;label:string|null}>(db,actor,authority,`SELECT r.value,json_extract(a.value,'$.label') AS label
+ const records=await checked<{value:string;label:string|null;original_available:number}>(db,actor,authority,`SELECT r.value,json_extract(a.value,'$.label') AS label,
+   EXISTS(SELECT 1 FROM mallet_tekmetric_sources s
+     WHERE s.digest=json_extract(r.value,'$.sourceDigest') AND s.withdrawn_at IS NULL) AS original_available
   FROM mallet_records r LEFT JOIN mallet_records a ON a.kind='asset' AND a.id=json_extract(r.value,'$.assetId')
   WHERE ${filters.join(' AND ')}
   ORDER BY julianday(json_extract(r.value,'$.postedDate')) DESC,r.id DESC LIMIT ? OFFSET ?`,[...bindings,PAGE_SIZE+1,offset])
  return {q,assetId,assetLabel:asset?.label??null,orders:records.slice(0,PAGE_SIZE).map(row=>({
-  ...(JSON.parse(row.value) as TekmetricOrder),assetLabel:row.label,
+  ...(JSON.parse(row.value) as TekmetricOrder),assetLabel:row.label,originalAvailable:row.original_available===1,
  })),nextOffset:records.length>PAGE_SIZE?offset+PAGE_SIZE:null}
 }

@@ -6,6 +6,10 @@ A backup holds your workshop records: assets, jobs, estimates and their frozen a
 
 Keep backups private. They contain your customers' names and contact details.
 
+Tekmetric move-in backups carry searchable repair history and exact source JSON,
+including fields outside the history view. A post-erasure backup carries the
+withdrawal record for an affected file and excludes its original bytes.
+
 ## Download a backup
 
 The owner can download one at any time from **Data & access**: press **Download workshop backup**. You get `workshop.rer`. Your browser saves it outside the `run-mallet` folder, readable by other users. Before you can import it, move it into the folder's `exports/` directory and make it private:

@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/provenance/identity'
-import { assertNoCredentials } from '../../modules/import-kit/src/provenance/credentials'
+import { liveCredentialRemoved, removeCredentials } from '../../modules/import-kit/src/provenance/credentials'
+import { parseApiJson } from '../../modules/import-kit/src/readers/numeric-lexemes'
 import { reject } from './types'
 
 export const tekmetricLimits = { bytes: 128 * 1024, orders: 100 } as const
@@ -10,6 +11,7 @@ export const tekmetricMoney = [
   ['laborSales', 'Labor sales'], ['partsSales', 'Parts sales'], ['subletSales', 'Sublet sales'],
   ['feeTotal', 'Fees'], ['discountTotal', 'Discounts'],
 ] as const
+const moneyFields = new Set<string>(tekmetricMoney.map(([field]) => field))
 export type HistoryMoney = Partial<Record<typeof tekmetricMoney[number][0], number>> & { totalSales: number }
 export type TekmetricOrder = {
   id: string
@@ -56,14 +58,15 @@ function vin(value: unknown): string | null {
   return value.trim().toUpperCase()
 }
 
-function totals(row: Record<string, unknown>, label: string): HistoryMoney {
+function totals(row: Record<string, unknown>, label: string, index: number, numericLexemes: Readonly<Record<string, string>>): HistoryMoney {
   const result: HistoryMoney = { totalSales: 0 }
   for (const [key] of tekmetricMoney) {
     const value = row[key]
     if (value == null && key !== 'totalSales') continue
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || Math.abs(value) > 1e11)
+    const lexeme = numericLexemes[`/content/${index}/${key}`]
+    if (typeof value !== 'string' || value !== lexeme || !/^-?\d+$/.test(lexeme) || Math.abs(Number(value)) > 1e11)
       reject('TEKMETRIC_MONEY', `${label} ${key} must be an integer amount in cents.`, 400)
-    result[key] = value
+    result[key] = Number(value)
   }
   return result
 }
@@ -83,11 +86,22 @@ export function tekmetricSource(raw: unknown) {
     reject('TEKMETRIC_LIMIT', 'Choose a nonempty Tekmetric JSON file up to 128 KiB.', 400)
   if (Buffer.from(raw, 'utf8').toString('utf8') !== raw)
     reject('TEKMETRIC_SHAPE', 'The Tekmetric file must be valid UTF-8 JSON.', 400)
-  let parsed: unknown
-  try { parsed = JSON.parse(raw.replace(/^\uFEFF/, '')) }
-  catch { reject('TEKMETRIC_SHAPE', 'The Tekmetric file must be valid JSON.', 400) }
+  let parsed, numericLexemes
+  try {
+    const result = parseApiJson(raw.replace(/^\uFEFF/, ''), { artifact: 'Tekmetric repair orders' }, [], {
+      preserveNumberLexeme: path => path.length === 3 && path[0] === 'content' && moneyFields.has(String(path[2])),
+    } as Parameters<typeof parseApiJson>[3])
+    parsed = result.value
+    numericLexemes = result.context.numericLexemes
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('CREDENTIAL'))
+      reject('TEKMETRIC_SOURCE', 'Upload response data without credentials or request headers.', 400)
+    reject('TEKMETRIC_SHAPE', 'The Tekmetric file must be valid JSON with no duplicate field names.', 400)
+  }
   const capture = object(parsed, 'The repair order capture')
-  try { assertNoCredentials(capture) }
+  try {
+    if (removeCredentials(parsed).removed.some(liveCredentialRemoved)) throw new Error('credential')
+  }
   catch { reject('TEKMETRIC_SOURCE', 'Upload response data without credentials or request headers.', 400) }
   if (!Array.isArray(capture.content) || !capture.content.length || capture.content.length > tekmetricLimits.orders)
     reject('TEKMETRIC_LIMIT', 'Include 1 to 100 closed repair orders in the content array.', 400)
@@ -120,14 +134,14 @@ export function tekmetricSource(raw: unknown) {
     return {
       id: `tekmetric:${shopId}:${sourceId}`, shopId, sourceId, vehicleId, statusId,
       repairOrderNumber: positiveId(row.repairOrderNumber, label + ' number'),
-      postedDate: timestamp(row.postedDate, label + ' postedDate'), totals: totals(row, label),
+      postedDate: timestamp(row.postedDate, label + ' postedDate'), totals: totals(row, label, index, numericLexemes),
       vin: vehicle?.vin ?? null, sourceDigest, capturedAt,
     }
   })
   const shopId = orders[0].shopId
   if (orders.some(order => order.shopId !== shopId) || [...vehicles.values()].some(vehicle => vehicle.shopId !== undefined && vehicle.shopId !== shopId))
     reject('TEKMETRIC_SHOP', 'Use a capture from one Tekmetric shop per file.', 400)
-  return { orders, shopId, sourceDigest, capturedAt, morePages: typeof capture.totalPages === 'number' && capture.totalPages > 1 }
+  return { orders, shopId, sourceDigest, capturedAt, original: raw, morePages: typeof capture.totalPages === 'number' && capture.totalPages > 1 }
 }
 
 /** Same source order across pages or files, independent of VIN enrichment and capture metadata. */

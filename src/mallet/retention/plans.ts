@@ -3,9 +3,10 @@ import type {Bindings} from '../../auth.server'
 import {choice,fail,rows,text,type Row} from '../model'
 import {commit,customerScope,held,retainedNotice,type CustomerScope,type Snapshot} from './store'
 import type {Sql} from '../media/types'
+import {tekmetricSources} from './tekmetric'
 
 export type MediaInventory={findings:any[];uploads:any[];chunks:{upload_id:string;ordinal:number;byte_length:number}[];resolutions:any[]}
-export type ErasurePlan={customerId:string;mode:'erase'|'retention';mediaJobIds:string[];personal:boolean;importAssetIds:string[];counts:{findings:number;uploads:number;incompleteUploads:number;chunks:number;bytes:number;resolutions:number;personalProfiles:number;importProfiles:number};held:{id:string;scope:string;jobId:string|null}[];retained:string;fingerprint:string}
+export type ErasurePlan={customerId:string;mode:'erase'|'retention';mediaJobIds:string[];personal:boolean;importAssetIds:string[];tekmetricSourceDigests:string[];counts:{findings:number;uploads:number;incompleteUploads:number;chunks:number;bytes:number;resolutions:number;personalProfiles:number;importProfiles:number;tekmetricOriginals:number};held:{id:string;scope:string;jobId:string|null}[];retained:string;fingerprint:string}
 export const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex')
 export async function mediaInventory(env:Bindings,scope:CustomerScope):Promise<MediaInventory>{
  const ids=JSON.stringify([...scope.jobIds]),[findings,uploads,chunks,resolutions]=await env.DB.batch([
@@ -37,8 +38,10 @@ export async function plan(env:Bindings,grant:Sql,snap:Snapshot,input:any,mode:'
  // either preserves both; a media-only request never withdraws source custody.
  const importAssetIds=personal&&selected.has('import')?scope.assets.filter(a=>!a.privacyErasedAt).map(a=>a.id):[]
  if(personal&&!selected.has('import'))fail('IMPORT_CUSTODY','Select import custody with personal profiles so retained originals cannot resurrect erased values.',null,400)
+ const source=tekmetricSources(scope,false)
+ const tekmetricSourceDigests=personal?(await env.DB.prepare(source.sql).bind(...source.params).all<{digest:string;withdrawn_at:string|null}>()).results.filter(row=>row.withdrawn_at===null).map(row=>row.digest):[]
  const jobIds=new Set(mediaJobIds),uploads=inventory.uploads.filter(u=>jobIds.has(u.job_id)),uploadIds=new Set(uploads.map(u=>u.id)),chunks=inventory.chunks.filter(c=>uploadIds.has(c.upload_id))
- const value={customerId:scope.customerId,mode,mediaJobIds,personal,importAssetIds,counts:{findings:inventory.findings.filter(f=>jobIds.has(f.job_id)).length,uploads:uploads.length,incompleteUploads:uploads.filter(u=>!u.complete).length,chunks:chunks.length,bytes:chunks.reduce((n,c)=>n+c.byte_length,0),resolutions:inventory.resolutions.filter(r=>jobIds.has(r.job_id)).length,personalProfiles:personal?scope.accounts.length+rows(snap.state,'contact').filter(c=>scope.contactIds.has(c.id)&&!rows(snap.state,'customerAccount').some(a=>!scope.accountIds.has(a.id)&&a.contactIds?.includes(c.id))).length+scope.assets.length:0,importProfiles:importAssetIds.length},held:rows(snap.state,'retentionHold').filter(h=>!h.releasedAt&&(!h.customerId||scope.accountIds.has(h.customerId))&&(!h.jobId||scope.jobIds.has(h.jobId))).map(h=>({id:h.id,scope:h.scope,jobId:h.jobId??null})),retained:retainedNotice}
+ const value={customerId:scope.customerId,mode,mediaJobIds,personal,importAssetIds,tekmetricSourceDigests,counts:{findings:inventory.findings.filter(f=>jobIds.has(f.job_id)).length,uploads:uploads.length,incompleteUploads:uploads.filter(u=>!u.complete).length,chunks:chunks.length,bytes:chunks.reduce((n,c)=>n+c.byte_length,0),resolutions:inventory.resolutions.filter(r=>jobIds.has(r.job_id)).length,personalProfiles:personal?scope.accounts.length+rows(snap.state,'contact').filter(c=>scope.contactIds.has(c.id)&&!rows(snap.state,'customerAccount').some(a=>!scope.accountIds.has(a.id)&&a.contactIds?.includes(c.id))).length+scope.assets.length:0,importProfiles:importAssetIds.length,tekmetricOriginals:tekmetricSourceDigests.length},held:rows(snap.state,'retentionHold').filter(h=>!h.releasedAt&&(!h.customerId||scope.accountIds.has(h.customerId))&&(!h.jobId||scope.jobIds.has(h.jobId))).map(h=>({id:h.id,scope:h.scope,jobId:h.jobId??null})),retained:retainedNotice}
  await commit(env,grant,[],snap)
  return {scope,inventory,value:{...value,fingerprint:digest({value,stateVersion:snap.state.version,mediaVersion:snap.mediaVersion,policyVersion:policy?.version??null})} as ErasurePlan}
 }

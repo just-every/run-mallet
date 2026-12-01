@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8bf84561e84c386c6537baca2ed8235505abcc5a1fb1ecf99f5d5411accfd045",
+      "sha256": "8d6a1faea15de5ba46ad28b06fec4865cf88862f6d4fbdfd12045e60695da4c6",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "7a674345690c2f8ec39cb078c8763906fcee23fc33df4a6f0cf523eccbc0e3f7",
+      "sha256": "9830a903504411841e411eb75571ae077ceab6e3b5a37ad23d1cdcbd59cc41da",
       "executable": false
     },
     "deploy-demo.json": {
@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df62e4f32b429fc9d7f988245fb94045b0ff8db90090c50b6ad73aeae26c9d8f",
+      "sha256": "6362efe0e4f2e9dff9315df0a91ed2151fdd7e6001a078d6a15b6721cb95c3af",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -692,7 +692,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "88727f4aacef37a0518a00ace013ef33cacb1ac7c824a951912b22b4de73256a",
+      "sha256": "77a33a623d733532f810d2a9b2c9f964da09f137e1368df14fde0e546b97c9d4",
       "executable": false
     },
     "docs/operations.md": {
@@ -796,7 +796,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "14916959ed50234d1d85c796a774f0b6f2d54c11e78c9bec1a47e9c5d7764899",
+      "sha256": "b86c6645c2c5b6b9dd750c1056299457c04030593925c9b00c691b040fbdc6b0",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1029,6 +1029,10 @@
     },
     "migrations/core/0125_mallet_tekmetric_history.sql": {
       "sha256": "f2272019178c824ad302289c8f6583030b73db69736286b4420a1e383536206d",
+      "executable": false
+    },
+    "migrations/core/0126_mallet_tekmetric_sources.sql": {
+      "sha256": "b002df19e1feed8f9c24b65fcf731448390be06f0d14aeb7bda579304b7d7782",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1956,7 +1960,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "ff9d6a6191c3a94ba05cf28d38a3e09eed8fa149ce51d398e03ebd9ae3a7dd2f",
+      "sha256": "d4b22968863b6c8e5b6aca632307527eea8c3ee0dc483b740467a1aeda6c2b79",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -1992,11 +1996,11 @@
       "executable": false
     },
     "src/mallet/imports/tekmetric-source.ts": {
-      "sha256": "547ccee4c419fa93effbfff5468b78f8ef3b5d66866021fea2c97d31a750dd29",
+      "sha256": "11b1adf5db37b4d5245e5cdc8af06fc6cc020ec83ecb9a6277adf5c082f59548",
       "executable": false
     },
     "src/mallet/imports/tekmetric.ts": {
-      "sha256": "ee7f1255e3e7d64ec73e670100f8e1021176df3481df29a903cb19b4ca165aba",
+      "sha256": "2520d55cf3452c2c625f49aa0332673c845641ad58b2d1c67c2d2a447d012f4f",
       "executable": false
     },
     "src/mallet/imports/types.ts": {
@@ -2248,7 +2252,7 @@
       "executable": false
     },
     "src/mallet/read-model/search.ts": {
-      "sha256": "b0bedaabdecd7abe84d8348c605bd62f0d1f3e9b348f5acdb0b37c3162ff7a54",
+      "sha256": "b3bcbe55c54b469f9547fa7731103eef8f36210e255276b60b431fbad09ac9ef",
       "executable": false
     },
     "src/mallet/receivables-mail.ts": {
@@ -2396,7 +2400,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-staged.mjs": {
-      "sha256": "8d136ab398d86ffc8cc935e7ea11595969138e34e7d88d3af123aca35498fec3",
+      "sha256": "3d4e5072c9a9a0b86d3431111f616fdd4b737a8e2c5471a8f8fc95381fbc168e",
       "executable": false
     },
     "src/mallet/restore/validate-status-notices.mjs": {
@@ -2409,6 +2413,10 @@
     },
     "src/mallet/restore/validate-stripe.mjs": {
       "sha256": "ff54ef415f07ab7e4a7ee58e90f9794858db25f957f21a3ec9af3e59f50e3ac2",
+      "executable": false
+    },
+    "src/mallet/restore/validate-tekmetric.mjs": {
+      "sha256": "d83afd743b065bce564261a6a13d0a6b1cb23ef1b7268b45f7640a0dfc84c303",
       "executable": false
     },
     "src/mallet/restore/validate-tender.mjs": {
@@ -2432,7 +2440,7 @@
       "executable": false
     },
     "src/mallet/retention/export.ts": {
-      "sha256": "144a87615740cd255114ec8c89105c1c13647996edbd4321ee502a79ed194b88",
+      "sha256": "128208ee9e05020929f4095d917fc223954b886c68764caa82b657311259bd33",
       "executable": false
     },
     "src/mallet/retention/import-custody.ts": {
@@ -2440,7 +2448,7 @@
       "executable": false
     },
     "src/mallet/retention/index.ts": {
-      "sha256": "89973eee06a53d219227ec7b642207b5874957a24bd9c5e3976f9bc660e3360b",
+      "sha256": "96f90e49c64675d5aba0fe0c23b3a125d170ca15766f28c3f1658ad7fce8f94c",
       "executable": false
     },
     "src/mallet/retention/job-history.ts": {
@@ -2448,7 +2456,7 @@
       "executable": false
     },
     "src/mallet/retention/plans.ts": {
-      "sha256": "7679058914dfba581f2a91783776bacb4586a110182e12a59e6927b068765ce3",
+      "sha256": "ac7cc88169e999622b3ce6174d71da7d7efb479d4b27209e2fd77909fed5bf94",
       "executable": false
     },
     "src/mallet/retention/reviews.ts": {
@@ -2457,6 +2465,10 @@
     },
     "src/mallet/retention/store.ts": {
       "sha256": "1336ffb3ec7ecf9578cfce80f7e2d22f0d3d5789f82920c52d49b72ec6280dfa",
+      "executable": false
+    },
+    "src/mallet/retention/tekmetric.ts": {
+      "sha256": "96b7520ffcb05c59382dcc0bf0da4e54c7aa9c3fcdac995c8bcb9351f53b19ee",
       "executable": false
     },
     "src/mallet/returns.ts": {
@@ -2872,7 +2884,7 @@
       "executable": false
     },
     "src/mallet/ui/retention.ts": {
-      "sha256": "5a50a0289826ab4a2add1fac481722c8f0d826f10935c6306069a17cd2be6271",
+      "sha256": "1b4c723c0a974e85ad5f59e007f636a66626d89e6b288a4a9bf0955a03a96fdd",
       "executable": false
     },
     "src/mallet/ui/returns.ts": {
@@ -2936,7 +2948,7 @@
       "executable": false
     },
     "src/mallet/ui/tekmetric.ts": {
-      "sha256": "a81ba654bb924b2111bd942774f8054f815f0f9966342c14094cff0e3e3f9f74",
+      "sha256": "be773857bc48586640e401db4007d41d22e2c1d362bc6b4224487cb9f3964eb7",
       "executable": false
     },
     "src/mallet/ui/time.ts": {
@@ -5448,7 +5460,7 @@
       "executable": false
     },
     "tests/fixtures/tekmetric/posted-orders.json": {
-      "sha256": "3a7712da44f1ec8199a4657bad6a7c1fab1e3008ddcb64296979b4d7617a763f",
+      "sha256": "3e9e8bf4cee597485694f35ed8f2635c161c906ec3a2fbfa01aab2782616c443",
       "executable": false
     },
     "tests/flow-browser.mjs": {
@@ -6016,7 +6028,7 @@
       "executable": false
     },
     "tests/support/tekmetric-history-journey.mjs": {
-      "sha256": "7fd0f04b30489a2a68c67415a7de018b4d2520fc69c8520d87e0b1a13bef1035",
+      "sha256": "dc36c7136f639dbf12d28f58382bddbdd5345c4bf60e700ffdde275c66b463d9",
       "executable": false
     },
     "tests/support/terminal-browser-steps.mjs": {
