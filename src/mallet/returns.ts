@@ -1,11 +1,12 @@
 import {releaseStorage} from './storage'
 import {openTermsRelease} from './receivables'
 import {assetType,requiresReturnReading} from './asset-types'
-import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type Context,type Row} from './model'
+import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type Context,type Row,type State} from './model'
 import {assertQualityReady} from './quality'
 import {readings} from './mileage'
 import {handoverTender,invoiceBalance,publicInvoiceSnapshot} from './payments'
 export const returnCommands=['return.delegate','return.revokeDelegate','return.override'] as const
+export const handoverReceiptForJob=(s:State,jobId:string)=>rows(s,'handover').find(r=>r.jobId===jobId)
 export const returns:Handler=(c,command,p)=>{
  if(!(returnCommands as readonly string[]).includes(command))return
  if(!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only the owner or service advisor records handover authority.',null,403)

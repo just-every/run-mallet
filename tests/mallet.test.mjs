@@ -48,7 +48,9 @@ import {secondFactorJourney,policyRecoveryJourney,stepUpJourney} from './support
 import {run,installation,assetInput,booking,estimate,authorise,archive,restore,snapshots} from './harness.mjs'
 import {csvRecords} from './support/report-csv.mjs'
 import {sponsorAdmissionBrowser} from './agent-sponsor-admission-browser.mjs'
+import {pickupReviewJourney} from './support/pickup-review-journey.mjs'
 
+test('ADV-007: owner reviews pickup payment and cost exceptions and previews margin without writes',()=>run(pickupReviewJourney))
 test('BASE-AGENT-005: native admin sponsor changes revoke preparation and cached reads at 1440 and 390',sponsorAdmissionBrowser)
 
 test('BASE-AGENT-008: exact agent preparation and distinct native owner approval at 1440',agentAttributionBrowser)

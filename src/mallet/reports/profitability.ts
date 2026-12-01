@@ -6,7 +6,7 @@ import {lineKey,repairCosts} from './profit-sources'
 import {allocate,margin,round,sum,type ProfitLine,type SupplierShare} from './profit-money'
 import {costRateHistory} from './cost-rates'
 
-function repairProfit(s:State,job:Row,now:string){
+export function repairProfit(s:State,job:Row,now=new Date().toISOString()){
  const sublets=rows(s,'sublet').filter(r=>r.jobId===job.id),invoice=rows(s,'invoice').find(i=>i.jobId===job.id&&['approved','exported'].includes(i.status)&&i.approval)
  const credits=invoice?rows(s,'creditNote').filter(n=>n.invoiceId===invoice.id):[]
  const lines:ProfitLine[]=jobEstimates(s,job).flatMap(q=>{

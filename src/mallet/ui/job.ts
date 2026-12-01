@@ -1,5 +1,10 @@
 import {reservedWorkFields} from './inventory'
 import {invoiceBalance} from '../payments'
+import {handoverReceiptForJob} from '../returns'
+import {flowRecord} from '../flow'
+import type {Row,State} from '../model'
+import {repairProfit} from '../reports/profitability'
+import {margin} from '../reports/profit-money'
 import {diagnosticResultsPanel} from './diagnostic-results'
 import {assetDetails} from './asset-types'
 import {subletPanel} from './sublet'
@@ -22,7 +27,33 @@ import {eventNames} from './repair'
 import {human,type Actor} from '../auth'
 import {taxPolicy} from '../tax'
 import {taxNotice,invoiceTotals,lineTax} from './tax'
-export function jobPage(state:any,id:string,actor:Actor,names:Names,photos:any[]=[],media:any[]=[],people:any[]=[]) {
+function pickupReview(state:State,job:Row,invoice:Row|undefined,costInputs:string[]){
+ const receipt=handoverReceiptForJob(state,job.id),collection=flowRecord(state,job.id)?.collection
+ if(!receipt&&!collection)return ''
+ if(!invoice?.approval||invoice.id!==(receipt?.invoiceId??collection?.invoiceId))return ''
+
+ const balance=invoiceBalance(state,invoice),profit=repairProfit(state,job)
+ const jobUrl=profit.jobUrl,invoiceUrl='/app/invoices/'+encodeURIComponent(invoice.id)
+ const handoverUrl=receipt?'/app/handovers/'+encodeURIComponent(receipt.id)+'/print':jobUrl+'/return'
+ const booked=job.createdAt.slice(0,10),reportUrl='/app/reports/profitability?'+new URLSearchParams({from:booked,to:booked})+'#profit-'+encodeURIComponent(job.id)
+ const proposed=costInputs[0]??''
+ const valid=costInputs.length===1&&/^-?\d{1,8}(?:\.\d{1,2})?$/.test(proposed)
+ const projected=valid?margin(profit.realized.revenueCents,Math.round(Number(proposed)*100)):null
+ const formatMargin=(bps:number|null)=>bps===null?'Unavailable':(bps/100).toFixed(2)+'%'
+ return box('Pickup payment and cost review',`
+  <p>${receipt?'Recorded handover':'Historical collection'} ${when(receipt?.at??collection.at)} · <a href="${e(handoverUrl)}">${receipt?'Handover receipt':'Collection record'}</a></p>
+  <p>${balance.outstandingCents>0?badge('Unpaid balance after pickup','amber')+' ':''}<strong>Current balance due ${money(balance.outstandingCents)}</strong> · <a href="${e(invoiceUrl)}#invoice-payments">Invoice ${e(invoice.number)} and payment records</a></p>
+  ${profit.missing.length?`<p>${badge('Missing actual costs','amber')}</p><ul>${profit.missing.map(reason=>`<li>${e(reason)}</li>`).join('')}</ul>`:''}
+  <p><a href="${e(reportUrl)}">Profitability source records</a></p>
+  <dl><dt>Pretax sales after credits</dt><dd>${money(profit.realized.revenueCents)}</dd><dt>Recorded gross profit</dt><dd>${profit.realized.grossProfitCents===null?'Unavailable':money(profit.realized.grossProfitCents)}</dd><dt>Recorded margin</dt><dd>${formatMargin(profit.realized.marginBps)}</dd></dl>
+  <form method="get" action="${e(jobUrl)}#pickup-review">
+   <p>Include all parts, labor and other net actual costs in the proposed total. This preview uses the current invoice and is read-only.</p>
+   ${field('Proposed total actual cost (USD)','pickupCost','number',proposed.slice(0,12),'required min="-99999999.99" max="99999999.99" step="0.01"')}
+   <button>Preview margin</button>
+  </form>
+  ${projected?`<dl><dt>Projected gross profit</dt><dd>${money(projected.grossProfitCents!)}</dd><dt>Projected margin</dt><dd>${formatMargin(projected.marginBps)}</dd></dl>`:costInputs.length?'<p role="alert">Enter one USD amount with up to two decimal places.</p>':''}`,{id:'pickup-review'})
+}
+export function jobPage(state:any,id:string,actor:Actor,names:Names,photos:any[]=[],media:any[]=[],people:any[]=[],pickupCosts:string[]=[]) {
  const job=rows(state,'job').find(j=>j.id===id);if(!job)return null
  const asset=rows(state,'asset').find(a=>a.id===job.assetId),estimate=rows(state,'estimate').find(q=>q.id===job.estimateId),invoice=rows(state,'invoice').find(q=>q.jobId===id)
  const rev=estimate?.revisions?.at(-1),ir=invoice?.revisions?.at(-1),manager=human(actor)
@@ -42,8 +73,9 @@ export function jobPage(state:any,id:string,actor:Actor,names:Names,photos:any[]
  if(actor.role==='owner'&&invoice&&invoice.status!=='draft')bill+=`<p><a href="/app/invoices/${e(invoice.id)}">Issue, print and email invoice copies</a></p>`
  const exp=rows(state,'export').find(x=>x.invoiceId===invoice?.id)
  if(manager && exp) bill+=`<p><a href="/api/mallet/exports/${e(exp.id)}">Download saved invoice CSV</a></p>`
+ const pickup=actor.role==='owner'?pickupReview(state,job,invoice,pickupCosts):''
  const events=rows(state,'event').filter(v=>v.jobId===id).sort((a,b)=>a.at.localeCompare(b.at))
  const proposals=rows(state,'proposal').filter(p=>p.jobId===id&&p.status==='pending')
  const dispatch=manager&&proposals.length?box('Prepared dispatch plans',proposals.map(p=>`<p>${e(p.preparedBy.name)}: ${e(p.reason)}</p><dl><dt>Bay</dt><dd>${e(rows(state,'calendarResource').find(r=>r.id===p.plan.bayId)?.name??p.plan.bayId)}</dd><dt>Technician</dt><dd>${e(person(names,p.plan.technicianId))}</dd><dt>Start</dt><dd>${when(p.plan.startAt)}</dd><dt>End</dt><dd>${when(p.plan.endAt)}</dd></dl>${form('dispatch.approve','<p>Current bay and technician availability will be checked again.</p>','Approve dispatch plan',{proposalId:p.id,version:p.version})}`).join('')):''
- return {title:job.title,subtitle:`<a href="/app/assets/${e(asset?.id)}">${e(asset?.label)}</a> · ${join(asset?.identifier,asset?.customerName,job.bayId,person(names,job.technicianId))} · ${when(job.startAt,job.endAt)} ${status(job.status)}`,body:`${actor.role==='owner'?`<p><a href="/app/jobs/${e(id)}/notifications">Status & pickup notices</a></p>`:''}${assetDetails(job.asset)}${taxNotice(state,actor,job.asset?.assetType)}${actor.role!=='agent'?`<p><a href="/app/jobs/${e(id)}/media">Inspection photos & video</a></p>`:''}${manager?`<p><a href="/app/jobs/${e(id)}/intake">Condition & custody receipts</a> · <a href="/app/jobs/${e(id)}/warranty">Warranty & comeback work</a> · <a href="/app/jobs/${e(id)}/blockers">Source-cited blockers</a></p>`:''}<div class="grid"><div class="col">${quotes.length?quotes.map(q=>estimateCard(state,job,asset,q,actor)).join(''):estimateCard(state,job,asset,null,actor)}${supplementForms(state,job,actor)}${manager?approvalLinksPanel(state,job,quotes):''}${box('Parts & labor',work)}${diagnosisPanel(state,job,actor,media)}${diagnosticResultsPanel(state,job,actor)}${inspectionReportPanel(state,job,actor,media)}${timePanel(state,actor,names,job)}${inspectionPanel(state,job,actor,photos)}${qualityPanel(state,job,actor)}${mileagePanel(state,job,actor)}${declinedPanel(state,job,actor,people)}</div><div class="col">${flowPanel(state,job,actor)}${actor.role!=='agent'?collaborationPanel(state,job,actor,names,people,media):''}${subletPanel(state,job,actor)}${specialPartsPanel(state,job,actor)}${promisePanel(state,job,actor,names)}${dispatch}${box('Handover invoice',bill,{pill:invoice?status(invoice.status):''})}${box('Visit history',`<ul class="list events">${events.map(v=>`<li class="plain split"><span class="row-name">${e(eventNames[v.kind]??v.kind)}${v.data?.revision?` · revision ${e(v.data.revision)}`:''}${v.data?.totals?` · ${money(v.data.totals.totalCents)}`:''}</span><span class="row-meta">${when(v.at??v.createdAt)} · ${e(v.by?.name??v.actor?.name)}</span></li>`).join('')}</ul>`)}</div></div>`}
+ return {title:job.title,subtitle:`<a href="/app/assets/${e(asset?.id)}">${e(asset?.label)}</a> · ${join(asset?.identifier,asset?.customerName,job.bayId,person(names,job.technicianId))} · ${when(job.startAt,job.endAt)} ${status(job.status)}`,body:`${actor.role==='owner'?`<p><a href="/app/jobs/${e(id)}/notifications">Status & pickup notices</a></p>`:''}${assetDetails(job.asset)}${taxNotice(state,actor,job.asset?.assetType)}${actor.role!=='agent'?`<p><a href="/app/jobs/${e(id)}/media">Inspection photos & video</a></p>`:''}${manager?`<p><a href="/app/jobs/${e(id)}/intake">Condition & custody receipts</a> · <a href="/app/jobs/${e(id)}/warranty">Warranty & comeback work</a> · <a href="/app/jobs/${e(id)}/blockers">Source-cited blockers</a></p>`:''}<div class="grid"><div class="col">${quotes.length?quotes.map(q=>estimateCard(state,job,asset,q,actor)).join(''):estimateCard(state,job,asset,null,actor)}${supplementForms(state,job,actor)}${manager?approvalLinksPanel(state,job,quotes):''}${box('Parts & labor',work)}${diagnosisPanel(state,job,actor,media)}${diagnosticResultsPanel(state,job,actor)}${inspectionReportPanel(state,job,actor,media)}${timePanel(state,actor,names,job)}${inspectionPanel(state,job,actor,photos)}${qualityPanel(state,job,actor)}${mileagePanel(state,job,actor)}${declinedPanel(state,job,actor,people)}</div><div class="col">${flowPanel(state,job,actor)}${actor.role!=='agent'?collaborationPanel(state,job,actor,names,people,media):''}${subletPanel(state,job,actor)}${specialPartsPanel(state,job,actor)}${promisePanel(state,job,actor,names)}${dispatch}${box('Handover invoice',bill,{pill:invoice?status(invoice.status):''})}${pickup}${box('Visit history',`<ul class="list events">${events.map(v=>`<li class="plain split"><span class="row-name">${e(eventNames[v.kind]??v.kind)}${v.data?.revision?` · revision ${e(v.data.revision)}`:''}${v.data?.totals?` · ${money(v.data.totals.totalCents)}`:''}</span><span class="row-meta">${when(v.at??v.createdAt)} · ${e(v.by?.name??v.actor?.name)}</span></li>`).join('')}</ul>`)}</div></div>`}
 }
