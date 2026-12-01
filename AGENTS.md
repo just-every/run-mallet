@@ -35,7 +35,7 @@ For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installi
 
 ## Run it locally
 
-This guide ships with a composed, runnable foundation edition. To install for a
+This repository ships with the runnable Mallet edition. To install for a
 real owner instead of a review launch, run the verbs yourself from that
 edition's checkout root. `rer` runs each verb with this checkout's own pinned
 package (`@runeditrun/rer`).
@@ -108,9 +108,8 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on this foundation
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and silent development
-mail suppression. It has no product domain or background jobs.
+Mallet's product code and scheduled jobs are in `src/mallet/`. The seed uses
+native owner/operator auth and D1. Development mail is suppressed.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

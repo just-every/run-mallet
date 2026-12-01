@@ -4,7 +4,7 @@ Mallet is free, open source shop management for independent auto repair shops, a
 
 See what it does before installing anything: the public run page is [https://run-mallet.com/run](https://run-mallet.com/run). It shows how to install and run Mallet; there is no shared hosted workshop, because Mallet runs on your own computer or account. After `rer dev`, the same page is also served locally at `/run` on the `RER_SITE` address.
 
-## Start from a fresh clone
+## Start Mallet
 
 The same two lines as the [Run page](https://run-mallet.com/run). Install `rer` (it brings its own Node when you have no Node 22 or later):
 
@@ -18,7 +18,9 @@ Then get Mallet and start it:
 rer dev just-every/run-mallet
 ```
 
-Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-mallet` does both steps in one line. To start it again later, run `cd run-mallet && rer dev`. This checkout pins `@runeditrun/rer` **0.2.50**, Node 22.20.0 and pnpm 10.12.4. The launcher uses the checkout's pinned package and selects its Node runtime. `rer dev` installs dependencies, sets up a local owner and starts the real app automatically. First launch can take several minutes; if interrupted, the same command resumes.
+Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-mallet` does both steps in one line. If you already cloned the repository, run `rer dev` from its root. Omit the repository argument so RER launches that checkout, including your local edits. The launcher uses the versions of `@runeditrun/rer`, Node and pnpm pinned in [package.json](package.json).
+
+`rer dev` installs dependencies, sets up a local owner and starts the app automatically. First launch can take several minutes. If interrupted, repeat the same command. If automatic Node or pnpm downloads fail but npm can reach its registry, use the [runtime download recovery](RUN-LOCALLY.md#recover-runtime-downloads) and retry.
 
 Open the printed `RER_OPEN` link on this computer. It signs you in as the local owner. **The link is a credential: keep it private.** Finish the first-run form at `/setup`, then open `/app`. `RER_READY` is the listener address. Development and demo email is suppressed; no mailbox delivery is needed for this local journey. There are no shared owner credentials to copy.
 

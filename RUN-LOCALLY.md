@@ -43,6 +43,22 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover runtime downloads
+
+If RER's automatic pnpm or Node download fails and your npm registry is
+reachable, use npm to supply the exact versions pinned in `package.json`.
+From the checkout root, with the installed `rer` launcher on your PATH:
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.local/bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$PATH"
+npm exec --yes --package=node@22.20.0 -- rer dev
+```
+
+Keep that PATH in your current shell and use the same `npm exec` prefix on
+subsequent RER commands if the shell's Node is a different version. If the
+checkout's pins change, use the versions in `package.json`.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
