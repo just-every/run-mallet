@@ -572,11 +572,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95b16e275283e02bb6156ea7a68f56aaecdaf39e9a2f8f9dee786119e54e9e51",
+      "sha256": "319a9e63c32d7207cd29d6ad8732205d879c748684b6649f2ce770d75d35a4c6",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "d1faa91397ec25e6099f9661a9a2d55a33aa7b0c7dcdbfb7cc2083976ec99fcc",
+      "sha256": "e950a72afc1f75ed4c7d0f4cb89b9beffd4c694c980cc0a1e9f59b8d5ae49a40",
       "executable": false
     },
     "AGENTS.md": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "107fa2fe0a49f2cd3ecc46e4c8ac2a2ae8670e7e136a6f265fb4b23efcefd8ff",
+      "sha256": "a5462731b50d5137da23f3d90623ea5812da9cbec01325d3df040dc64c48b388",
       "executable": false
     },
     "deploy-demo.json": {
@@ -612,7 +612,7 @@
       "executable": false
     },
     "docs/agent-door.md": {
-      "sha256": "8c4b8997c1da93502ab236d6ae751c4ef87170458e765d0c949b7a467665507d",
+      "sha256": "d9640a0f69c75f29bf0814cd529d6809be6aaf77f942c15c22803c0bd2335270",
       "executable": false
     },
     "docs/background-jobs.md": {
@@ -676,7 +676,7 @@
       "executable": false
     },
     "docs/inspections.md": {
-      "sha256": "9de73897b04751b67e6c6602240aa73216a8dde93517dc0fc33522ce6509f50c",
+      "sha256": "c750e3218ddb26562aed7a2cf067e54d94209130608f65d4d593c9b3ad4bb326",
       "executable": false
     },
     "docs/invoices-and-tax.md": {
@@ -1672,11 +1672,11 @@
       "executable": false
     },
     "src/mallet/agent-door/people.ts": {
-      "sha256": "15ead1ad4443f303ba1877a50c640999b3da4a53bc30225ee5a3840182a04f25",
+      "sha256": "44d4cc5b48bd3017bf198888a3a4e087e81b2dd1555c5b3d52fcc1a99f4c41ef",
       "executable": false
     },
     "src/mallet/agent-door/prompts.ts": {
-      "sha256": "662f55b372cf3def36537f26e82838396ccc0599520842e5c5bc348d2d9843a6",
+      "sha256": "a1d7f47a8051987f952412598cfafec9dede242841afcfc6159ecb7d4fd6ce6e",
       "executable": false
     },
     "src/mallet/agent-door/records.ts": {
@@ -1684,7 +1684,7 @@
       "executable": false
     },
     "src/mallet/agent-door/tools.ts": {
-      "sha256": "04970186c33a2c1ca901e168b612b139ec1efcf301ed1fe57c692f353a86cf6e",
+      "sha256": "2a3fa2c395416b7fe13ddf736a615c6376ecfc4dea3e1082fba47182d295427b",
       "executable": false
     },
     "src/mallet/api/clients.ts": {
@@ -1932,7 +1932,7 @@
       "executable": false
     },
     "src/mallet/estimates.ts": {
-      "sha256": "509312380662767aa89b4db92677aaaa421e65345e4f46b14c04360f17698603",
+      "sha256": "6e9dddb1ba84b2ec774d55dac3de3d0f48187da19e28456d2911693679366ece",
       "executable": false
     },
     "src/mallet/filing-tax.ts": {
@@ -2020,7 +2020,7 @@
       "executable": false
     },
     "src/mallet/inspections.ts": {
-      "sha256": "dd970419debfab5f707084d4191dbcf3714a4b074a18e4da3bda869d01dde78a",
+      "sha256": "a3c6dcbcbd3e0d3012ad91ed994de05d23a173ad92a927924d8238f5fe55aa75",
       "executable": false
     },
     "src/mallet/intake-form-copy.ts": {
@@ -2144,7 +2144,7 @@
       "executable": false
     },
     "src/mallet/model.ts": {
-      "sha256": "236247395bbf1b46606db98f69ac9c09595293b2b26a0d3802f11633feb3dc3e",
+      "sha256": "1deaf3ce06e251d8f59761e6c9f315234f6c28f699819628d7d8638e12cb3ae7",
       "executable": false
     },
     "src/mallet/money.ts": {
@@ -2188,7 +2188,7 @@
       "executable": false
     },
     "src/mallet/pricing.ts": {
-      "sha256": "418ad282118a13015c5250b7aced800d4808e643e7b9320cc4e9f0db1773ea22",
+      "sha256": "96e894d76abfa6d1b004c7c5c0dc7f3d1e587f0875a2801931513317065d7e58",
       "executable": false
     },
     "src/mallet/promise-door.ts": {
@@ -2292,7 +2292,7 @@
       "executable": false
     },
     "src/mallet/reports/profitability.ts": {
-      "sha256": "e0890bb86a4fd4de3e134bc63402b9331b5c29760132ae5441b7930e288ded0f",
+      "sha256": "48e20a5baded0422288924ff5e5a100e7fe95f7576871052e5fc1d071aa046dc",
       "executable": false
     },
     "src/mallet/reports/sales.ts": {
@@ -2748,7 +2748,7 @@
       "executable": false
     },
     "src/mallet/ui/estimates.ts": {
-      "sha256": "e88b5f86fb9983ec7177a097d8d63c5c6666f76a616607a540fb267c8505a45f",
+      "sha256": "85535aaeb92d5b2a45bfa390836fd9ac5dbd331034f4ec77e5d169c8445b4ae9",
       "executable": false
     },
     "src/mallet/ui/flow.ts": {
@@ -2764,7 +2764,7 @@
       "executable": false
     },
     "src/mallet/ui/inspections.ts": {
-      "sha256": "76b087ea68ba970c56d1bd5eec8de56c7a822a76e89b0e04d2911ce9f56e1476",
+      "sha256": "cc074436ca09ebafe779da183906219858f3e68e163427d44e49d63460c12410",
       "executable": false
     },
     "src/mallet/ui/intake-forms.ts": {
@@ -5252,7 +5252,7 @@
       "executable": false
     },
     "tests/agent-door/fixtures.mjs": {
-      "sha256": "8fe7231f50f3e420b51d7143c52ae60a7d3d665e64708d10d8b44db6c11d204c",
+      "sha256": "cac49ddfdd6091c7d1576be8a9d0dc4538a58dea426f172ac8f6a2dc7e3fd0d6",
       "executable": false
     },
     "tests/agent-door/native-attribution.mjs": {
@@ -5280,7 +5280,7 @@
       "executable": false
     },
     "tests/agent-door/prompts.mjs": {
-      "sha256": "7081bc5cbfd2837776840c1afdefac6cd7cbd89b95716c4df1a5d024fe3b5a40",
+      "sha256": "43110c9732910345e48a15e820cbe56c9a58cfaa8b10904d9101b48644412199",
       "executable": false
     },
     "tests/agent-door/refused-classification.mjs": {
@@ -5476,7 +5476,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "7fae677bf61555cf3c796f84317a0528d70d6febaab0ad968167131a5fb28af5",
+      "sha256": "a3587082da728dfd337544533f833b44a14028b339360c0d2f715dee45027032",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5749,6 +5749,10 @@
     },
     "tests/support/filing-tax-journey.mjs": {
       "sha256": "cb84cd08eba19c1412f792317d95b29cfcb196623ae19c123d43627dc3bea363",
+      "executable": false
+    },
+    "tests/support/finding-estimate-journey.mjs": {
+      "sha256": "d3c2747078703e8b75c7133c906a6cbc7ab29efe1231f6f5c3d2e44ac280cc32",
       "executable": false
     },
     "tests/support/flow-journey.mjs": {

@@ -12,6 +12,8 @@ function repairProfit(s:State,job:Row,now:string){
  const lines:ProfitLine[]=jobEstimates(s,job).flatMap(q=>{
   const rev=q.revisions.find((r:any)=>r.n===q.authorisation?.revision)
   if(!rev)return []
+  const packages=new Map<string,any>()
+  for(const finding of rev.inspectionSource?.findings??[])for(const id of finding.lineIds)packages.set(id,finding.pricedRecipe)
   return rev.lines.filter((l:any)=>q.authorisation.lineIds.includes(l.id)).map((l:any)=>{
    const quantityMilli=authorizedCap(s,q,l),scope=sublets.flatMap(r=>r.scopes).find((x:any)=>x.estimateId===q.id&&x.revision===rev.n&&x.lineId===l.id)
    const billed=invoice?.lines.filter((i:any)=>i.id===l.id&&i.sourceEstimateId===q.id&&i.sourceRevision===rev.n)??[]
@@ -31,7 +33,7 @@ function repairProfit(s:State,job:Row,now:string){
    }else{const b=share(supplier);b.estimatedWeight=1;b.realizedWeight=1}
    const supplierShares=[...shares.values()].filter(b=>b.estimatedWeight||b.realizedWeight).sort((a,b)=>a.supplier.localeCompare(b.supplier))
    if(!supplierShares.length)supplierShares.push({supplier,estimatedWeight:1,realizedWeight:1,stockUseIds:[]})
-   const servicePackage=rev.inspectionSource?.pricedRecipe??null,service=servicePackage?servicePackage.snapshot.name+' · revision '+servicePackage.revision:l.description
+   const servicePackage=packages.get(l.id)??rev.inspectionSource?.pricedRecipe??null,service=servicePackage?servicePackage.snapshot.name+' · revision '+servicePackage.revision:l.description
    return {key:lineKey(q.id,rev.n,l.id),estimateId:q.id,revision:rev.n,lineId:l.id,description:l.description,service,servicePackage,category:scope?'sublet':l.kind,supplier,supplierShares,quantityMilli,
     estimatedRevenueCents:price({...l,quantityMilli}).subtotalCents,estimatedCostCents:scope?scope.costCents:l.costCents===undefined?(l.kind==='fee'?0:null):round(l.costCents*quantityMilli,1000),
     realizedRevenueCents:sum(billed.map((i:any)=>i.subtotalCents))-sum(credited.map((i:any)=>i.subtotalCents))}

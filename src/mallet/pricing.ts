@@ -6,6 +6,21 @@ export type PricingOverride = {unitCents:number;reason:string}
 export type RecipePricingInput = {overrides?:Array<PricingOverride & {lineIndex:number}>}
 const MAX_CENTS = 1_000_000_000
 
+/** Compare retained shop operation labels or, for older recipes, labor descriptions. */
+export function overlappingRecipeLabor(packages: {lines: {id:string;kind:string;description:string;laborOperation?:string}[]}[]) {
+ const operations=new Map<string,{label:string;lineIds:string[];packages:Set<number>}>()
+ for(const [index,pkg] of packages.entries())for(const line of pkg.lines){
+  if(line.kind!=='labor')continue
+  const label=line.laborOperation??line.description
+  const key=label.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()
+  const operation=operations.get(key)??{label,lineIds:[],packages:new Set<number>()}
+  operation.lineIds.push(line.id)
+  operation.packages.add(index)
+  operations.set(key,operation)
+ }
+ return [...operations.values()].filter(operation=>operation.packages.size>1).map(({label,lineIds})=>({label,lineIds}))
+}
+
 function manager(c:Context) {
  if(!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only an owner or administrator may configure pricing or override calculated prices.',null,403)
 }

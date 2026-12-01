@@ -1,15 +1,15 @@
 import {pricingPanel,recipePricingFields,recipePricingInput,pricingOverrideFields} from './pricing'
-import type {Actor} from '../auth'
-import {inspectionStatus,latestInspectionRevision,type InspectionItem} from '../inspections'
+import {HttpError,type Actor} from '../auth'
+import {estimateFindings,findingEstimateCommand,inspectionCommands,inspectionStatus,latestInspectionRevision,type InspectionItem} from '../inspections'
 import {area,badge,box,e,field,form,hidden,money,rows,select,when} from './common'
 
 /** Adapt native controls only; the command API accepts all 100 points/lines. */
 export function inspectionFormInput(data:FormData,input:any) {
- if(!['inspectionJob.save','inspectionTemplate.save','inspection.assign','inspection.record','inspection.estimate','recipe.prepare'].includes(String(input.command)))return input
+ if(!(inspectionCommands as readonly string[]).includes(String(input.command)))return input
  for(const key of ['version','inspectionVersion','templateVersion','templateRevision','recipeVersion'])if(data.has(key))input[key]=Number(data.get(key))
  const count=Number(data.get('inspectionControlCount'))
  const indices=Array.from({length:Number.isInteger(count)&&count>0&&count<=100?count:0},(_,n)=>n)
- if(input.command==='inspectionJob.save'){input.inspectionTemplateRevision=Number(data.get('inspectionTemplateRevision'));input.lines=indices.map(n=>({...recipePricingInput(data,n),kind:String(data.get(`lineKind${n}`)),description:String(data.get(`lineDescription${n}`)??'').trim(),quantity:Number(data.get(`lineQuantity${n}`)),unitCents:Math.round(Number(data.get(`linePrice${n}`))*100)})).filter(line=>line.description)}
+ if(input.command==='inspectionJob.save'){input.inspectionTemplateRevision=Number(data.get('inspectionTemplateRevision'));input.lines=indices.map(n=>({...recipePricingInput(data,n),kind:String(data.get(`lineKind${n}`)),description:String(data.get(`lineDescription${n}`)??'').trim(),quantity:Number(data.get(`lineQuantity${n}`)),unitCents:Math.round(Number(data.get(`linePrice${n}`))*100),laborOperation:String(data.get(`lineLaborOperation${n}`)??'').trim()})).filter(line=>line.description)}
  if(input.command==='inspectionTemplate.save')input.items=indices.map(n=>{
   const grades=String(data.get(`pointGrades${n}`)??'').split(/\r?\n/).map(g=>g.trim()).filter(Boolean),unit=String(data.get(`pointUnit${n}`)??'').trim(),name=String(data.get(`pointMeasure${n}`)??'').trim(),mapping=String(data.get(`pointRecipe${n}`)??'').split(':')
   const id=String(data.get(`pointId${n}`)??'')
@@ -17,13 +17,17 @@ export function inspectionFormInput(data:FormData,input:any) {
  }).filter(item=>item.label)
  if(input.command==='inspection.record'&&data.has('measurementGrade'))input.measurementValue=String(data.get('measurementGrade'))
  if(input.command==='inspection.record'&&data.has('measurementValue')&&input.measurementValue!=='')input.measurementValue=Number(input.measurementValue)
+ if(input.command===findingEstimateCommand){
+  try{input.findings=data.getAll('inspectionFinding').map(value=>JSON.parse(String(value)))}
+  catch{throw new HttpError(400,'invalid_inspection_finding')}
+ }
  return input
 }
 function recipeEditor(state:any,jobId:string,recipe?:any) {
  const revision=recipe?latestInspectionRevision(recipe):null,lines=revision?.lines??[],count=Math.min(100,Math.max(4,lines.length+2))
  const controls=Array.from({length:count},(_,n)=>{
   const line=lines[n]
-  return `<fieldset><legend>Service line ${n+1}</legend>${field('Description',`lineDescription${n}`,'text',line?.description??'','maxlength="500"')}${select('Line kind',`lineKind${n}`,[['part','Part'],['labor','Labor']],line?.kind??'part')}<div class="fields">${field('Quantity / labor hours',`lineQuantity${n}`,'number',line?.quantity??1,'min="0.001" step="0.001"')}${field('Unit price / hourly rate (USD before tax)',`linePrice${n}`,'number',line?line.unitCents/100:0,'min="0" step="0.01"')}</div>${recipePricingFields(state,line,n)}</fieldset>`
+  return `<fieldset><legend>Service line ${n+1}</legend>${field('Description',`lineDescription${n}`,'text',line?.description??'','maxlength="500"')}${select('Line kind',`lineKind${n}`,[['part','Part'],['labor','Labor']],line?.kind??'part')}${field('Shared operation label (labor only)',`lineLaborOperation${n}`,'text',line?.laborOperation??'','maxlength="100"')}<div class="fields">${field('Quantity / labor hours',`lineQuantity${n}`,'number',line?.quantity??1,'min="0.001" step="0.001"')}${field('Unit price / hourly rate (USD before tax)',`linePrice${n}`,'number',line?line.unitCents/100:0,'min="0" step="0.01"')}</div>${recipePricingFields(state,line,n)}</fieldset>`
  }).join('')
  return form('inspectionJob.save',`${field('Service recipe name','name','text',revision?.name??'','required maxlength="200"')}<p>Leave unused lines blank. Prices use the shop’s current sales tax settings when an estimate is prepared.</p>${controls}${select('Package inspection template (optional)','inspectionTemplateId',[['','No additional inspection'],...rows(state,'inspectionTemplate').map(t=>[t.id,latestInspectionRevision(t).name] as [string,string])],revision?.inspectionTemplate?.id??'')}${field('Exact package inspection revision','inspectionTemplateRevision','number',revision?.inspectionTemplate?.revision??1,'min="1"')}${area('Reason for this recipe revision','reason','','required maxlength="2000"')}`,recipe?'Save recipe revision':'Create service recipe',{jobId,version:recipe?.version??0,...(recipe?{id:recipe.id}:{}),inspectionControlCount:count})
 }
@@ -55,11 +59,22 @@ function assignedChecklist(state:any,job:any,inspection:any,actor:Actor,photos:a
  const history=inspection.results.length?`<details><summary>All recorded observations (${inspection.results.length})</summary><ul>${inspection.results.map((r:any)=>`<li>${e(r.item.label)} · ${e(r.outcome)}${r.measurement?` · ${e(r.measurement.name)}: ${e(r.measurement.value)} ${e(r.measurement.unit)}`:''} · ${e(r.reason)} · ${e(r.by.name)} · ${when(r.at)}${r.supersedes?' · Supersedes an earlier observation':''}</li>`).join('')}</ul></details>`:''
  return `<section data-inspection-id="${e(inspection.id)}" data-inspection-complete="${status.complete}"><h3>${e(snapshot.name)} · assigned template revision ${inspection.template.revision}</h3><p>${e(snapshot.vehicle)} · ${e(snapshot.service)}<br>Assigned by ${e(inspection.assignedBy.name)} · ${when(inspection.assignedAt)} · ${e(inspection.reason)}</p><p>${badge(status.complete?'Complete':'Incomplete',status.complete?'green':'amber')} ${status.inspected} of ${status.total} points inspected.</p>${status.incomplete.length?`<ul>${status.incomplete.map(({item,result}:any)=>`<li>${e(item.label)}: ${result?'Not inspected — '+e(result.reason):'No result recorded'}</li>`).join('')}</ul>`:''}<ul class="list">${items}</ul>${history}</section>`
 }
+function findingEstimateForm(state:any,job:any) {
+ const findings=estimateFindings(state,job.id)
+ if(!findings.length)return ''
+ const choices=findings.map(finding=>{
+  const measured=finding.measurement
+  const recipe=finding.recipe?`${e(finding.recipe.name)} · revision ${e(finding.recipe.revision)}`:'Unmapped · needs review'
+  return `<label class="check"><input type="checkbox" name="inspectionFinding" value="${e(JSON.stringify(finding.selection))}"> ${e(finding.label)} · ${e(finding.outcome)}${measured?` · ${e(measured.name)} ${e(measured.value)} ${e(measured.unit)}`:''} · ${recipe}</label>`
+ }).join('')
+ return `<details><summary>Prepare one estimate from findings</summary>${form(findingEstimateCommand,`<p>Select findings to price at current shop rates. Include unmapped findings to flag them in the draft. Review any flagged labor before approval.</p><div class="checks">${choices}</div>${area('Estimate notes','notes')}`,'Prepare estimate from selected findings',{jobId:job.id,version:job.version})}</details>`
+}
 export function inspectionPanel(state:any,job:any,actor:Actor,photos:any[]=[]) {
  if(actor.role==='agent')return ''
  if(actor.role==='member'&&actor.id!==job.technicianId)return ''
  const manager=['owner','admin'].includes(actor.role),templates=rows(state,'inspectionTemplate'),assignments=rows(state,'inspection').filter(i=>i.jobId===job.id),open=['booked','working'].includes(job.status)
  let body=assignments.map(i=>assignedChecklist(state,job,i,actor,photos)).join('')||'<p>No digital inspection assigned to this repair.</p>'
+ if(manager&&open&&(!job.estimateId||rows(state,'estimate').find(q=>q.id===job.estimateId)?.authorisation))body=findingEstimateForm(state,job)+body
  if(manager&&open)body+=`<details><summary>Assign an inspection to the current technician</summary>${templates.map(template=>{const r=latestInspectionRevision(template);return form('inspection.assign',`<p>${e(r.name)} · revision ${r.n} · ${e(r.vehicle)} · ${e(r.service)}</p>${area('Assignment reason','reason','','required maxlength="2000"')}`,'Assign this checklist',{jobId:job.id,version:job.version,templateId:template.id,templateVersion:template.version,templateRevision:r.n,technicianId:job.technicianId})}).join('')||'<p>Create a template below first.</p>'}</details>`
  if(manager){
   if(open&&(!job.estimateId||rows(state,'estimate').find(q=>q.id===job.estimateId)?.authorisation))body+=`<details><summary>Prepare a service package</summary>${rows(state,'inspectionJob').map(recipe=>{const r=latestInspectionRevision(recipe);return form('recipe.prepare',`<h3>${e(r.name)} · revision ${r.n}</h3><p>Prepare current matrix prices; the saved draft retains every calculation and package inspection.</p>${pricingOverrideFields(r.lines)}${area('Supplement reason (when adding scope)','reason')}${area('Estimate notes','notes')}`,'Prepare service package',{jobId:job.id,version:job.version,recipeId:recipe.id,recipeVersion:recipe.version})}).join('')}</details>`

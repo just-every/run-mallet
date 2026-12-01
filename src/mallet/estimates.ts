@@ -21,19 +21,21 @@ function exact(c: Context, p: any) {
   if (integer(p.revision, 'revision', 1) !== rev.n) fail('REVISION', 'Use the exact current estimate revision.', { current: rev.n })
   return { estimate, rev }
 }
+export function prepareEstimate(c: Context, p: any, job: Row, inspectionSource?: Record<string, unknown>) {
+  if (job.estimateId && p.supplement !== true) fail('DUPLICATE', 'This job already has an estimate. Revise it or explicitly prepare a supplement.')
+  if (!job.estimateId && p.supplement === true) fail('ESTIMATE_REQUIRED', 'Prepare the original estimate before adding a supplement.')
+  if (job.estimateId && !find(c.s, 'estimate', job.estimateId).authorisation) fail('NOT_AUTHORISED', 'Record the original customer decision before preparing incremental scope.')
+  const supplemental = job.estimateId ? { supplementOf: job.estimateId, reason: text(p.reason, 'supplement reason', 2000), sequence: jobEstimates(c.s, job).length } : {}
+  const draft = { ...revision(c, p, 1, job), ...(inspectionSource ? { inspectionSource } : {}) }
+  const row = put(c.s, 'estimate', { jobId: job.id, ...supplemental, status: 'draft', revisions: [draft], sent: [], authorisation: null, createdAt: c.now })
+  bump(c.s, 'job', job, job.estimateId ? {} : { estimateId: row.id })
+  event(c, 'estimate.prepare', job.id, row.id, { revision: 1, totals: draft.totals })
+  return row
+}
+
 export const estimates: Handler = (c, command, p) => {
   switch (command) {
-    case 'estimate.prepare': {
-      const job = openJob(c, p)
-      if (job.estimateId && p.supplement !== true) fail('DUPLICATE', 'This job already has an estimate. Revise it or explicitly prepare a supplement.')
-      if (!job.estimateId && p.supplement === true) fail('ESTIMATE_REQUIRED', 'Prepare the original estimate before adding a supplement.')
-      if (job.estimateId && !find(c.s, 'estimate', job.estimateId).authorisation) fail('NOT_AUTHORISED', 'Record the original customer decision before preparing incremental scope.')
-      const supplemental = job.estimateId ? { supplementOf: job.estimateId, reason: text(p.reason, 'supplement reason', 2000), sequence: jobEstimates(c.s, job).length } : {}
-      const row = put(c.s, 'estimate', { jobId: job.id, ...supplemental, status: 'draft', revisions: [revision(c, p, 1, job)], sent: [], authorisation: null, createdAt: c.now })
-      bump(c.s, 'job', job, job.estimateId ? {} : { estimateId: row.id })
-      event(c, command, job.id, row.id, { revision: 1, totals: current(row).totals })
-      return row
-    }
+    case 'estimate.prepare': return prepareEstimate(c, p, openJob(c, p))
     case 'estimate.revise': {
       const { estimate, rev } = exact(c, p)
       if (estimate.authorisation) fail('ESTIMATE_FROZEN', 'A customer authorized estimate is immutable. Prepare a separate supplement on this repair for additional work or a prospective price change.')
