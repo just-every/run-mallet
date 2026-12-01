@@ -168,6 +168,9 @@ computer. The app name and browser title identify Dev mode.
 `rer dev --as PERSONA` starts as
 another persona or `signed-out`. Legacy `rer dev --login` uses the same automatic
 sign-in. Captured email and its browser UI have been retired.
+If `--as signed-out` times out checking browser readiness on a fresh checkout,
+start with plain `rer dev`. Open the `RER_READY` address in a private browser
+window to check the signed-out Lobby.
 
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and
