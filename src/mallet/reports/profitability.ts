@@ -14,7 +14,7 @@ export function repairProfit(s:State,job:Row,now=new Date().toISOString()){
   if(!rev)return []
   return rev.lines.filter((l:any)=>q.authorisation.lineIds.includes(l.id)).map((l:any)=>{
    const quantityMilli=authorizedCap(s,q,l),scope=sublets.flatMap(r=>r.scopes).find((x:any)=>x.estimateId===q.id&&x.revision===rev.n&&x.lineId===l.id)
-   const billed=invoice?.lines.filter((i:any)=>i.id===l.id&&i.sourceEstimateId===q.id&&i.sourceRevision===rev.n)??[]
+   const billed=invoice?.lines.filter((i:any)=>i.id===l.id&&(i.sourceEstimateId??invoice.estimateId)===q.id&&(i.sourceRevision??invoice.estimateRevision)===rev.n)??[]
    const credited=credits.flatMap(n=>n.lines).filter((i:any)=>i.lineId===l.id&&i.sourceEstimateId===q.id&&i.sourceRevision===rev.n)
    const uses=rows(s,'stockUse').filter(u=>u.jobId===job.id&&u.estimateId===q.id&&u.revision===rev.n&&u.lineId===l.id)
    const suppliers=new Set<string>(uses.map(u=>rows(s,'stockLot').find(lot=>lot.id===u.lotId)?.supplier).filter(Boolean))

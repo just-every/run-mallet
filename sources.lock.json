@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3ed80d0f86e165706ea8a6ac520cce0be7efcab6ea54b57fd769b5e655146c90",
+      "sha256": "a8e8b669f334ed6fd3cd4611ad49151bdf8a103ef1686e30b3133e5331c2fda3",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c2b47baaba0f57c2f897cb0202dcf516e3f007d7b3aedb0a4c9720db15ee12b9",
+      "sha256": "2589a1af7b041421cc6e25db21d295789059b39051d97599e17ef504762df26a",
       "executable": false
     },
     "deploy-demo.json": {
@@ -2292,7 +2292,7 @@
       "executable": false
     },
     "src/mallet/reports/profitability.ts": {
-      "sha256": "061d57f603c0900c3ede60f5856e4c47663561b8909eb48d90c1fe2b8c4fb6f7",
+      "sha256": "1b926ea78307b49ca8d0d850f5eb3387970f2e61f67300e839dab11f1da4f2d4",
       "executable": false
     },
     "src/mallet/reports/sales.ts": {
@@ -5816,7 +5816,7 @@
       "executable": false
     },
     "tests/support/pickup-review-journey.mjs": {
-      "sha256": "678f0acad215be8ff661c82c02a0182426627dd5db5438a4d131dab17c0c9c68",
+      "sha256": "df7b2efa8d006ab8d1a10dcff9fd4d6cee468d1d35868bfef73596bcbae3cd39",
       "executable": false
     },
     "tests/support/portable-repair.mjs": {

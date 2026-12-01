@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {assetInput} from '../harness.mjs'
+import {archive,assetInput,restore,run} from '../harness.mjs'
 import {handoverInput} from './handover-input.mjs'
 import {readyInvoice} from './return-journey.mjs'
 import {shopSetup} from './diagnosis-journey.mjs'
@@ -64,9 +64,55 @@ export async function pickupReviewJourney(h){
  assert.ok((await readPage(profitLink)).includes('id="profit-'+job.id+'"'))
  assert.deepEqual((await h.state()).records,before.records,'Review and preview leave invoice, payment and other records intact')
 
- await makePayment(1688,'synthetic-pickup-final-tender')
+ const paidPayment=await makePayment(1688,'synthetic-pickup-final-tender')
  const paid=review(await readPage(jobUrl))
  assert.match(paid,/Current balance due \$0\.00/)
  assert.doesNotMatch(paid,/Unpaid balance after pickup/)
  assert.match(paid,/Missing actual costs/)
+
+ // A pre-handover collection and invoice stored the estimate source on the invoice header.
+ const legacyFlow=await h.command('flow.collect',await handoverInput(h,other.job.id,other.job.asset.customerName))
+ const legacyInvoice=structuredClone(other.invoice)
+ delete legacyInvoice.sources
+ for(const line of legacyInvoice.lines){
+  delete line.sourceEstimateId
+  delete line.sourceRevision
+ }
+ const receiptId=legacyFlow.collection.handoverId
+ delete legacyFlow.collection.handoverId
+ legacyFlow.collection.label='Collection recorded by staff. Mallet did not record or verify payment, keys or the collector’s identity.'
+ const db=await h.mf.getD1Database('DB')
+ await db.batch([
+  db.prepare("UPDATE mallet_records SET value=? WHERE kind='invoice' AND id=?").bind(JSON.stringify(legacyInvoice),legacyInvoice.id),
+  db.prepare("UPDATE mallet_records SET value=? WHERE kind='flow' AND id=?").bind(JSON.stringify(legacyFlow),legacyFlow.id),
+  db.prepare("DELETE FROM mallet_records WHERE kind='handover' AND id=?").bind(receiptId)
+ ])
+ const backup=await archive(h)
+ await run(async fresh=>{
+  const legacyPath='/app/jobs/'+other.job.id
+  const setup=await fresh.mf.dispatchFetch(fresh.origin+'/setup',{method:'POST',redirect:'manual',headers:{origin:fresh.origin,cookie:fresh.owner,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'})
+  assert.equal(setup.status,303)
+  for(const path of [jobUrl,legacyPath,invoiceLink,handoverLink]){
+   assert.equal((await fresh.request(path)).status,404,'Another installation cannot open source records')
+   assert.equal((await fresh.request(path,{as:h.owner})).status,303,'Source cookies grant no destination authority')
+  }
+  await restore(fresh,backup)
+  const restored=(await fresh.state()).records
+  assert.deepEqual(restored.invoice.find(i=>i.id===legacyInvoice.id),legacyInvoice)
+  assert.deepEqual(restored.flow.find(f=>f.id===legacyFlow.id),legacyFlow)
+  assert.deepEqual(restored.payment,before.records.payment.concat(paidPayment).sort((a,b)=>a.id.localeCompare(b.id)))
+  const response=await fresh.request(legacyPath+'?pickupCost=12.34')
+  assert.equal(response.status,200)
+  const legacyCard=review(await response.text())
+  assert.match(legacyCard,/Historical collection/)
+  assert.ok(legacyCard.includes('href="'+legacyPath+'/return"'))
+  assert.match(legacyCard,/Current balance due \$21\.88/)
+  assert.match(legacyCard,/<dt>Pretax sales after credits<\/dt><dd>\$25\.00<\/dd>/)
+  assert.match(legacyCard,/<dt>Projected margin<\/dt><dd>50\.64%<\/dd>/)
+  const legacyBooked=other.job.createdAt.slice(0,10)
+  const legacyReport=await fresh.api('/api/mallet/reports/profitability?from='+legacyBooked+'&to='+legacyBooked)
+  const legacyRepair=legacyReport.repairs.find(r=>r.jobId===other.job.id)
+  assert.equal(legacyRepair.lines.find(l=>l.lineId===legacyInvoice.lines[0].id).realizedRevenueCents,2500)
+  assert.deepEqual((await fresh.state()).records,restored,'Preview preserves restored records')
+ },{bindings:{OWNER_EMAIL:'pickup-recovery@example.test'}})
 }
