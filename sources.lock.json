@@ -5380,7 +5380,7 @@
       "executable": false
     },
     "tests/daily-close.test.mjs": {
-      "sha256": "d7c4d0046532ef44576514a319aa392414cb514c19c148ca471da57aa3d814ee",
+      "sha256": "100dc345be96e84ede565761bea4b243d1fa68b84298d933b107007cca19d859",
       "executable": false
     },
     "tests/declined-work-review-browser.mjs": {

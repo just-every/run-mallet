@@ -122,12 +122,24 @@ test('REPORT-005: the owner closes a split tender day, reconciles native sources
  assert.ok(issuedPage.includes(reason))
  assert.equal(await (await h.request(api+'/snapshot'+selected)).text(),original)
 
- const backup=await archive(h),fresh=await installation()
+ const nextClock=new Date(Date.parse(issued.issuedAt)+864e5).toISOString(),nextDay=dayOf(nextClock,timeZone)
+ const backup=await archive(h),fresh=await installation({clock:nextClock})
  try {
   await restore(fresh,backup)
   assert.equal(await (await fresh.request(api+'/snapshot'+selected)).text(),original)
   assert.deepEqual((await fresh.api(api+selected)).corrections,after.corrections)
   await fresh.api(api+selected,undefined,{as:h.owner,status:401})
+
+  const recount=await fresh.command('stock.count',{...scans,mode:'cycle',quantity:9,reason:'Found an overlooked half unit'})
+  const adjustment=await fresh.command('stock.approveCount',{countId:recount.id,version:recount.version,reason:'Confirmed in next-day recount'})
+  const review=await fresh.api(api+selected+'&sourceDay='+nextDay),later=review.correctionOptions[0]
+  assert.equal(review.sourceDay,nextDay)
+  assert.equal(later.recordId,adjustment.id)
+  assert.equal(later.varianceMilli,500)
+  const correction=await fresh.command('dailyClose.correct',{day,sourceKey:later.key,reason:'Recount explains yesterday’s shortage'})
+  assert.deepEqual(correction.source,later)
+  assert.deepEqual((await fresh.api(api+query(nextDay))).preview.sources,[later])
+  assert.equal(await (await fresh.request(api+'/snapshot'+selected)).text(),original)
  } finally {await fresh.close()}
 }))
 
