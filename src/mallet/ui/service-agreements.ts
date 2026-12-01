@@ -1,6 +1,7 @@
 import {
  agreementBillingCurrent,agreementDrafts,agreementRedemption,agreementVisitOptions,fleetVehicles,nextAgreementPeriod
 } from '../service-agreements'
+import {creditAccount} from '../credits'
 import type {Row,State} from '../model'
 import {box,e,field,form,money,rows,when} from './common'
 
@@ -15,10 +16,10 @@ export function serviceAgreementInput(data:FormData,input:any){
 }
 
 export function serviceAgreementsPanel(s:State,account:Row,now:string){
- const plans=rows(s,'serviceAgreement').filter(plan=>plan.accountId===account.id)
+ const plans=rows(s,'serviceAgreement').filter(plan=>creditAccount(s,plan.accountId)===account.id)
  if(account.kind!=='fleet'&&!plans.length)return ''
  const vehicles=fleetVehicles(s,account.id)
- const enrolled=new Set(plans.filter(plan=>!plan.canceledAt).flatMap(plan=>plan.assetIds))
+ const enrolled=new Set(plans.filter(plan=>plan.accountId===account.id&&!plan.canceledAt).flatMap(plan=>plan.assetIds))
  const available=vehicles.filter(vehicle=>!enrolled.has(vehicle.id))
  const today=now.slice(0,7)
  const enrollment=account.kind==='fleet'&&!account.privacyErasedAt&&available.length?
@@ -34,6 +35,7 @@ export function serviceAgreementsPanel(s:State,account:Row,now:string){
   account.kind==='fleet'&&!account.privacyErasedAt?'<p>Link an unenrolled vehicle in Customer accounts to start another plan.</p>':''
  const history=plans.map(plan=>{
   const drafts=agreementDrafts(s,plan.id),next=nextAgreementPeriod(plan,drafts)
+  const originalAccount=plan.accountId===account.id?undefined:rows(s,'customerAccount').find(a=>a.id===plan.accountId)
   const active=plan.canceledAt?'<p>Canceled '+when(plan.canceledAt)+'.</p>':
    (agreementBillingCurrent(s,plan)?
     (next<=today?form('agreement.prepareDraft',`<p>Next billing month ${e(next)} (UTC)</p>`,'Prepare billing draft',{agreementId:plan.id,period:next}):
@@ -44,7 +46,7 @@ export function serviceAgreementsPanel(s:State,account:Row,now:string){
    const vehicle=vehicles.find(v=>v.id===id)
    return vehicle?`${e(vehicle.label)} · ${e(vehicle.identifier)}`:'Vehicle no longer linked to this fleet'
   }).join(', ')
-  return `<article><h3>${e(plan.name)}</h3><p>${money(plan.feeCents)} USD per month · ${e(plan.visitsPerVehicle)} covered per vehicle per month · starts ${e(plan.firstPeriod)} (UTC)</p>
+  return `<article><h3>${e(plan.name)}</h3>${originalAccount?`<p>Originally enrolled under ${e(originalAccount.name)}.</p>`:''}<p>${money(plan.feeCents)} USD per month · ${e(plan.visitsPerVehicle)} covered per vehicle per month · starts ${e(plan.firstPeriod)} (UTC)</p>
    <p>${e(plan.coveredService)} · ${covered}</p>
    ${drafts.length?'<h4>Billing drafts for review</h4><ul>'+drafts.map(draft=>`<li>${e(draft.period)} (UTC) · ${money(draft.feeCents)} USD · Draft</li>`).join('')+'</ul>':''}
    ${active}</article>`

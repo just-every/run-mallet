@@ -26,6 +26,14 @@ export async function serviceAgreementsJourney(h){
   assert.equal(response.headers.get('location'),target)
  }
  const submit=async(command,input,target)=>assertRedirect(await postForm(command,input),target)
+ const concurrentlySubmit=async(command,input,target)=>{
+  const results=await Promise.all(Array.from({length:2},()=>postForm(command,input)))
+  assert.ok(results.some(response=>response.status===303))
+  for(const response of results){
+   if(response.status===303)await assertRedirect(response,target)
+   else {assert.equal(response.status,409);assert.match(await response.text(),/Data or session authority changed/)}
+  }
+ }
  const receivables='/app/receivables?accountId='+account.id
  const html=async(path,options)=>{
   const response=await h.request(path,{as:owner,...options})
@@ -35,6 +43,7 @@ export async function serviceAgreementsJourney(h){
  const refuses=async(command,input,error,options={})=>assert.equal((await h.command(command,input,{as:owner,status:409,...options})).error,error)
  const records=async()=>(await h.state()).records
  const mailBefore=h.messages.length
+ assert.match(await html('/app/receivables?accountId=unknown'),/Choose an account/)
  assert.match(await html(receivables),/Enroll vehicles/)
  await refuses('agreement.enroll',{...plan,assetIds:[van.id,outside.id]},'AGREEMENT_VEHICLE')
  await h.command('agreement.enroll',plan,{as:'',status:401})
@@ -53,7 +62,7 @@ export async function serviceAgreementsJourney(h){
  const november={agreementId:agreement.id,period:'2026-11'}
  const december={agreementId:agreement.id,period:'2026-12'}
  await refuses('agreement.prepareDraft',december,'AGREEMENT_PERIOD')
- await submit('agreement.prepareDraft',november,receivables+'#service-agreements')
+ await concurrentlySubmit('agreement.prepareDraft',november,receivables+'#service-agreements')
  const draft=await h.command('agreement.prepareDraft',november)
  assert.equal(draft.status,'draft')
  assert.equal(draft.feeCents,14550)
@@ -72,16 +81,14 @@ export async function serviceAgreementsJourney(h){
 
  // Concurrent requests can meet the command store's version fence. Retrying
  // either one must resolve to the same durable redemption.
- const results=await Promise.all(Array.from({length:2},()=>postForm('agreement.redeemVisit',redemption)))
- assert.ok(results.some(response=>response.status===303))
- for(const response of results){
-  if(response.status===303)await assertRedirect(response,repair)
-  else {assert.equal(response.status,409);assert.match(await response.text(),/Data or session authority changed/)}
- }
+ await concurrentlySubmit('agreement.redeemVisit',redemption,repair)
  const visit=await h.command('agreement.redeemVisit',redemption)
  assert.deepEqual((await records()).serviceAgreementRedemption,[visit])
  assert.match(await html(repair),/Covered visit redeemed for 2026-11/)
  assert.equal((await records()).event.filter(event=>event.kind==='agreement.redeemVisit').length,1)
+ const advisorRecords=(await h.state({as:advisor.cookie})).records
+ assert.equal(advisorRecords.serviceAgreementRedemption,undefined)
+ assert.ok(!advisorRecords.event.some(event=>event.kind.startsWith('agreement.')))
  await refuses('agreement.redeemVisit',{...november,jobId:repeat.id,version:repeat.version},'AGREEMENT_VISITS')
  assert.match(await html('/app/jobs/'+secondJob.id),/1 available for this vehicle/)
 
@@ -123,6 +130,13 @@ export async function serviceAgreementsJourney(h){
  await h.setClock('2027-01-01T12:00:00Z')
  owner=await h.signInAs('owner@example.test')
  await refuses('agreement.prepareDraft',{agreementId:agreement.id,period:'2027-01'},'AGREEMENT_CANCELED')
+ await h.command('customer.linkAsset',{assetId:van.id,version:(await h.state({as:owner})).records.asset.find(a=>a.id===van.id).version,customerId:otherAccount.id,customerVersion:otherAccount.version,reason:'Confirmed fleet transfer'},{as:owner})
+ const former=await h.command('customer.export',{customerId:account.id},{as:owner})
+ const receiving=await h.command('customer.export',{customerId:otherAccount.id},{as:owner})
+ assert.deepEqual(former.records.serviceAgreementRedemption,[visit])
+ assert.ok(former.records.event.some(event=>event.kind==='agreement.redeemVisit'&&event.subjectId===visit.id))
+ assert.equal(receiving.records.serviceAgreementRedemption,undefined)
+ assert.ok(!receiving.records.event?.some(event=>event.kind.startsWith('agreement.')))
  const current=await h.state({as:owner})
  assert.deepEqual(current.records.serviceAgreementDraft.sort((a,b)=>a.period.localeCompare(b.period)),[draft,secondDraft])
  assert.deepEqual(current.records.serviceAgreementRedemption,[visit])
@@ -138,5 +152,26 @@ export async function serviceAgreementsJourney(h){
   assert.deepEqual(recovered.serviceAgreement,current.records.serviceAgreement)
   assert.deepEqual(recovered.serviceAgreementRedemption,[visit])
   assert.deepEqual(recovered.serviceAgreementDraft.sort((a,b)=>a.period.localeCompare(b.period)),[draft,secondDraft])
+  await fresh.state({as:h.owner,status:401})
+  await shopSetup(fresh)
+  const merge={sourceId:account.id,sourceVersion:account.version,targetId:otherAccount.id,targetVersion:otherAccount.version}
+  const preview=await fresh.command('customer.mergePreview',merge)
+  await fresh.command('customer.merge',{...merge,previewHash:preview.previewHash,identityEvidence:'Reviewed company merger',reason:'Consolidate duplicate accounts',consentEvidence:'Both account representatives confirmed'})
+  const merged=await fresh.request('/app/receivables?accountId='+otherAccount.id)
+  assert.equal(merged.status,200)
+  const mergedPage=await merged.text()
+  assert.match(mergedPage,/Originally enrolled under Field Services/)
+  assert.match(mergedPage,/2026-12 \(UTC\) · \$145\.50 USD · Draft/)
+  assert.doesNotMatch(mergedPage,/Prepare billing draft/)
  }finally{await fresh.close()}
+
+ // Simulate an archive whose individually valid draft skips the first month.
+ const broken=await installation({clock:agreementClock,bindings:{OWNER_EMAIL:'fleet-invalid-recovery@example.test'}})
+ try{
+  const db=await h.mf.getD1Database('DB')
+  await db.prepare("DELETE FROM mallet_records WHERE kind='serviceAgreementDraft' AND id=?").bind(draft.id).run()
+  const refusal=await restore(broken,await archive(h),{status:409})
+  assert.equal(refusal.error,'mallet_graph:service_agreement_draft_sequence')
+  assert.equal((await broken.state()).records.serviceAgreement,undefined)
+ }finally{await broken.close()}
 }

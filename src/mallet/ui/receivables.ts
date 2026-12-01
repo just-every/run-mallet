@@ -4,6 +4,7 @@ import {balanceReminderReviews} from '../balance-reminder-recovery'
 import {outreachPanel} from './outreach'
 import {balanceReminderContent,accountStatement,latestLedger} from '../receivables'
 import {filingTax} from '../filing-tax'
+import {creditAccount} from '../credits'
 import {fail} from '../model'
 import {area,box,e,field,form,money,rows,select,when} from './common'
 const evidence=()=>area('Account instruction and owner review evidence','evidence','','required maxlength="2000"')
@@ -24,15 +25,21 @@ export function receivablesInput(input:any){
  if(input.command==='ar.promise')cents(input,'amountUsd','amountCents')
 }
 export function receivablesPage(s:any,accountId:string,asOf:string,reviewBalanceEmails=false){
- const accounts=rows(s,'customerAccount').filter(a=>!a.mergedInto&&['fleet','business'].includes(a.kind)),account=accounts.find(a=>a.id===accountId)
+ const allAccounts=rows(s,'customerAccount')
+ const agreementAccounts=new Set(rows(s,'serviceAgreement').map(plan=>creditAccount(s,plan.accountId)))
+ const accounts=allAccounts.filter(a=>!a.mergedInto&&(['fleet','business'].includes(a.kind)||agreementAccounts.has(a.id)))
+ const selected=allAccounts.find(a=>a.id===accountId)
+ const account=accounts.find(a=>a.id===(selected?.mergedInto??selected?.id))
  let body='<p><a href="/app/accounts?manage=all">Customer accounts</a> · <a href="/app/deposits">Deposits & customer credit</a></p><p>Owner-reviewed commercial terms and current account balances. Terms changes never record payment or send a reminder. The current owner separately selects account terms at handover or explicitly consents to a balance email. Checks remain staff-recorded tender until clearance evidence is separately recorded.</p>'
- body+='<form method="get" action="/app/receivables">'+select('Commercial account','accountId',[['','Choose an account'],...accounts.map(a=>[a.id,a.name] as [string,string])],accountId)+field('Age balances at UTC date','asOf','date',asOf,'required')+'<button>Review statement</button></form>'
+ body+='<form method="get" action="/app/receivables">'+select('Commercial account','accountId',[['','Choose an account'],...accounts.map(a=>[a.id,a.name] as [string,string])],account?.id??accountId)+field('Age balances at UTC date','asOf','date',asOf,'required')+'<button>Review statement</button></form>'
  const openTasks=balanceReminderReviews(s,accountId).filter(r=>!r.resolution).length
  body+='<p>'+openTasks+' balance email'+(openTasks===1?' needs':'s need')+' owner review. <a href="/app/receivables?'+e(new URLSearchParams({...(account?{accountId:account.id}:{}),asOf,recovery:'balance'}).toString())+'#balance-email-review">Review failed balance emails</a></p>'
  if(reviewBalanceEmails)body+=balanceRecoveryPanel(s,accountId)
  if(!account)return '<div class="narrow">'+body+'</div>'
+ const agreements=serviceAgreementsPanel(s,account,new Date().toISOString())
+ if(!['fleet','business'].includes(account.kind))return '<div class="narrow">'+body+agreements+'</div>'
  body+='<p><a href="/app/settings/balance-reviews">Balance review settings</a></p>'
- body+=serviceAgreementsPanel(s,account,new Date().toISOString())
+ body+=agreements
  const statement=accountStatement(s,account.id,asOf),terms=latestLedger(s,'arTerms',t=>t.accountId===account.id)
  body+=box('Commercial terms for '+account.name,(terms?`<p>Net ${e(terms.days)} days · limit ${money(terms.limitCents)} · ${terms.active?'Active':'Suspended'} · approved ${when(terms.at)}</p>`:'<p>No approved commercial terms.</p>')+form('ar.terms',field('Net days','days','number',terms?.days??30,'required min="1" max="365" step="1"')+field('Credit limit (USD)','limitUsd','number',(terms?.limitCents??100000)/100,'required min="0.01" step="0.01"')+`<label><input name="active" type="checkbox" value="yes"${!terms||terms.active?' checked':''}> Terms are active</label><label><input name="consent" type="checkbox" value="yes" required> Account explicitly consented to these terms</label>`+evidence(),'Save reviewed terms',{accountId:account.id,version:account.version}))
  body+=box('Current account statement',`<p>${e(statement.basis)}</p><p>Outstanding ${money(statement.outstandingCents)} USD</p><ul>${Object.entries(statement.ageing).map(([label,value])=>`<li>${e(label)}: ${money(value as number)}</li>`).join('')}</ul><p><a href="/api/mallet/receivables?${e(new URLSearchParams({accountId:account.id,asOf}).toString())}">Read statement JSON</a></p>`)

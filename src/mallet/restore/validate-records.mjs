@@ -26,22 +26,37 @@ export async function validateRecords({ table, rejectIf, index }) {
  }
  // A removed unused vehicle may remain in an agreement's historical roster.
  const month = field => `${type(field)} IS NOT 'text' OR ${j(field)} NOT GLOB '[1-9][0-9][0-9][0-9]-[0-9][0-9]' OR substr(${j(field)},6,2) NOT BETWEEN '01' AND '12'`
+ const ownerRecord = requiredText(['by.id','at'])+` OR ${j('by.role')} IS NOT 'owner' OR julianday(${j('at')}) IS NULL`
  await reference('serviceAgreement serviceAgreementDraft serviceAgreementRedemption','accountId','customerAccount',true)
- await check('serviceAgreement','service_agreement_shape',requiredText(['name','coveredService','by.id','at'])+` OR ${month('firstPeriod')}
+ await check('serviceAgreement','service_agreement_shape',ownerRecord+' OR '+requiredText(['name','coveredService'])+` OR ${month('firstPeriod')} OR ${j('firstPeriod')}<substr(${j('at')},1,7)
   OR ${type('assetIds')} IS NOT 'array' OR json_array_length(value,'$.assetIds') NOT BETWEEN 1 AND 100
   OR EXISTS(SELECT 1 FROM json_each(r.value,'$.assetIds') a WHERE a.type<>'text' OR length(a.value) NOT BETWEEN 1 AND 200)
   OR EXISTS(SELECT 1 FROM json_each(r.value,'$.assetIds') a GROUP BY a.value HAVING count(*)>1)
   OR ${type('feeCents')} IS NOT 'integer' OR ${j('feeCents')} NOT BETWEEN 1 AND 1000000000
   OR ${type('visitsPerVehicle')} IS NOT 'integer' OR ${j('visitsPerVehicle')} NOT BETWEEN 1 AND 100
-  OR (${j('canceledAt')} IS NOT NULL AND (julianday(${j('canceledAt')}) IS NULL OR ${j('canceledBy.role')} IS NOT 'owner'))`)
- const agreementScope = `AND ${j('accountId','target')}=${j('accountId')} AND ${j('firstPeriod','target')}<=${j('period')}`
+  OR (${j('canceledAt')} IS NOT NULL AND (julianday(${j('canceledAt')}) IS NULL OR julianday(${j('canceledAt')})<julianday(${j('at')})
+   OR ${j('canceledBy.role')} IS NOT 'owner' OR ${type('canceledBy.id')} IS NOT 'text' OR length(trim(${j('canceledBy.id')}))=0))`)
+ const agreementScope = `AND ${j('accountId','target')}=${j('accountId')} AND ${j('firstPeriod','target')}<=${j('period')}
+  AND julianday(${j('at')})>=julianday(${j('at','target')})
+  AND (${j('canceledAt','target')} IS NULL OR julianday(${j('at')})<=julianday(${j('canceledAt','target')}))`
  await reference('serviceAgreementDraft','agreementId','serviceAgreement',true,agreementScope+` AND ${j('feeCents','target')}=${j('feeCents')}`)
- await check('serviceAgreementDraft','service_agreement_draft_shape',requiredText(['by.id','at'])+` OR ${month('period')} OR ${j('status')} IS NOT 'draft' OR ${type('feeCents')} IS NOT 'integer'`)
- await rejectIf('service_agreement_draft_unique',`SELECT 1 FROM ${records} r WHERE kind='serviceAgreementDraft' GROUP BY ${j('agreementId')},${j('period')} HAVING count(*)>1`)
+ await check('serviceAgreementDraft','service_agreement_draft_shape',ownerRecord+` OR ${month('period')} OR ${j('period')}>substr(${j('at')},1,7) OR ${j('status')} IS NOT 'draft' OR ${type('feeCents')} IS NOT 'integer'`)
+ await rejectIf('service_agreement_draft_sequence',`SELECT 1 FROM (
+  SELECT ${j('period')} AS period, ${j('firstPeriod','plan')} AS firstPeriod,
+   lag(${j('period')}) OVER (PARTITION BY plan.id ORDER BY ${j('period')}) AS previous
+  FROM ${records} r JOIN ${records} plan ON plan.kind='serviceAgreement' AND plan.id=${j('agreementId')}
+  WHERE r.kind='serviceAgreementDraft'
+ ) WHERE period IS NOT coalesce(strftime('%Y-%m',previous||'-01','+1 month'),firstPeriod)`)
  await reference('serviceAgreementRedemption','agreementId','serviceAgreement',true,agreementScope+` AND EXISTS(SELECT 1 FROM json_each(target.value,'$.assetIds') a WHERE a.value=${j('assetId')})`)
  await reference('serviceAgreementRedemption','jobId','job',true,`AND ${j('assetId','target')}=${j('assetId')}`)
- await check('serviceAgreementRedemption','service_agreement_redemption_shape',requiredText(['assetId','by.id','at'])+` OR ${month('period')}`)
+ await check('serviceAgreementRedemption','service_agreement_redemption_shape',ownerRecord+` OR ${type('assetId')} IS NOT 'text' OR ${month('period')} OR ${j('period')}<>substr(${j('at')},1,7)`)
+ await check('serviceAgreementRedemption','service_agreement_redemption_scope',`NOT EXISTS(SELECT 1 FROM ${records} b
+  WHERE b.kind='customerBilling' AND ${j('jobId','b')}=${j('jobId')} AND ${j('snapshot.accountId','b')}=${j('accountId')})`)
  await rejectIf('service_agreement_redemption_unique',`SELECT 1 FROM ${records} r WHERE kind='serviceAgreementRedemption' GROUP BY ${j('jobId')} HAVING count(*)>1`)
+ await rejectIf('service_agreement_visit_allowance',`SELECT 1 FROM ${records} r
+  JOIN ${records} plan ON plan.kind='serviceAgreement' AND plan.id=${j('agreementId')}
+  WHERE r.kind='serviceAgreementRedemption' GROUP BY plan.id,${j('assetId')},${j('period')}
+  HAVING count(*)>${j('visitsPerVehicle','plan')}`)
  await check('webhookSubscription','webhook_subscription_shape',requiredText(['label','by.id','at'])+` OR ${type('consentEvidence')} IS NOT 'text' OR length(trim(${j('consentEvidence')}))=0 OR length(${j('consentEvidence')})>2000`+` OR ${type('active')} NOT IN ('true','false') OR ${type('families')} IS NOT 'array' OR json_array_length(r.value,'$.families')<1 OR EXISTS(SELECT 1 FROM json_each(r.value,'$.families') f WHERE f.value NOT IN ('booking','inspection','approval','parts','status','invoice','payment'))`)
  await reference('webhookDelivery','subscriptionId','webhookSubscription',true)
  await reference('webhookDelivery','eventId','event',true)

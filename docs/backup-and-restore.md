@@ -4,6 +4,8 @@ Your workshop lives with you, so the backups are yours too. Mallet makes one fil
 
 A backup holds your workshop records: assets, jobs, estimates and their frozen approvals, authorizations, recorded work, invoices and their saved CSVs, the original files from any move-in, and private inspection findings, original/shared photo and video bytes, provenance and resumable upload chunks. It leaves out sign-in identities, sessions, agent keys and private settings: the installation you restore into has its own owner and its own keys.
 
+Fleet maintenance agreements include the enrolled account and vehicle IDs, fixed fee, covered service, monthly visit allowance, draft history, repair-order redemptions, and enrollment and cancellation attribution. A draft is an internal billing review record. Customer data exports scope agreement history to the account enrolled in the plan, including merged accounts. A vehicle transfer preserves its existing redemption under the original agreement. If an unused vehicle is erased, the agreement keeps its former roster ID as part of the retained billing history.
+
 Keep backups private. They contain your customers' names and contact details.
 
 ## Download a backup

@@ -1027,7 +1027,7 @@ Core · target · **partial** · Rules D-1, D-2, D-3
 1. Enrol a fleet maintenance agreement, invoice its next period once, consume a covered visit and approve extra work separately; cancel and verify no later charge.
 
 **Evidence.** `src/mallet/service-agreements.ts`; `tests/mallet.test.mjs`; `tests/support/service-agreements-journey.mjs`
-**Gap.** The owner can enroll fleet vehicles in a fixed monthly fee and visit allowance, prepare the next due UTC month once as a billing draft, redeem a covered visit on one repair order, and cancel immediately. Repair authorization uses the normal estimate flow. Approval and issue of recurring invoices, merchant charges and renewal notices remain gaps.
+**Gap.** The owner can enroll fleet vehicles in a fixed monthly fee and visit allowance, prepare one billing draft for each due UTC month in order, redeem a covered visit in the booked UTC month before preparing the repair invoice, and cancel immediately. Repair authorization uses the normal estimate flow. Workshop restore preserves the roster, drafts and redemptions. Customer exports follow the agreement account after a vehicle transfer. Approval and issue of recurring invoices, merchant charges and renewal notices remain gaps.
 
 #### BOOKS-001 — QuickBooks Online two-way sync
 

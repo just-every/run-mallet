@@ -2,6 +2,7 @@ import {assetType} from './asset-types'
 import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type Row,type State} from './model'
 
 export const agreementCommands=['agreement.enroll','agreement.prepareDraft','agreement.redeemVisit','agreement.cancel']
+export const agreementRecordKinds=['serviceAgreement','serviceAgreementDraft','serviceAgreementRedemption']
 
 const currentFleet=(account:Row|undefined)=>account?.kind==='fleet'&&!account.mergedInto&&!account.privacyErasedAt
 
