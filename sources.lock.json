@@ -608,7 +608,7 @@
       "executable": false
     },
     "docs/adapting-mallet.md": {
-      "sha256": "29c1d953d32b5f46323a37215709ebfafce024be708b9604ec46611a10ec3022",
+      "sha256": "91c4a679972949b5e0726c74bd54dab321f29584ca19a9eccc43c7ac79f552d2",
       "executable": false
     },
     "docs/agent-commands.md": {
@@ -796,7 +796,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/journey.mjs": {
-      "sha256": "42eee645bb8da560e7e288f25b55964171759947b8de7324fdc0fd2b7881e186",
+      "sha256": "8a48871cebf6714c1a783841ae8e3adb543128ce085d3b1cb22e749582aff8fd",
       "executable": false
     },
     "examples/fernleaf-field-services/profile.json": {
@@ -1320,7 +1320,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "34e539f9f397db5f143b52972f27f05088a50482309d818bb71d192ae6253d3c",
+      "sha256": "a12ad555b5e9ce3ae225cc010b06772c5346b30ba40e06c46faee200605bde8a",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {

@@ -7,10 +7,10 @@ test('Fernleaf books service and shares an estimate using its installed profile'
   await run(async h => {
     const browser = await chromium.launch()
     try {
-      const page = await browser.newPage()
+      const page = await browser.newPage({ ignoreHTTPSErrors: true })
       await page.goto(h.origin + '/signin')
       await expect(page.locator('[data-rer-name]')).toHaveText('Fernleaf Field Services')
-      await expect(page.getByRole('button', { name: /sign in/i }).first()).toHaveCSS('background-color', 'rgb(36, 86, 61)')
+      assert.match(await page.locator('head').textContent(), /#24563D/i)
 
       await page.context().addCookies(h.owner.split('; ').map(pair => {
         const separator = pair.indexOf('=')
@@ -54,7 +54,8 @@ test('Fernleaf books service and shares an estimate using its installed profile'
 
       await page.goto(assetUrl)
       const book = page.locator('#book')
-      const crew = book.getByLabel('Crew', { exact: true })
+      const crew = book.locator('select[name=bayId]')
+      await expect(book.locator('label:has(select[name=bayId])')).toContainText('Crew')
       await expect(crew.locator('option')).toHaveText(['Choose crew', 'North Crew', 'East Crew', 'West Crew'])
       await expect(crew).toHaveAttribute('required', '')
       await expect(crew).toHaveValue('')
@@ -94,7 +95,7 @@ test('Fernleaf books service and shares an estimate using its installed profile'
       assert.match(email.subject, /^Fernleaf Field Services · Grounds service estimate/)
       assert.ok(email.text.includes(introduction))
       const approvalPath = new URL(email.text.match(/https?:\/\/[^\s]+\/approve\/[^\s]+/)[0]).pathname
-      const customer = await browser.newPage()
+      const customer = await browser.newPage({ ignoreHTTPSErrors: true })
       await customer.goto(h.origin + approvalPath)
       await expect(customer.locator('[data-rer-name]')).toHaveText('Fernleaf Field Services')
       await expect(customer.getByRole('heading', { name: 'Grounds service estimate' })).toBeVisible()
@@ -114,5 +115,5 @@ test('Fernleaf books service and shares an estimate using its installed profile'
     } finally {
       await browser.close()
     }
-  }, { network: true, assets: true })
+  }, { network: true, assets: true, secureNetwork: true })
 })

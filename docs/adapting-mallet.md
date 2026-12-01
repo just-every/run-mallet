@@ -66,7 +66,10 @@ CSV and booking a visit. Open the printable estimate and check the customer
 approval copy. [The Fernleaf example](../examples/fernleaf-field-services/)
 includes a repeatable local journey.
 
-Stop the app before running the source and core verification checks.
+Stop the app before running the source and core verification checks on the
+seed. To check an edition lock in your adapted checkout, review intentional
+source differences with `node scripts/edition-authoring/cli.mjs changes`, stage
+new source files and regenerate with `node scripts/edition-authoring/cli.mjs lock`.
 
 ```sh
 rer check --profile first-party
