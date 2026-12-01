@@ -102,7 +102,7 @@ async function checkWeeklyReport(harness,relayMessages){
  assert.equal(emails().length,0,'Sunday UTC rollover does not close the New York shop week')
  await h.api(api+'?week=2026-10-26',undefined,{status:400})
  await h.setClock('2026-11-02T05:15:00Z')
- await Promise.all([h.cron('2026-11-02T05:15:00Z'),h.cron('2026-11-02T05:15:00Z')])
+ await Promise.all([h.cron('2026-11-02T05:00:00Z'),h.cron('2026-11-02T05:00:00Z')])
  assert.equal(emails().length,1,'Concurrent ticks and a delayed first tick hand off the completed week once')
  const first=await h.api(api)
  assert.deepEqual(first.period,{from:'2026-10-26',to:'2026-11-01',timeZone:'America/New_York'})
@@ -160,6 +160,8 @@ async function checkWeeklyReport(harness,relayMessages){
  assert.deepEqual(second.technicianTotals,{soldMilliHours:1000,billableMs:1800000,jobMs:1800000,efficiencyTenths:2000})
  const receipts=(await h.state()).records.reportDelivery.sort((a,b)=>a.weekFrom.localeCompare(b.weekFrom))
  assert.deepEqual(receipts.map(r=>[r.weekFrom,r.status]),[['2026-10-26','accepted'],['2026-11-02','accepted']])
+ assert.equal(receipts[0].dueAt,'2026-11-02T05:00:00.000Z')
+ assert.equal(receipts[0].at,'2026-11-02T05:15:00.000Z','A delayed cron records the actual attempt time')
  for(const receipt of receipts){assert.match(receipt.contentHash,/^[a-f0-9]{64}$/);assert.equal(receipt.content,undefined)}
 
  const backup=await archive(h),restored=await installation({clock:'2026-11-09T05:00:00Z'})
@@ -209,6 +211,7 @@ async function checkWeeklyReport(harness,relayMessages){
  assert.equal((await navigate(download,navigation,tech.cookie)).status,403)
  assert.equal(new URL((await navigate(download,navigation,'')).headers.get('location'),h.origin).searchParams.get('returnTo'),download)
 
+ await advanceClock('2026-11-30T05:05:00Z')
  await h.cron('2026-11-30T05:00:00Z')
  await h.cron('2026-11-30T05:15:00Z')
  await h.cron('2026-12-07T05:00:00Z')

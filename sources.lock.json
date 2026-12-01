@@ -2300,7 +2300,7 @@
       "executable": false
     },
     "src/mallet/reports/schedules.ts": {
-      "sha256": "2e8e68436e1fa381ca0c319751008f78bd597c064e7402ab61cb3d18b1a67bad",
+      "sha256": "e160f7d7830910850fc85a512bd28af48b8bb7ffe08b5f46a940a81fbb93b77f",
       "executable": false
     },
     "src/mallet/reports/shop-week.ts": {
@@ -6040,7 +6040,7 @@
       "executable": false
     },
     "tests/support/weekly-report-journey.mjs": {
-      "sha256": "5f6e53af201b11a89154968ac483e9187e14084b7021a7973ea51bf7865cbd0e",
+      "sha256": "0b5b3ca162b1dfef0eee563a8f492f7eca0682020befa7bbc85fa64d56c0d925",
       "executable": false
     },
     "tests/support/woocommerce-journey.mjs": {
