@@ -32,6 +32,7 @@ export function revokeReviewAccess(scope:CustomerScope,state:State,at:string,by:
   {sql:"DELETE FROM mallet_outreach_authority WHERE outreach_id IN (SELECT id FROM mallet_records WHERE kind='outreach' AND json_extract(value,'$.kind')='appointment' AND json_extract(value,'$.subjectId') IN (SELECT value FROM json_each(?)))",params:[appointmentIds]},
   {sql:'DELETE FROM mallet_booking_reminder_tokens WHERE appointment_id IN (SELECT value FROM json_each(?))',params:[appointmentIds]},
   {sql:'DELETE FROM mallet_booking_tokens WHERE appointment_id IN (SELECT value FROM json_each(?))',params:[appointmentIds]},
+  {sql:'DELETE FROM mallet_declined_mileage_links WHERE asset_id IN (SELECT value FROM json_each(?)) OR account_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify([...scope.assetIds]),JSON.stringify([...scope.accountIds])]},
   {sql:'DELETE FROM mallet_declined_withdrawal_tokens WHERE consent_id IN (SELECT value FROM json_each(?))',params:[consents]},
   {sql:'DELETE FROM mallet_outreach_authority WHERE outreach_id IN (SELECT value FROM json_each(?))',params:[outreachIds]},
   {sql:'DELETE FROM mallet_outreach_authority WHERE outreach_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify(serviceSchedules.map(r=>r.id))]},

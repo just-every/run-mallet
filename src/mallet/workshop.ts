@@ -74,7 +74,8 @@ export const workshop: Handler = (c, command, p) => {
       if(asset.vinDecode&&(fields.assetType!=='vehicle'||normalizedVin(fields.identifier)!==asset.vinDecode.vin))fail('VIN_IDENTITY','A decoded vehicle keeps its VIN. Register a separate vehicle for a different VIN.')
       requireUniqueAsset(c,fields,asset.id)
       const before = assetFields({ ...asset, category: undefined }, asset)
-      const row = bump(c.s, 'asset', asset, fields)
+      const customerChanged = fields.customerName !== asset.customerName || fields.customerEmail !== asset.customerEmail
+      const row = bump(c.s, 'asset', asset, {...fields,...(customerChanged?{customerOwnershipVersion:(asset.customerOwnershipVersion??0)+1}:{})})
       event(c, command, null, row.id, { before, after: fields })
       return row
     }

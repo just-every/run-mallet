@@ -34,7 +34,10 @@ export function personalCleanup(state:State,scope:CustomerScope,at:string){
  queries.push({sql:'DELETE FROM mallet_portal_tokens WHERE account_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify([...scope.accountIds])]})
  counts.inspectionQuestions=rows(state,'inspectionReportQuestion').filter(row=>scope.jobIds.has(row.jobId)).length
  queries.push({sql:"DELETE FROM mallet_records WHERE kind='inspectionReportQuestion' AND json_extract(value,'$.jobId') IN (SELECT value FROM json_each(?))",params:[JSON.stringify([...scope.jobIds])]})
- for(const r of rows(state,'declinedReview').filter(r=>scope.jobIds.has(r.jobId)))queries.push(write('declinedReview',{...r,version:r.version+1,revisions:[],offers:[],erasedAt:at}))
+ const mileageReplies=rows(state,'declinedMileageReply').filter(r=>(scope.assetIds.has(r.assetId)||scope.accountIds.has(r.accountId))&&!r.erasedAt)
+ const mileageItems=new Set(mileageReplies.map(r=>r.declinedWorkId))
+ for(const r of rows(state,'declinedReview').filter(r=>scope.jobIds.has(r.jobId)||mileageItems.has(r.declinedWorkId)))queries.push(write('declinedReview',{...r,version:r.version+1,revisions:[],offers:[],erasedAt:at}))
+ for(const r of mileageReplies)queries.push(write('declinedMileageReply',{...r,version:r.version+1,value:null,review:null,erasedAt:at}))
  queries.push(...eraseCoverageContent(state,scope,at),...eraseReviewFeedback(state,scope,at))
  return {queries,counts}
 }

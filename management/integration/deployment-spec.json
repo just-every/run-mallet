@@ -361,6 +361,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0125_mallet_declined_mileage_links.sql",
+      "sha256": "ab361baf6a78f5790696111ab8cc75292fff7f21fa60abc42486978b5932e362",
+      "sql": "-- Local bearer authority. Replies are stored in mallet_records without credentials.\nCREATE TABLE mallet_declined_mileage_links (\n  declined_work_id TEXT PRIMARY KEY NOT NULL,\n  id TEXT NOT NULL UNIQUE,\n  token_hash TEXT NOT NULL UNIQUE,\n  asset_id TEXT NOT NULL,\n  account_id TEXT,\n  ownership_version INTEGER NOT NULL,\n  expires_at TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0126_mallet_agent_sourcing.sql",
       "sha256": "747ce1f95a642f7b53605bc2259afb6fb6bdd9904d19176ac53d78c1807a00bc",
       "sql": "ALTER TABLE mallet_agent_keys ADD COLUMN parts_sourcing INTEGER NOT NULL DEFAULT 0 CHECK(parts_sourcing IN (0,1));\n"
