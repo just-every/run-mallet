@@ -3,6 +3,8 @@
 ## 0.1.2 — 2026-12-01
 
 - The published-install journey checks that a fresh shop opens with no records and its sales tax policy pending, then saves the policy in Shop tax. Owner setup and the app are unchanged.
+- The same journey has the owner answer the agent policy before a preparation key acts, as a fresh install requires.
+- Update the pinned Run Edit Run CLI to 0.2.161.
 
 ## 0.1.1 — 2026-12-01
 

@@ -1,7 +1,7 @@
 {
   "version": "0.1.2",
   "previousVersion": "0.1.1",
-  "publicReleaseNotes": "A freshly installed shop is checked to open empty, with its sales tax policy pending until the owner saves it in Shop tax. No change to the app or its data.",
+  "publicReleaseNotes": "A freshly installed shop is checked to open empty, with its sales tax policy pending until the owner saves it in Shop tax. Includes the current Run Edit Run CLI (0.2.161); no change to the app or its data.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",

@@ -271,6 +271,12 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   await counterHistory(page,assetUrl,[firstVisit,secondVisit],directory);await shot('15-repeat-visit')
   const state=await (await page.request.get(origin+'/api/mallet/state')).json(),followup=state.records.job.find(j=>j.title==='Follow-up wheel alignment')
   const send=async(command,input,headers={})=>{const response=await page.request.post(origin+'/api/mallet/commands',{headers:{Origin:origin,...headers},data:{command,input}});assert.equal(response.status(),200);return response.json()}
+  // A fresh install refuses agent work (policy_unset) until the owner answers the agent policy at /agents.
+  if(fresh){
+   assert.equal((await (await page.request.get(origin+'/agents/api/state')).json()).policy.complete,false,'AGENT: fresh install waits for the owner agent policy')
+   const policy=await page.request.put(origin+'/agents/api/policy',{headers:{Origin:origin},data:{document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',rules:[{id:'all',class:'*',do:'autonomous'}],spend:{none:true}}}})
+   assert.equal(policy.status(),200,'AGENT: owner saves the agent policy')
+  }
   const preparation=await send('agent.create',{label:'Dispatch assistant'})
   await send('dispatch.prepare',{jobId:followup.id,version:followup.version,bayId:'Bay 3',technicianId:'Jordan Lee',startAt:'2026-11-03T09:00:00-05:00',endAt:'2026-11-03T10:00:00-05:00',reason:'Use the alignment stand after the wheel arrives'},{Authorization:'Bearer '+preparation.token})
   await page.goto(origin+'/app/jobs/'+followup.id);await shot('15-dispatch-proposed')

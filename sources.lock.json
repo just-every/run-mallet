@@ -588,7 +588,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "31f8b7e6f345c4a81bbf352b58db5711741158245a818e3292336b708b6d59ba",
+      "sha256": "ec11259434cbad341ae364bd28a02832cbcac3543c48b225f7a4a596db8bdec6",
       "executable": false
     },
     "CONTRACT.md": {
@@ -1040,7 +1040,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "4b3fde7035da02a079d90cfcdecb8a112bf835ce52647d1d7a6f250fb233726d",
+      "sha256": "6d0cbe34def7e6dd73b1b8629486dba8b2f8a64a94c687d4c3cb3baa5f71cec4",
       "executable": false
     },
     "packaging.json": {
@@ -1048,7 +1048,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "37b1c8d30688d0c79943f372c702e46a2d96204956545fa573b1e58605a8a1d1",
+      "sha256": "fd9a301cf8fc262f8079bf860967c3c0d578bbd65517207dab9c80a3e51428ac",
       "executable": false
     },
     "public/app/board-live.js": {
@@ -1284,7 +1284,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "a3b06184b4af0192d1dda9d87b4ad1158167f3bed3115812b206fcd5c5df3ad3",
+      "sha256": "ede144180824aa143dbe1b0ea7496d55521b8485979df3790bd39144ed709891",
       "executable": false
     },
     "rer-project.json": {
@@ -5336,7 +5336,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "bcba76384d25011d5db04196f30354871fe0d1e44da39372621a588923727ad7",
+      "sha256": "9208ffa5d00ccdc42391e3c2ce29f7576b3213a0f0af701a13b3cb76f4c95ef4",
       "executable": false
     },
     "tests/calendar-browser.mjs": {
