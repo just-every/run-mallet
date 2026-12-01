@@ -1,5 +1,22 @@
+import {Buffer} from 'node:buffer'
+import {createHash} from 'node:crypto'
 import {insist,whole,actor} from './finance-values.mjs'
 export async function validateStripe({get,each}){
+ const references=new Set(),manager=by=>actor(by,['owner'])||(actor(by,['admin'])&&by.staffRole==='manager')
+ for await(const dispute of each('stripeDispute')){
+  const invoice=await get('invoice',dispute.invoiceId)
+  insist(invoice.jobId===dispute.jobId&&invoice.revision===dispute.invoiceRevision&&['approved','exported'].includes(invoice.status)&&manager(dispute.by)&&Number.isFinite(Date.parse(dispute.at)),'stripe_dispute_invoice')
+  const ref=dispute.caseReference,deadline=new Date(dispute.deadline)
+  insist(typeof ref==='string'&&ref===ref.trim()&&ref.length>0&&ref.length<=200&&!/[\r\n\t]/.test(ref)&&!references.has(ref)&&typeof dispute.deadline==='string'&&Number.isFinite(deadline.getTime())&&deadline.toISOString()===dispute.deadline,'stripe_dispute_case')
+  references.add(ref)
+  if(dispute.approval===null)continue
+  const approved=dispute.approval
+  insist(approved&&manager(approved.by)&&Number.isFinite(Date.parse(approved.at))&&typeof approved.pdfBase64==='string','stripe_dispute_approval')
+  const handover=await get('handover',approved.handoverId)
+  insist(handover.jobId===dispute.jobId&&handover.invoiceId===invoice.id&&handover.invoice?.revision===invoice.revision,'stripe_dispute_handover')
+  const pdf=Buffer.from(approved.pdfBase64,'base64')
+  insist(pdf.toString('base64')===approved.pdfBase64&&pdf.subarray(0,8).toString()==='%PDF-1.4'&&createHash('sha256').update(pdf).digest('hex')===approved.pdfHash,'stripe_dispute_pdf')
+ }
  const eventIds=new Set(),operations=new Set()
  for await(const account of each('stripeConnection'))insist(whole(account.sequence,1)&&typeof account.accountId==='string'&&account.currency==='usd'&&typeof account.livemode==='boolean'&&actor(account.by,['owner']),'stripe_connection')
  for await(const checkout of each('stripeCheckout')){

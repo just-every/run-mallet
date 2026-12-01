@@ -1,17 +1,44 @@
 import {terminalPanel} from './terminal-ui'
 import {settlementSummary} from './settlement-ui'
-import {box,e,field,hidden,money,rows,select,when} from '../ui/common'
+import {badge,box,e,field,hidden,money,rows,select,when} from '../ui/common'
+import type {Actor} from '../auth'
+import type {Row,State} from '../model'
 import {invoiceBalance} from '../payments'
+import {packetEvidence,paymentPath} from './disputes'
 import {connection} from './records'
-const action=(command:string,content:string,label:string,values:Record<string,unknown>={})=>`<form method="post" action="/app/stripe">${hidden('command',command)}${Object.entries(values).map(([k,v])=>hidden(k,v)).join('')}${content}<button>${e(label)}</button></form>`
+const action=(command:string,content:string,label:string,values:Record<string,unknown>={},path='/app/stripe')=>`<form method="post" action="${e(path)}">${hidden('command',command)}${Object.entries(values).map(([k,v])=>hidden(k,v)).join('')}${content}<button>${e(label)}</button></form>`
 export function stripeSettings(s:any,ownerId:string){
  const account=connection(s),current=account?.by.id===ownerId
  return box('Merchant Stripe account',`<p><a href="/app/connectors">Manage private Stripe key</a></p>${current?`<p>Connected ${e(account.accountId)} · ${account.livemode?'Live':'Test'} mode · USD settlement · checked ${when(account.at)}</p>`:'<p>Connect the merchant account before creating invoice checkout.</p>'}${action('connect','<label class="check"><input type="checkbox" name="consent" value="yes" required> I confirm this merchant account belongs to this workshop.</label>','Check and connect account')}<p>Only the owner starts checkout. Customers enter card or bank details on Stripe. Mallet never stores card numbers or bank credentials.</p>`)
 }
-export function stripeInvoice(s:any,invoice:any,ownerId:string){
- const account=connection(s),balance=invoiceBalance(s,invoice),checkouts=rows(s,'stripeCheckout').filter(r=>r.invoiceId===invoice.id)
- let body=`<p><a href="/app/invoices/${e(invoice.id)}">Issued invoice</a> · <a href="/app/stripe">Stripe settings</a></p>`
- body+=box(invoice.number,`<p>Invoice ${money(invoice.totals.totalCents)} · Outstanding ${money(balance.outstandingCents)} USD${balance.returnedCents?' · ACH principal returned '+money(balance.returnedCents):''}</p><p>Returning from Stripe never marks an invoice paid. The owner reconciles an authenticated provider event. Resolve an open checkout before recording other tender or invoice credits.</p>`)
+function disputePanel(s:State,invoice:Row) {
+ const path=paymentPath(invoice.id),now=Date.now()
+ const cases=rows(s,'stripeDispute').filter(r=>r.invoiceId===invoice.id&&r.invoiceRevision===invoice.revision).sort((a,b)=>a.deadline.localeCompare(b.deadline))
+ const evidence=cases.some(r=>!r.approval)?packetEvidence(s,invoice):null
+ return box('Chargeback evidence packets',
+  action('stripe.disputeRecord',field('Processor case reference','caseReference','text','','required maxlength="200"')+
+   field('Response deadline (UTC)','deadline','datetime-local','','required'),'Record processor case',{},path)+
+  (evidence?`<details><summary>Review invoice, authorization, quality and handover evidence</summary><pre class="invoice-copy">${e(evidence.content)}</pre></details>`:'')+
+  (cases.length?`<ul class="list">${cases.map(dispute=>{
+   const overdue=Date.parse(dispute.deadline)<=now
+   const status=overdue?badge('Response deadline overdue','red'):badge('Response deadline upcoming')
+   const approval=dispute.approval
+    ?`<p>Approved by ${e(dispute.approval.by.name)} · ${when(dispute.approval.at)}. <a href="${path}/disputes/${e(dispute.id)}/download">Download approved packet (PDF)</a></p>`
+    :evidence?action('stripe.disputeApprove','','Approve evidence packet',{disputeId:dispute.id,version:dispute.version,handoverId:evidence.handoverId},path)
+     :'<p>Waiting for the documented handover with the exact invoice, authorization and quality sign-off.</p>'
+   return `<li class="plain"><strong>${e(dispute.caseReference)}</strong><p>Response due ${when(dispute.deadline,undefined,'today')} · ${status}</p>${approval}</li>`
+  }).join('')}</ul>`:'')+
+  '<p>Send the approved PDF through your processor’s dispute portal.</p>',{id:'chargeback-evidence'})
+}
+export function stripeInvoice(s:State,invoice:Row,actor:Actor){
+ const ownerId=actor.id,owner=actor.role==='owner'
+ const balance=invoiceBalance(s,invoice)
+ let body=owner?`<p><a href="/app/invoices/${e(invoice.id)}">Issued invoice</a> · <a href="/app/stripe">Stripe settings</a></p>`:'<p><a href="/app/staff">Staff workspace</a></p>'
+ body+=box(invoice.number,`<p>Invoice ${money(invoice.totals.totalCents)} · Outstanding ${money(balance.outstandingCents)} USD${balance.returnedCents?' · ACH principal returned '+money(balance.returnedCents):''}</p>`+
+  (owner?'<p>Returning from Stripe never marks an invoice paid. The owner reconciles an authenticated provider event. Resolve an open checkout before recording other tender or invoice credits.</p>':''))
+ if(['approved','exported'].includes(invoice.status))body+=disputePanel(s,invoice)
+ if(!owner)return body
+ const account=connection(s),checkouts=rows(s,'stripeCheckout').filter(r=>r.invoiceId===invoice.id)
  if(account?.by.id===ownerId&&balance.outstandingCents>0&&!checkouts.some(r=>['claiming','open','uncertain','processing'].includes(r.status)))body+=box('Collect outstanding balance',action('checkout',select('Hosted payment method','method',[['card','Card or supported wallet'],['us_bank_account','US bank account (ACH)']])+`<label class="check"><input type="checkbox" name="consent" value="yes" required> I reviewed ${money(balance.outstandingCents)} USD for this exact invoice and will open Stripe for the customer.</label>`,'Create hosted checkout',{invoiceId:invoice.id,version:invoice.version,operationId:crypto.randomUUID()}))
  else if(account?.by.id!==ownerId)body+=box('Connect Stripe','<p><a href="/app/stripe">Connect your merchant account</a> before collecting this invoice.</p>')
  for(const checkout of checkouts.filter(r=>r.method!=='card_present')){

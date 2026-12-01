@@ -5,6 +5,7 @@ import {stockBalance} from './inventory'
 import {purchaseInShop} from './purchasing'
 import {e,field,select,form,box,rows,money} from './ui/common'
 import {purchasingPage} from './ui/purchasing'
+import {paymentPath} from './stripe/disputes'
 export type StaffGrant={revision:number;role:'advisor'|'manager'|'purchaser'|'cashier'|'accountant';location:string;discount_bps:number;spend_cents:number;refund_cents:number;cost_right:number}
 export async function staffGrant(db:D1Database,id:string) {
  return db.prepare(`SELECT g.* FROM mallet_staff_grants g JOIN oa_operators o ON o.id=g.operator_id JOIN oa_operators owner ON owner.id=g.granted_by WHERE g.operator_id=? AND g.revoked_at IS NULL AND o.status='active' AND o.role='member' AND o.version=g.operator_version AND owner.status='active' AND owner.role='owner' AND owner.version=g.owner_version`).bind(id).first<StaffGrant>()
@@ -16,6 +17,10 @@ export function staffRoute(request:Request,actor:Actor) {
  if(path==='/app'&&['GET','HEAD'].includes(request.method))return
  if(['/app/staff','/api/mallet/staff/state'].includes(path)&&['GET','HEAD'].includes(request.method))return
  if(['/app/actions','/api/mallet/commands'].includes(path)&&request.method==='POST')return
+ if(actor.staff.role==='manager'){
+  if(/^\/app\/invoices\/[^/]+\/payment$/.test(path)&&['GET','HEAD','POST'].includes(request.method))return
+  if(/^\/app\/invoices\/[^/]+\/payment\/disputes\/[^/]+\/download$/.test(path)&&['GET','HEAD'].includes(request.method))return
+ }
  // The person's own authentication door stays available; its existing owner-only gates still apply.
  if(path==='/app/security'||path.startsWith('/api/mallet/security/')||path.startsWith('/auth/'))return
  throw new HttpError(403,'staff_scope','Use your delegated staff workspace. This door is outside your grant.')
@@ -86,6 +91,8 @@ export function staffPage(view:ReturnType<typeof staffState>) {
  const stockBalances=view.stockBalances.length?box('Physical stock and reservations','<ul class="list">'+view.stockBalances.map(b=>`<li class="plain"><strong>${e(b.item)} · ${e(b.bin)}</strong><p>On hand ${e(b.onHandMilli/1000)} · Reserved ${e(b.reservedMilli/1000)} · Available ${e(b.availableMilli/1000)}</p></li>`).join('')+'</ul>'):''
  const estimates=['advisor','manager'].includes(view.actor.role)?box('Prepare an estimate',form('estimate.prepare',select('Repair order','staffJob',(view.records.job??[]).filter(j=>j.status==='booked').map(j=>[JSON.stringify({jobId:j.id,version:j.version}),j.title]))+field('Part description','partDescription','text','','required')+field('Part quantity','partQuantity','number',1,'required min="0.001" step="0.001"')+field('Part price in USD','partPrice','number',0,'required min="0" step="0.01"')+field('Part discount in USD','partDiscount','number',0,'min="0" step="0.01"')+field('Labor description','laborDescription','text','','required')+field('Labor quantity','laborQuantity','number',1,'required min="0.001" step="0.001"')+field('Labor price in USD','laborPrice','number',0,'required min="0" step="0.01"'),'Prepare estimate')):''
  const tender=['cashier','manager'].includes(view.actor.role)?box('Record staff tender',form('payment.record',select('Invoice','staffInvoice',(view.records.invoice??[]).filter(i=>['approved','exported'].includes(i.status)).map(i=>[JSON.stringify({invoiceId:i.id,version:i.version}),i.number]))+field('Amount (USD)','amountUsd','number',0,'required min="0.01" step="0.01"')+select('Tender method','method',[['cash','Cash'],['check','Check'],['other','Other']])+field('Tender reference','reference','text','','required')+field('Staff evidence','evidence','text','','required'),'Record tender')):''
+ const evidenceInvoices=view.actor.role==='manager'?(view.records.invoice??[]).filter(i=>['approved','exported'].includes(i.status)&&(view.records.job??[]).some(j=>j.id===i.jobId)):[]
+ const chargebacks=evidenceInvoices.length?box('Chargeback evidence packets',`<ul class="list">${evidenceInvoices.map(i=>`<li class="plain"><a href="${paymentPath(i.id)}">Invoice ${e(i.number)} payment and evidence</a></li>`).join('')}</ul>`):''
  const approvals=['advisor','manager'].includes(view.actor.role)?box('Estimate handoff',`<ul class="list">${(view.records.estimate??[]).filter(q=>q.status==='draft').map(q=>`<li class="plain">${e(jobName(q.jobId))} · ${money(q.revisions.at(-1).totals.totalCents)}${form('estimate.approve','','Approve exact estimate',{estimateId:q.id,version:q.version,revision:q.revisions.at(-1).n})}</li>`).join('')}</ul>`):''
- return box('Your delegated workspace',`<p>${e(view.actor.role)} · ${e(view.location)} · Discount ${g.discountBps/100}% · Spend ${money(g.spendCents)} · Refund ${money(g.refundCents)}</p>${download}`)+purchasing+stockBalances+stock+estimates+approvals+tender+box('Permitted records',`<ul class="list">${Object.entries(view.records).flatMap(([kind,items])=>items.map(r=>`<li class="plain"><strong>${e(names[kind]??kind)} · ${e(title(kind,r))}</strong><p>${e(r.status??'')}${r.totals?' · '+money(r.totals.totalCents):''}${r.countedMilli!==undefined?' · Count '+e(r.countedMilli/1000):''}</p></li>`)).join('')}</ul>`)
+ return box('Your delegated workspace',`<p>${e(view.actor.role)} · ${e(view.location)} · Discount ${g.discountBps/100}% · Spend ${money(g.spendCents)} · Refund ${money(g.refundCents)}</p>${download}`)+purchasing+stockBalances+stock+estimates+approvals+tender+chargebacks+box('Permitted records',`<ul class="list">${Object.entries(view.records).flatMap(([kind,items])=>items.map(r=>`<li class="plain"><strong>${e(names[kind]??kind)} · ${e(title(kind,r))}</strong><p>${e(r.status??'')}${r.totals?' · '+money(r.totals.totalCents):''}${r.countedMilli!==undefined?' · Count '+e(r.countedMilli/1000):''}</p></li>`)).join('')}</ul>`)
 }

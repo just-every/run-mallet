@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1071,15 +1071,15 @@ Core · target · **missing** · Cites BASE-OPS-003, BASE-OPS-004 · Rules D-1, 
 
 #### MONEY-001 — Payment disputes and settlement close
 
-Core · target · **missing** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3 · Register R-8
+Core · target · **partial** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3 · Register R-8
 
 **Requirement.** Link chargebacks, evidence deadlines, processor fees, refunds, financing remittances and payout adjustments to original repair consent/quality/delivery evidence; managers approve evidence submissions and reconcile gross receipts to net bank deposit.
 
 **Acceptance.**
 1. Open a provider test dispute on a signed repair, assemble and approve its evidence, then compare a payout with fees/refunds to the shop close report.
 
-**Evidence.** None.
-**Gap.** No disputes, evidence deadlines, payout close or processor-fee accounting.
+**Evidence.** `./tests/mallet.test.mjs`; `./tests/support/disputes-journey.mjs`
+**Gap.** On an issued invoice's payment page, the owner or a delegated shop manager records a processor case and UTC response deadline, sees overdue cases, and approves a downloadable PDF of the exact invoice, customer authorization, quality sign-off and documented handover. The approved PDF is retained byte-for-byte. Provider dispute intake and evidence submission, financing remittances, processor-fee accounting and reconciliation to the net bank deposit remain open. R-8 remains unproved.
 
 #### SUBLET-001 — Sublet work and outsourced services
 

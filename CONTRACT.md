@@ -2090,8 +2090,8 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 1 | 8 | 0 | 9 |
-| Target and push further | 22 | 80 | 59 | 161 |
-| All | 23 | 88 | 59 | 170 |
+| Target and push further | 22 | 81 | 58 | 161 |
+| All | 23 | 89 | 58 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2179,7 +2179,7 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | `BOOKS-001` | QuickBooks Online two-way sync | target | missing |  | No QuickBooks Online OAuth, mapping, invoice/payment sync or reconciliation. |
 | `BOOKS-002` | Xero two-way sync | target | missing |  | No Xero connection or two-way accounting workflow. |
 | `BOOKS-003` | Cost and cash postings to the books | target | missing |  | No accounting connection or posting of supplier bills, vendor credits, sublet cost, processor fees, payouts, drawer movements or inventory journals. |
-| `MONEY-001` | Payment disputes and settlement close | target | missing |  | No disputes, evidence deadlines, payout close or processor-fee accounting. |
+| `MONEY-001` | Payment disputes and settlement close | target | partial | `./tests/mallet.test.mjs`; `./tests/support/disputes-journey.mjs` | On an issued invoice's payment page, the owner or a delegated shop manager records a processor case and UTC response deadline, sees overdue cases, and approves a downloadable PDF of the exact invoice, customer authorization, quality sign-off and documented handover. The approved PDF is retained byte-for-byte. Provider dispute intake and evidence submission, financing remittances, processor-fee accounting and reconciliation to the net bank deposit remain open. R-8 remains unproved. |
 | `SUBLET-001` | Sublet work and outsourced services | target | done | `tests/mallet.test.mjs`; `tests/sublet-browser.mjs`; `tests/support/sublet-journey.mjs` |  |
 | `MSG-001` | Two-way repair SMS with Twilio | target | missing |  | No repair SMS/MMS adapter, inbox, A2P onboarding or consent/opt-out workflow. |
 | `MSG-002` | Gmail repair conversations | target | missing |  | No Gmail OAuth, ticket threading or repair mail delivery. |

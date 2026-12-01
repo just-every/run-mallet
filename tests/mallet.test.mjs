@@ -886,6 +886,11 @@ test('PAY-001: owner checkout, authenticated event replay, exact fee and payout 
 })
 test('PAY-001: native merchant connection, invoice checkout and fee reconciliation at 1440 and 390',stripeBrowser)
 
+test('MONEY-001: a delegated manager records a deadline, approves exact repair evidence and downloads an immutable packet',()=>run(async h=>{
+ const {disputeJourney}=await import('./support/disputes-journey.mjs')
+ await disputeJourney(h)
+}))
+
 test('PAY-001: explicit expiration and uncertain checkout stay stopped without allocating money',async()=>{
  const edge=collectionEdge()
  await run(h=>stripeStoppedJourney(h,edge),{entry:'tests/dev-worker.ts',bindings:{AUTH_LOCAL:'true',RER_DEV_KEY:randomBytes(32).toString('base64url'),STRIPE_SECRET_KEY:'synthetic-mallet-800'},outboundService:edge.edge})
