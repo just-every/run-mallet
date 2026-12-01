@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer'
 import {wooWebhook} from './woocommerce/webhook'
 import {wooCommand,wooView} from './woocommerce/service'
 import {balanceReminderReviews} from './balance-reminder-recovery'
@@ -160,18 +161,23 @@ import {qualityFormInput} from './ui/quality'
 import {jobPage} from './ui/job'
 import {taxPage,taxNotice,taxPolicyLink,invoiceTotals,lineTax} from './ui/tax'
 import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
+import {shopmonkeyImportForm,shopmonkeyImportReview} from './ui/shopmonkey-import'
+import {shopmonkey} from './imports/shopmonkey'
 import * as imports from './imports/index'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
 const redirect=(path:string)=>new Response(null,{status:303,headers:{...headers,location:path}})
 const csv=(value:string,name:string)=>new Response(value,{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="${name}.csv"`}})
 const xlsx=(value:string,name:string)=>new Response(reportXlsx(value),{headers:{...headers,'content-type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','content-disposition':`attachment; filename="${name}.xlsx"`}})
-async function textBody(request:Request) {
- const reader=request.body?.getReader();if(!reader)return ''
+async function requestBytes(request:Request,limit=1024*1024) {
+ const reader=request.body?.getReader();if(!reader)return new Uint8Array()
  const chunks:Uint8Array[]=[];let length=0
- try {for(;;){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>1024*1024)throw new HttpError(413,'body_too_large');chunks.push(value)}}finally{await reader.cancel();reader.releaseLock()}
+ try {for(;;){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>limit)throw new HttpError(413,'body_too_large');chunks.push(value)}}finally{await reader.cancel();reader.releaseLock()}
  const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
- return new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+ return bytes
+}
+async function textBody(request:Request) {
+ return new TextDecoder('utf-8',{fatal:true}).decode(await requestBytes(request))
 }
 async function body(request:Request) {
  if(!request.headers.get('content-type')?.startsWith('application/json'))throw new HttpError(415,'json_required')
@@ -368,9 +374,46 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    return response
   }
   if(path==='/restore'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed');return page('Restore workshop',restorePage(),actor,200,{section:'data',restore:true})}
+  const shopmonkeyAction=path.match(/^\/(?:api\/mallet\/imports|app\/move-in)\/shopmonkey\/(preview|apply)$/)?.[1]
+  if(shopmonkeyAction) {
+   if(!human(actor))throw new HttpError(403,'manager_required')
+   if(request.method!=='POST')throw new HttpError(405,'post_required')
+   if(shopmonkeyAction==='preview') {
+    let workbook:unknown
+    if(isApi)workbook=(await body(request)).shopmonkeyWorkbook
+    else {
+     const contentType=request.headers.get('content-type')??''
+     if(!contentType.startsWith('multipart/form-data;'))throw new HttpError(415,'form_required')
+     const bytes=await requestBytes(request,shopmonkey.maxBytes+8192)
+     const form=await new Response(bytes,{headers:{'content-type':contentType}}).formData().catch(()=>null)
+     const file=form?.get('workbook')
+     if(!file||typeof file==='string')throw new imports.ImportError('IMPORT_FILE','Choose the Shopmonkey Paid Invoices workbook.',400)
+     if(file.size>shopmonkey.maxBytes)throw new imports.ImportError('IMPORT_LIMIT','The workbook exceeds 128 KiB. Export a smaller date range in Shopmonkey.',413)
+     workbook=Buffer.from(await file.arrayBuffer()).toString('base64')
+    }
+    const result=await imports.preview(env.DB,actor,{shopmonkeyWorkbook:workbook},auth.authority)
+    return isApi?json(result):page('Review Shopmonkey move-in',shopmonkeyImportReview(String(workbook),result),actor,200,{section:'move-in'})
+   }
+   const data=isApi?await body(request):Object.fromEntries(await nativeForm(request))
+   if(!isApi&&data.confirm!=='yes')throw new HttpError(400,'confirmation_required')
+   const result=await imports.apply(env.DB,actor,{shopmonkeyWorkbook:data.shopmonkeyWorkbook,fingerprint:data.fingerprint},auth.authority)
+   return isApi?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)
+  }
   if(path.startsWith('/api/mallet/imports/') || path.startsWith('/app/move-in/')) {
    if(!human(actor))throw new HttpError(403,'manager_required')
    const api=path.startsWith('/api/'),action=path.split('/').at(-1)
+   if(path==='/app/move-in/shopmonkey/original' && request.method==='GET') {
+    const result=await imports.journal(env.DB,actor,url.searchParams.get('id')??'',auth.authority)
+    const original=result.originals.find(item=>item.kind==='artifact')
+    if(result.plan.namespace!==shopmonkey.namespace || !original)throw new HttpError(404,'not_found')
+    if(original.original.status!=='retained')throw new HttpError(410,'original_unavailable')
+    const xlsx=original.name==='shopmonkey-paid-invoices.xlsx'
+    const extension=xlsx?'xlsx':'xls'
+    return new Response(Buffer.from(original.original.base64,'base64'),{headers:{...headers,
+     'content-type':xlsx?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'application/vnd.ms-excel',
+     'content-disposition':`attachment; filename="shopmonkey-paid-invoices.${extension}"`,
+    }})
+   }
    if(action==='journal' && request.method==='GET') {
     const result=await imports.journal(env.DB,actor,url.searchParams.get('id')??'',auth.authority)
     return api?json(result):page('Import journal',importJournal(result),actor,200,{section:'move-in'})
@@ -617,7 +660,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(path==='/app/approvals')return page('Approvals',(human(actor)?chasePage(state):'')+approvals(state),actor,200,frame('approvals',{subtitle:'Every price, dispatch plan and invoice a person approved, at its exact revision.'}))
   if(path==='/app/tax/custody'||path==='/api/mallet/tax/report'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return path.startsWith('/api/')?json(jurisdictionReport(state)):page('Tax certificates & invoice report',taxCustodyPage(state),actor,200,frame('tax'))}
   if(path==='/app/tax'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Shop sales tax',`<div class="narrow">${taxPage(state,url.searchParams.has('saved'))}</div>`,actor,200,frame('tax',{subtitle:'The sales tax rate Mallet applies to new estimates, in USD.'}))}
-  if(path==='/app/move-in')return page('Move into Mallet',moveIn(actor),actor,200,frame('move-in'))
+  if(path==='/app/move-in')return page('Move into Mallet',moveIn(actor)+(human(actor)?shopmonkeyImportForm():''),actor,200,frame('move-in'))
   if(path==='/app/data'){if(!human(actor))throw new HttpError(403,'manager_required');const keys=await env.DB.prepare('SELECT id,label,expires_at,revoked_at FROM mallet_agent_keys ORDER BY created_at DESC').all();return page('Data & access',dataPage(actor,keys.results),actor,200,frame('data'))}
   if(path==='/app/backup')throw new HttpError(405,'post_required')
   if(path==='/app/intake-templates'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Intake templates',intakeTemplatesPage(state),actor,200,frame('jobs'))}

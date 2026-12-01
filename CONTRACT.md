@@ -2090,8 +2090,8 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 1 | 8 | 0 | 9 |
-| Target and push further | 22 | 80 | 59 | 161 |
-| All | 23 | 88 | 59 | 170 |
+| Target and push further | 22 | 81 | 58 | 161 |
+| All | 23 | 89 | 58 | 170 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2213,7 +2213,7 @@ Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f8
 | `MOBILE-001` | Responsive staff and customer work | target | partial | `src/mallet/ui/common.ts`; `tests/browser-journey.mjs` | Existing core is exercised at both widths; target roles, media, approval/payment and accessibility journeys do not exist. |
 | `MOBILE-002` | Native iOS and Android workshop apps | target | missing |  | No native apps, mobile distribution, push or offline capture/sync. |
 | `MOVE-001` | Tekmetric move-in | target | missing |  | Only RepairShopr register snapshots supported; no Tekmetric CSV/API/history/media importer or reconciled capture. |
-| `MOVE-002` | Shopmonkey move-in | target | missing |  | No Shopmonkey XLS/XLSX/API importer or inspection/history capture. |
+| `MOVE-002` | Shopmonkey move-in | target | partial | `src/mallet/imports/shopmonkey.ts`; `tests/support/shopmonkey-import-journey.mjs`; `docs/move-in.md` | The Paid Invoices workbook seeds the vehicle register through reviewed preview and apply. Preview shows skipped rows and columns kept in the downloadable original. Synthetic XLS and XLSX cover overlap, replay, workshop isolation, custody, restore and undo. A live export, customer accounts, other list and API exports, inspection and repair history, and opening receivables remain unqualified. |
 | `MOVE-003` | Mitchell 1 Manager SE move-in | target | missing |  | No Manager SE database extractor, Followup.csv/PDF importer or schema/media mapping. |
 | `MOVE-004` | Shop-Ware move-in | target | missing |  | No Shop-Ware importer; complete vendor offboarding format/media access must be provisioned and validated. |
 | `MOVE-005` | AutoLeap move-in | target | missing |  | No AutoLeap importer; outbound archive schema and media delivery need provider discovery/provisioning, not a scope reduction. |

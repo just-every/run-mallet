@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1499,15 +1499,15 @@ Core · target · **missing** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-
 
 #### MOVE-002 — Shopmonkey move-in
 
-Core · target · **missing** · Cites BASE-INPUT-003, BASE-DATA-001, BASE-DATA-003, BASE-DATA-006 · Rules D-1, D-2, D-3 · Register R-9
+Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001, BASE-DATA-003, BASE-DATA-006 · Rules D-1, D-2, D-3 · Register R-9
 
 **Requirement.** Read list exports and XLSX templates for customers/fleets, vehicles, vendors, parts and canned fees, plus canned services, labor rates, pricing matrices, inspection templates and inventory with bins, quantities and cost into MOVE-013 setup; ingest All Time XLS reports including Line Item Detail, All Invoices and All Payments plus authorized API JSON orders. Capture inspection/media/signature originals separately when API coverage is incomplete; blank cells never silently erase existing data.
 
 **Acceptance.**
 1. Import a Shopmonkey archive with fleets, line items, payments and media, review All Time/filter coverage and duplicate mappings, then reproduce a historical RO and opening AR with exact consent artifacts.
 
-**Evidence.** None.
-**Gap.** No Shopmonkey XLS/XLSX/API importer or inspection/history capture.
+**Evidence.** `src/mallet/imports/shopmonkey.ts`; `tests/support/shopmonkey-import-journey.mjs`; `docs/move-in.md`
+**Gap.** The Paid Invoices workbook seeds the vehicle register through reviewed preview and apply. Preview shows skipped rows and columns kept in the downloadable original. Synthetic XLS and XLSX cover overlap, replay, workshop isolation, custody, restore and undo. A live export, customer accounts, other list and API exports, inspection and repair history, and opening receivables remain unqualified.
 
 #### MOVE-003 — Mitchell 1 Manager SE move-in
 
