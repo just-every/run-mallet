@@ -73,10 +73,12 @@ export async function tireTraceBrowser() {
   await page.goto(h.origin + repairPath(other.id))
   await panel.getByLabel('Tire sale date').fill('2026-10-20')
   await wheel('Front left').getByRole('checkbox', {name: 'Installed'}).check()
-  await tinField('Front left').fill('DOT AB1 CD2EFH 4126')
+  await tinField('Front left').fill('DOT AB1 4126')
   await lotField('Front left').fill('Shop-420')
   await save(other.id)
   assert.equal(await panel.getByRole('checkbox', {checked: true}).count(), 1)
+  await expect(wheel('Front left')).toContainText('TIN recorded')
+  await h.command('flow.close', {jobId: other.id, version: other.version, outcome: 'canceled', reason: 'Customer canceled the rest of the visit'})
 
   await page.setViewportSize({width: 390, height: 1000})
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -107,6 +109,14 @@ export async function tireTraceBrowser() {
   await expect(results).not.toContainText('Jamie Reed')
   await search(malformedTin)
   await expect(results).toContainText('No installed tires match this search.')
+
+  await search('ab14126')
+  await expect(results).toContainText('Jamie Reed')
+  await expect(results.getByRole('listitem')).toHaveText(['Front left · AB14126 · Lot Shop-420'])
+  await results.getByRole('link', {name: other.title}).click()
+  await expect(page).toHaveURL(h.origin + repairPath(other.id) + '#installed-tires')
+  await expect(panel).toContainText('Front left · AB14126 · Lot Shop-420')
+  await expect(panel.getByRole('button', {name: 'Save installed tires'})).toHaveCount(0)
   assert.deepEqual(errors, [])
  } finally {
   await browser?.close()

@@ -620,7 +620,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "df62e4f32b429fc9d7f988245fb94045b0ff8db90090c50b6ad73aeae26c9d8f",
+      "sha256": "04de67edee9cdd8cf496af49f7db30958ff62ee74493b91af653e257e1333ab7",
       "executable": false
     },
     "docs/bookings-and-history.md": {
@@ -2504,7 +2504,7 @@
       "executable": false
     },
     "src/mallet/stock-trace.ts": {
-      "sha256": "3736286112b76bc4f45c085092f28944756ef55064f925df01c0bbcb5f191d48",
+      "sha256": "94f244aaedb7b04f8c16b684035f9d955a484377536bb29e7b7987b1693f5d8b",
       "executable": false
     },
     "src/mallet/stock-transfers.ts": {
@@ -2928,7 +2928,7 @@
       "executable": false
     },
     "src/mallet/ui/tire-trace.ts": {
-      "sha256": "bb2c315ac58eaebda2820317120afbb19adef31aca08ef5b88980605c407e498",
+      "sha256": "6e4a894bcca61f31d62c0bd8fc34ce1d22dd2d70d1964cc28769f8175b493afd",
       "executable": false
     },
     "src/mallet/ui/turnaround.ts": {
@@ -5480,7 +5480,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "a6e72fe2abc753fd71c1ddbcc9d9bddbbe23b46de77b2e8ccd5c130c65d11e82",
+      "sha256": "e308cdfd0ad4d297c95c290b8d2a1b08b1a70faeb90c08230c28bbe028279ae5",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -6048,7 +6048,7 @@
       "executable": false
     },
     "tests/tire-trace-browser.mjs": {
-      "sha256": "2bb2683249630445e8b853543b96c53b12cd7610a02370d0a3589d54f2747adf",
+      "sha256": "1993aa8a825021aebf7729cf57d9e544ec14eaeba5f42eb082b98e64d302c14d",
       "executable": false
     },
     "tests/transfers-browser.mjs": {

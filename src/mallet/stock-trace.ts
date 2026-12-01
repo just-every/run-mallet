@@ -9,10 +9,11 @@ type TireWheel = {position: typeof tirePositions[number]; tin: string; lot: stri
 type TireSet = Row & {jobId: string; saleDate: string; wheels: TireWheel[]}
 
 export function tireTin(raw: string) {
- const tin = raw.toUpperCase().replace(/\s/g, '').replace(/^DOT/, '')
- // Full TINs have 4–8 legacy or 9 current ID characters, then four week/year digits.
- if (!/^[ABCDEFHJKLMNPRTUVWXY0-9]{4,9}(?:0[1-9]|[1-4][0-9]|5[0-3])[0-9]{2}$/.test(tin)) return null
- return tin
+ const tin = raw.replace(/\s/g, '').replace(/^DOT/i, '')
+ // 49 CFR 574.5: legacy codes have 3–8 ID symbols; current retreads have 3
+ // and current new tires have 9. Each ends with four week/year digits.
+ if (!/^[ABCDEFHJKLMNPRTUVWXY0-9]{3,9}(?:0[1-9]|[1-4][0-9]|5[0-3])[0-9]{2}$/i.test(tin)) return null
+ return tin.toUpperCase()
 }
 
 export function installedTires(s: State, jobId: string) {
@@ -67,7 +68,7 @@ export function tireRecall(s: State, query: string) {
   if (!matching.length || !job) return []
   const asset = assets.get(job.assetId)
   return [{jobId: job.id, title: job.title, vehicle: job.asset.label, identifier: job.asset.identifier,
-   customer: asset?.privacyErasedAt ? asset.customerName : job.asset.customerName, saleDate: set.saleDate, wheels: matching}]
+   customer: asset?.privacyErasedAt ? 'Erased customer' : job.asset.customerName, saleDate: set.saleDate, wheels: matching}]
  })
 }
 export const lotRemaining=(s:State,lot:Row)=>lot.quantityMilli+rows(s,'stockLotAdjustment').filter(a=>a.lotId===lot.id).reduce((n,a)=>n+a.deltaMilli,0)-rows(s,'stockUse').filter(u=>u.lotId===lot.id).reduce((n,u)=>n+u.quantityMilli-(u.returns??[]).reduce((m:number,r:any)=>m+r.quantityMilli,0),0)

@@ -14,8 +14,16 @@ export function tireFormInput(input: Record<string, unknown>) {
 }
 
 export function installedTiresPanel(state: State, job: Row) {
- if (!tireRepair(job)) return ''
  const set = installedTires(state, job.id)
+ const recallLink = '<p><a href="/app/inventory/tires">Search tire recalls</a></p>'
+ const anchor = {id: 'installed-tires'}
+ if (!tireRepair(job)) {
+  if (!set) return ''
+  return box('Installed tires',
+   `<p>Sale date <time datetime="${e(set.saleDate)}">${e(set.saleDate)}</time></p>
+    <ul>${set.wheels.map(wheel => `<li>${join(wheel.position, tireTin(wheel.tin) ?? (wheel.tin ? 'Malformed TIN: ' + wheel.tin : 'TIN missing'), wheel.lot && 'Lot ' + wheel.lot)}</li>`).join('')}</ul>`
+   + recallLink, anchor)
+ }
  const wheels = tirePositions.map((position, index) => {
   const wheel = set?.wheels.find(wheel => wheel.position === position)
   const tin = wheel ? tireTin(wheel.tin) : null
@@ -31,7 +39,7 @@ export function installedTiresPanel(state: State, job: Row) {
  const saleDate = field('Tire sale date', 'saleDate', 'date', set?.saleDate, 'required')
  return box('Installed tires', intro + form('stock.recordTires', saleDate + wheels, 'Save installed tires',
   {jobId: job.id, version: set?.version ?? 0}, 'tire-capture')
-  + '<p><a href="/app/inventory/tires">Search tire recalls</a></p>', {id: 'installed-tires'})
+  + recallLink, anchor)
 }
 
 // Keyboard-wedge scanners commonly send Enter after a scan. Advance the field

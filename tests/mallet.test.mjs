@@ -762,11 +762,16 @@ test('TIRE-002: tire capture is manager scoped, versioned and portable',async()=
  const saved=await h.command('stock.recordTires',input)
  await h.command('stock.recordTires',input,{status:409})
  assert.equal((await h.state({as:member.cookie})).records.stockTireSet,undefined)
- const corrected=await h.command('stock.recordTires',{...input,version:saved.version,wheels:[{...wheel,lot:'Corrected-14'}]})
+ const corrected=await h.command('stock.recordTires',{...input,version:saved.version,wheels:[
+  {...wheel,lot:'Corrected-14'},
+  {position:'Front right',tin:'ﬀAB1424',lot:'Corrected-14'},
+  {position:'Rear left',tin:'',lot:'Corrected-14'},
+ ]})
  assert.equal(corrected.id,saved.id)
  assert.equal(corrected.version,2)
  const fresh=await installation({bindings:{OWNER_EMAIL:'tire-recovery@example.test'}})
  try{
+  assert.equal((await fresh.state()).records.stockTireSet,undefined)
   await restore(fresh,await archive(h))
   assert.deepEqual((await fresh.state()).records.stockTireSet,[corrected])
   const setup=await fresh.mf.dispatchFetch(fresh.origin+'/setup',{
@@ -777,6 +782,12 @@ test('TIRE-002: tire capture is manager scoped, versioned and portable',async()=
   const page=await fresh.request('/app/inventory/tires?q=ABCD1424')
   assert.equal(page.status,200)
   assert.match(await page.text(),/Front left · ABCD1424 · Lot Corrected-14/)
+  const lot=await fresh.request('/app/inventory/tires?q=Corrected-14')
+  assert.equal(lot.status,200)
+  const lotResults=await lot.text()
+  assert.match(lotResults,/Front right · TIN unresolved · Lot Corrected-14/)
+  assert.match(lotResults,/Rear left · TIN unresolved · Lot Corrected-14/)
+  assert.match(await (await fresh.request('/app/inventory/tires?q=FFAB1424')).text(),/No installed tires match/)
  }finally{await fresh.close()}
 }))
 
