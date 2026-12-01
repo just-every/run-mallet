@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {heldPolicy} from '../../src/modules/agent-door/conformance/crypto.mjs'
-import {authorise} from '../harness.mjs'
+import {archive,authorise,restore,run} from '../harness.mjs'
 
 export async function seedBackorder(h,offset=0) {
  const at=hours=>new Date(Date.now()+(offset+hours)*3_600_000).toISOString()
@@ -95,6 +95,8 @@ export async function partAlternativesJourney(h) {
  await authorise(h,supplement)
  let po=await h.command('purchase.approve',approve)
  assert.equal(po.approval.totalCents,4200)
+ assert.equal((await h.command('specialPart.record',{jobId:job.id,version:(await current()).version,estimateId:supplement.id,
+  revision:1,lineId:replacement.id},{status:409})).error,'ALTERNATIVE_ORDERED')
  const partRefs=()=>({jobId:job.id,version:saved.records.job.find(row=>row.id===job.id).version,specialPartId:part.id,partVersion:draft.value.version})
  const acknowledged=await h.command('specialPart.delay',{...partRefs(),orderReference:'LOCAL-ACK',eta:at(10),
   acknowledgment:'Counter confirmed the exact substitute and later delivery.',reason:'Supplier acknowledgment updated the pickup projection'})
@@ -118,14 +120,42 @@ export async function partAlternativesJourney(h) {
  assert.equal((await planPart()).receivedAt,null)
  assert.equal((await blocked()).stage,'parts')
  po=(await h.state()).records.purchaseOrder.find(row=>row.id===po.id)
- const last=await h.command('purchase.receive',{...receiving,version:po.version,reference:'RECEIPT-2'})
+ const blockerView=async()=> (await h.api('/api/mallet/repairs/'+job.id+'/blockers')).current
+ let blockers=await blockerView()
+ assert.equal(blockers.nextAction.command,'purchase.receive')
+ assert.equal(blockers.nextAction.input.purchaseId,po.id)
+ const labor=root.revisions[0].lines[1]
+ await h.command('work.record',{jobId:job.id,version:(await current()).version,estimateId:root.id,revision:1,lineId:labor.id,quantity:1.5})
+ assert.equal((await h.command('job.complete',{jobId:job.id,version:(await current()).version},{status:409})).error,'PART_NOT_RECEIVED')
+ await h.command('purchase.shortClose',{purchaseId:po.id,version:po.version,reason:'Supplier cannot fill the last set'})
+ assert.equal((await planPart()).receivedAt,null)
+ assert.equal((await blockerView()).nextAction.command,null)
+ const recoveryRefs={...partRefs(),version:(await current()).version,partVersion:acknowledged.version}
+ assert.equal((await h.command('specialPart.receive',{...recoveryRefs,receivedAt:new Date().toISOString(),receiptReference:'Original order'},{status:409})).error,'ALTERNATIVE_RECEIVING')
+ const stale=await call(compare,{jobId:job.id,specialPartId:part.id})
+ assert.equal(stale.value.outstandingQuantity,1)
+ assert.match(stale.value.quotes.find(q=>q.id===good.id).issues.join(' '),/outstanding quantity/)
+ const refreshed=await h.command('specialPart.quote',{...recoveryRefs,...fixture.quote,supplier:'Second counter',
+  reference:'REMAINING-QUOTE',availableQuantity:1,unitCents:2100,customerUnitCents:null})
+ assert.equal(refreshed.quotes.at(-1).customerUnitCents,2920)
+ const recovery=await call(source,{...recoveryRefs,partVersion:refreshed.version,expected_revision:refreshed.version,
+  quoteId:refreshed.quotes.at(-1).id,reference:reference+'-BALANCE',shipTo,idempotency_key:randomUUID()})
+ assert.equal(recovery.value.purchase.lines[0].quantityMilli,1000)
+ assert.equal(recovery.value.purchase.totalCents,2400)
+ assert.equal(recovery.value.supplement.id,supplement.id)
+ assert.equal(recovery.value.supplement.reused,true)
+ po=await h.command('purchase.approve',{...approve,purchaseId:recovery.value.purchase.id,version:recovery.value.purchase.version})
+ const last=await h.command('purchase.receive',{...receiving,purchaseId:po.id,lineId:po.lines[0].id,version:po.version,reference:'RECEIPT-2'})
  assert.equal((await planPart()).receivedAt,last.at)
+ assert.equal((await planPart()).source,'physical purchase receipts')
+ assert.match((await planPart()).sourceNote,/Second counter.*RECEIPT-2/)
  assert.equal((await blocked()).stage,'work')
+ assert.equal((await blockerView()).blockers.some(blocker=>blocker.kind==='backorder'),false)
  const delivered=(await h.state()).records.specialPart.find(row=>row.id===part.id)
  assert.deepEqual(new Set(delivered.receipt.purchaseReceiptIds),new Set([first.id,last.id]))
  assert.equal(delivered.receipt.quantityMilli,2000)
  const worked=await h.command('work.record',await work())
- assert.equal(worked.actuals.length,1);assert.equal(worked.actuals[0].estimateId,supplement.id)
+ assert.equal(worked.actuals.length,2);assert.equal(worked.actuals.at(-1).estimateId,supplement.id)
  assert.equal((await h.command('work.record',{jobId:job.id,version:worked.version,estimateId:root.id,revision:1,lineId:replacement.replaces.lineId,quantity:1},{status:409})).error,'QUANTITY_EXCEEDED')
 
  // The signed-in repair form can replace an undecided draft with a quote at the existing price.
@@ -155,4 +185,20 @@ export async function partAlternativesJourney(h) {
  const fallbackCard=(await h.api('/api/mallet/board')).stages.flatMap(s=>s.cards).find(card=>card.jobId===fallback.job.id)
  assert.equal(fallbackCard.stage,'parts')
 
+ const exported=(await h.state()).records,backup=await archive(h)
+ await run(async other=>{
+  const otherKey=await other.command('agent.create',{label:'Separate company advisor',partsSourcing:true})
+  const otherPolicy=await other.request('/agents/api/policy',{method:'PUT',body:{document:heldPolicy()}})
+  assert.equal(otherPolicy.status,200)
+  const foreign=await mcp(other,otherKey,compare,{jobId:job.id,specialPartId:part.id})
+  assert.equal(foreign.error?.code,'not_found')
+  assert.equal(foreign.value,undefined)
+ },{bindings:{OWNER_EMAIL:'other-backorders@example.test'}})
+ await run(async fresh=>{
+  await restore(fresh,backup)
+  assert.deepEqual((await fresh.state()).records,exported,'Native restore preserves each sourcing and receiving field')
+  const graph=await fresh.api('/api/mallet/repairs/'+job.id)
+  assert.deepEqual(new Set(graph.records.purchaseReceipt.map(row=>row.id)),new Set([first.id,last.id]))
+  assert.equal(graph.records.purchaseOrder.find(row=>row.id===po.id).staffQuoteId,refreshed.quotes.at(-1).id)
+ },{bindings:{OWNER_EMAIL:'restored-backorders@example.test'}})
 }

@@ -61,7 +61,7 @@ const preparations: ToolDefinition[] = definitions.map(def => ({
       if (!job) throw new ToolRefusal('not_found')
       const quote = nativeResult(() => selectedPartQuote(state, job, row, args.quoteId, new Date().toISOString()))
       return { target: { id: row.id, name: row.charge.description },
-        items: [`${quote.supplier} · ${quote.sku} · ${row.charge.quantity} ${quote.unit} · USD ${quote.totalCents} cents landed`,
+        items: [`${quote.supplier} · ${quote.sku} · ${(quote.quantityMilli??row.charge.quantityMilli)/1000} ${quote.unit} · USD ${quote.totalCents} cents landed`,
           `Quoted ETA ${quote.eta} · customer unit price USD ${quote.customerUnitCents} cents`, `Ship to ${args.shipTo} · PO ${args.reference}`] }
     }
     return { target: { id: row.id, name: String(row.title ?? def.title) },

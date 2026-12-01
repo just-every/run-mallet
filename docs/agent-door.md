@@ -110,8 +110,10 @@ Pass the special-part ID to read the quotes and current versions. Then call
 address. A blank customer price keeps the existing authorized price. A new price
 creates a replacement estimate for fresh customer approval before PO approval.
 Record the supplier acknowledgment and any pickup change through their native
-review workflows. Receiving the full substitute quantity on the PO clears the
-parts blocker.
+review workflows. Only physical goods receipts for the full substitute quantity
+clear the parts blocker. If the supplier short-closes the order, record a fresh
+quote for the outstanding quantity. Units already received stay linked to the
+repair, and the replacement order must match their SKU and the authorized price.
 
 ## Scope and verification
 

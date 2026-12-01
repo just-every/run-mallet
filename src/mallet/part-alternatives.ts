@@ -15,7 +15,14 @@ function purchaseFor(s:State,part:Row) {
 }
 export function activeAlternative(s:State,part:Row) {
  const po=purchaseFor(s,part)
- return po?.approval?po:undefined
+ return po?.approval&&!po.shortClose?po:undefined
+}
+function alternativeReceipts(s:State,part:Row) {
+ const purchaseIds=new Set((s.records.purchaseOrder??[]).filter(po=>po.specialPartId===part.id&&po.approval).map(po=>po.id))
+ return (s.records.purchaseReceipt??[]).filter(receipt=>purchaseIds.has(receipt.purchaseId))
+}
+export function remainingAlternativeQuantity(s:State,part:Row) {
+ return part.charge.quantityMilli-alternativeReceipts(s,part).reduce((total,receipt)=>total+receipt.quantityMilli,0)
 }
 function consentFor(s:State,alternative:Alternative|undefined) {
  if(!alternative?.estimateId)return undefined
@@ -25,6 +32,9 @@ function consentFor(s:State,alternative:Alternative|undefined) {
 export function alternativeHasConsent(s:State,part:Row) {
  return Boolean(consentFor(s,part.alternative))
 }
+export function mustReceiveAlternative(s:State,part:Row) {
+ return !!activeAlternative(s,part)||alternativeHasConsent(s,part)||remainingAlternativeQuantity(s,part)<part.charge.quantityMilli
+}
 function remainingOriginal(c:Context,job:Row,part:Row) {
  const {estimate,rev}=estimateForWork(c.s,job,part)
  const line=rev.lines.find((line:Row)=>line.id===part.lineId)
@@ -32,16 +42,23 @@ function remainingOriginal(c:Context,job:Row,part:Row) {
  const used=job.actuals.filter((a:any)=>a.estimateId===estimate.id&&a.revision===rev.n&&a.lineId===line.id).reduce((n:number,a:any)=>n+a.quantityMilli,0)
  if(authorizedCap(c.s,estimate,line)-used!==part.charge.quantityMilli)fail('ALTERNATIVE_SCOPE','The remaining authorized quantity changed. Review the repair scope before sourcing.')
 }
-function quoteIssues(s:State,job:Row,part:Row,quote:StaffPartQuote,now:string,exceptPurchaseId?:string) {
+function quoteIssues(s:State,job:Row,part:Row,quote:StaffPartQuote,now:string) {
  const item=rows(s,'stockItem').find(row=>row.id===quote.itemId),asset=find(s,'asset',job.assetId)
+ const receipts=alternativeReceipts(s,part),remaining=part.charge.quantityMilli-receipts.reduce((total,receipt)=>total+receipt.quantityMilli,0)
  const issues:string[]=[]
  if(quote.fitment!=='fits')issues.push(quote.fitment==='incompatible'?'Incompatible fitment':'Fitment unverified')
  if(quote.quality!=='meets')issues.push('Quality or warranty requirements unmet or unverified')
- if(quote.availableMilli<part.charge.quantityMilli)issues.push('Insufficient quoted stock')
+ if(quote.availableMilli<remaining)issues.push('Insufficient quoted stock')
+ if((quote.quantityMilli??part.charge.quantityMilli)!==remaining&&!part.receipt)issues.push('Record a quote for the outstanding quantity')
+ if(receipts.some(receipt=>receipt.itemId!==quote.itemId))issues.push('Outstanding units must match the substitute already received')
+ const consent=consentFor(s,part.alternative)
+ const previous=(consent||receipts.length)&&part.quotes.find((q:StaffPartQuote)=>q.id===part.alternative.quoteId)
+ if(previous&&previous.customerUnitCents!==quote.customerUnitCents)issues.push('Keep the existing authorized customer price for the outstanding units')
+ if(consent&&previous&&previous.itemId!==quote.itemId)issues.push('Use a quote for the same customer-approved part')
  if(quote.cutoffAt<=now)issues.push('Quote cutoff passed')
  if(asset.version!==quote.assetVersion||item?.version!==quote.itemVersion)issues.push('Vehicle or stock item changed since the fitment check')
  const validDrafts=new Set(rows(s,'specialPart').filter(p=>!p.receipt).map(p=>p.alternative?.purchaseId))
- const openPurchases=rows(s,'purchaseOrder').filter(po=>po.id!==exceptPurchaseId&&!po.closed&&!po.shortClose&&
+ const openPurchases=rows(s,'purchaseOrder').filter(po=>po.id!==part.alternative?.purchaseId&&!po.closed&&!po.shortClose&&
   (!po.specialPartId||po.approval||validDrafts.has(po.id))&&purchaseStatus(s,po).lines.some((line:any)=>line.jobId===job.id&&line.itemId===quote.itemId&&line.backorderMilli>0))
  if(openPurchases.length)issues.push('This part already has open purchasing demand on this repair')
  return {issues,openPurchases:openPurchases.map(po=>({id:po.id,reference:po.reference,status:po.status,expectedAt:po.expectedAt}))}
@@ -54,11 +71,13 @@ export function compareAlternatives(s:State,job:Row,part:Row,now:string) {
    fitsBookedSlot:projected.earliestFinishAt<=job.endAt}
  }
  const quotes:StaffPartQuote[]=part.quotes??[]
+ const consent=consentFor(s,part.alternative)
  return {
   jobId:job.id,version:job.version,specialPartId:part.id,partVersion:part.version,
-  requiredQuantity:part.charge.quantity,authorizedUnitCents:part.charge.unitCents,
+  requiredQuantity:part.charge.quantity,outstandingQuantity:part.receipt?0:remainingAlternativeQuantity(s,part)/1000,
+  authorizedUnitCents:consent?.revisions[0].lines[0].unitCents??part.charge.unitCents,
   current:timing(),physicalReceiptPending:!part.receipt,alternative:part.alternative??null,
-  quotes:quotes.map(quote=>({...quote,...quoteIssues(s,job,part,quote,now,part.alternative?.purchaseId),pickup:timing(quote.eta)}))
+  quotes:quotes.map(quote=>({...quote,...quoteIssues(s,job,part,quote,now),pickup:timing(quote.eta)}))
    .sort((a,b)=>Number(Boolean(a.issues.length))-Number(Boolean(b.issues.length))||a.totalCents-b.totalCents||a.eta.localeCompare(b.eta)),
  }
 }
@@ -66,7 +85,7 @@ export function compareAlternatives(s:State,job:Row,part:Row,now:string) {
 export function selectedPartQuote(s:State,job:Row,part:Row,quoteId:unknown,now:string):StaffPartQuote {
  const quote:StaffPartQuote|undefined=part.quotes?.find((q:StaffPartQuote)=>q.id===quoteId)
  if(!quote)fail('NOT_FOUND','Choose a staff-recorded quote for this backorder.',null,404)
- const {issues}=quoteIssues(s,job,part,quote,now,part.alternative?.purchaseId)
+ const {issues}=quoteIssues(s,job,part,quote,now)
  if(issues.length)fail('ALTERNATIVE_QUOTE',issues.join('. ')+'.')
  return quote
 }
@@ -81,18 +100,17 @@ export const partAlternatives:Handler=(c,command,p)=>{
  if(activeAlternative(c.s,part))fail('ALTERNATIVE_ORDERED','Review the approved substitute purchase order and its receiving history.')
  const asset=find(c.s,'asset',job.assetId)
  if(command==='specialPart.quote'){
-  const quote=staffPartQuote(c,part,asset,p)
+  const consent=consentFor(c.s,part.alternative)
+  const authorizedUnitCents=consent?.revisions[0].lines[0].unitCents??part.charge.unitCents
+  const quote=staffPartQuote(c,asset,p,remainingAlternativeQuantity(c.s,part),authorizedUnitCents)
   const saved=bump(c.s,'specialPart',part,{quotes:[...(part.quotes??[]),quote]})
   event(c,command,job.id,part.id,{quoteId:quote.id})
   return saved
  }
  const quote=selectedPartQuote(c.s,job,part,p.quoteId,c.now),prior=consentFor(c.s,part.alternative)
- if(prior){
-  const previous=part.quotes.find((q:StaffPartQuote)=>q.id===part.alternative.quoteId)
-  if(previous.itemId!==quote.itemId||previous.customerUnitCents!==quote.customerUnitCents)fail('ALTERNATIVE_CONSENT','Use a fresh quote for the same customer-approved part and price.')
- }else remainingOriginal(c,job,part)
+ if(!prior)remainingOriginal(c,job,part)
  const po=preparePurchase(c,{reference:p.reference,supplier:quote.supplier,shipTo:p.shipTo,expectedAt:quote.eta,
-  taxCents:quote.taxCents,freightCents:quote.freightCents,lines:[{itemId:quote.itemId,quantity:part.charge.quantity,unitCents:quote.unitCents,jobId:job.id}]})
+  taxCents:quote.taxCents,freightCents:quote.freightCents,lines:[{itemId:quote.itemId,quantity:remainingAlternativeQuantity(c.s,part)/1000,unitCents:quote.unitCents,jobId:job.id}]})
  const reason='Backorder substitute · '+quote.sku
  const supplement=prior??(quote.customerUnitCents===part.charge.unitCents?null:estimates(c,'estimate.prepare',{
   jobId:job.id,version:job.version,supplement:true,reason,lines:[{kind:'part',description:quote.name+' · '+quote.sku,
@@ -125,7 +143,8 @@ export function assertAlternativePurchase(c:Context,po:Row) {
 export function receiveAlternative(c:Context,po:Row,receipt:Row) {
  if(!po.specialPartId)return
  const part=find(c.s,'specialPart',po.specialPartId),job=find(c.s,'job',part.jobId)
- const receipts=rows(c.s,'purchaseReceipt').filter(row=>row.purchaseId===po.id)
- const physical={receivedAt:receipt.at,reference:receipt.reference,quantityMilli:part.charge.quantityMilli,purchaseReceiptIds:receipts.map(r=>r.id),by:who(c),at:c.now}
+ if(part.receipt||part.alternative?.purchaseId!==po.id||remainingAlternativeQuantity(c.s,part)!==0)fail('ALTERNATIVE_RECEIVING','Receive the full outstanding quantity on the current substitute PO.')
+ const physical={receivedAt:receipt.at,reference:receipt.reference,quantityMilli:part.charge.quantityMilli,
+  purchaseId:po.id,purchaseReceiptIds:alternativeReceipts(c.s,part).map(r=>r.id).sort(),by:who(c),at:c.now}
  synchronizeSpecialPart(c,job,bump(c.s,'specialPart',part,{receipt:physical}),'received')
 }

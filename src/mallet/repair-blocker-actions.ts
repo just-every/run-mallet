@@ -1,6 +1,7 @@
 import {rows,type Row,type State} from './model'
 import {authorizedCap,jobEstimates} from './supplement-scope'
 import {qualityStatus} from './quality'
+import {activeAlternative,mustReceiveAlternative} from './part-alternatives'
 import {citation,type RepairBlocker} from './repair-blocker-sources'
 
 /** Prepared review steps contain source fences, never invented work or sending authority. */
@@ -17,7 +18,12 @@ export function blockerNextAction(s:State,job:Row,blockers:RepairBlocker[]){
    return step('Obtain the exact customer decision','estimate.authorise',source,input)
   }
   if(source.kind==='inspection')return step('Record the assigned inspection observation','inspection.record',source,{jobId:job.id,version:job.version,inspectionId:row.id,inspectionVersion:row.version,itemId:source.itemId})
-  if(source.kind==='specialPart')return step('Count and record the physical part receipt','specialPart.receive',source,{jobId:job.id,version:job.version,specialPartId:row.id,partVersion:row.version})
+  if(source.kind==='specialPart'){
+   const po=activeAlternative(s,row)
+   if(po)return step('Count and record the outstanding substitute goods','purchase.receive',citation('purchaseOrder',po,job.id),{purchaseId:po.id,version:po.version,lineId:po.lines[0].id})
+   if(mustReceiveAlternative(s,row))return step('Review substitute draft or outstanding quantity',null,source)
+   return step('Count and record the physical part receipt','specialPart.receive',source,{jobId:job.id,version:job.version,specialPartId:row.id,partVersion:row.version})
+  }
   if(source.kind==='purchaseOrder')return step('Count and record the outstanding goods','purchase.receive',source,{purchaseId:row.id,version:row.version,lineId:source.lineId})
   if(source.kind==='promisePlan')return step('Verify the outstanding part at receiving','promise.partETA',source,{jobId:job.id,version:job.version,planVersion:row.version,partId:source.itemId})
   return step('Obtain the issued intake acknowledgment',null,source)

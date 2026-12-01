@@ -1877,7 +1877,7 @@ Core · push-further · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BAS
 1. Under the held company policy, delay a required part and offer an incompatible cheaper alternative; reject bad fitment, approve a valid substitution and revised customer promise, then verify ETA clears only on actual receipt.
 
 **Evidence.** `tests/mallet.test.mjs`; `tests/support/part-alternatives-journey.mjs`; `agent-surface.json`
-**Gap.** Staff-recorded fitment, stock, landed cost and booked-slot pickup projections support agent drafts. Customer consent, a person’s pickup decision, supplier acknowledgment and physical PO receiving are separate. Automated supplier discovery, ETA chasing, and money or external agent execution remain open.
+**Gap.** Staff-recorded fitment, stock, landed cost and booked-slot pickup projections support agent drafts. Customer consent, a person’s pickup decision, supplier acknowledgment and physical PO receiving are separate. Short-closed substitutes retain partial goods receipts and require physical receipt of the outstanding quantity on a linked PO. Native recovery preserves sourcing and receiving records. Automated supplier discovery, ETA chasing, and money or external agent execution remain open.
 
 #### ADV-005 — Bring declined work back at the right mileage
 

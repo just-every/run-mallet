@@ -4,9 +4,10 @@ import { ro } from '../record'
 const steps = [
   { time: '9:41 am', note: 'Worldpac backorder notice', tone: 'red' },
   { time: '9:44 am', note: '2 options ready', tone: 'cyan' },
-  { time: '9:50 am', note: 'Kayla approved the PO', tone: 'cyan' },
+  { time: '9:50 am', note: 'Kayla reviewed the draft PO', tone: 'cyan' },
   { time: '9:52 am', note: 'Revised estimate sent to Dana', tone: 'cyan' },
   { time: '10:05 am', note: <>Dana re-approved <Tick /></>, tone: 'green' },
+  { time: '10:06 am', note: 'Kayla approved the PO', tone: 'cyan' },
   { time: '11:20 am', note: `Pads received · scanned to ${ro.number}`, tone: 'green' },
 ] as const
 

@@ -120,6 +120,7 @@ export const workshop: Handler = (c, command, p) => {
     case 'job.complete': {
       const job = openJob(c, p)
       if (!job.actuals.length) fail('NO_WORK', 'Record authorized parts or labor before completing this job.')
+      if (rows(c.s, 'specialPart').some(part => part.jobId === job.id && part.alternative && !part.receipt)) fail('PART_NOT_RECEIVED', 'Receive the outstanding backordered part before completing this repair.')
       assertSubletsReady(c.s,job)
       assertQualityReady(c.s,job)
       const row = bump(c.s, 'job', job, { status: 'completed', completedAt: c.now, completedBy: who(c), completionNote: text(p.note, 'note', 2000, true) })

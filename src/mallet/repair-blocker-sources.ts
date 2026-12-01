@@ -6,6 +6,7 @@ import {currentPromisePlan,promiseLabor} from './promises'
 import {flowStage} from './flow'
 import {promiseProjection} from './promises'
 import {blockerNextAction} from './repair-blocker-actions'
+import {activeAlternative,mustReceiveAlternative} from './part-alternatives'
 
 export type Citation={kind:string;id:string;version:number;revision?:number;itemId?:string;lineId?:string;label:string;href:string}
 export type RepairBlocker={key:string;kind:'evidence'|'consent'|'backorder';title:string;source:Citation;action:{label:string;href:string}}
@@ -34,10 +35,13 @@ export function blockerProjection(s:State,job:Row,now=new Date().toISOString()){
   const rev=q.revisions.at(-1)
   if(!rev.approval||q.authorisation?.revision!==rev.n||!['authorised','declined'].includes(q.status))add('consent','estimate',q,'',!rev.approval?'Estimate revision '+rev.n+' needs person approval':q.status==='approved'?'Approved estimate needs sharing and a customer decision':'Estimate revision '+rev.n+' needs the customer’s decision','Review estimate')
  }
- for(const part of sourceRows('specialPart'))if(!part.receipt)add('backorder','specialPart',part,'',part.charge.description+': physical receipt missing; supplier ETA '+part.revisions.at(-1).eta,'Record physical receipt')
+ for(const part of sourceRows('specialPart'))if(!part.receipt){
+  const purchase=activeAlternative(s,part),action=purchase?'Review substitute goods receipts':mustReceiveAlternative(s,part)?'Review substitute draft or outstanding quantity':'Record physical receipt'
+  add('backorder','specialPart',part,'',part.charge.description+': physical receipt missing; supplier ETA '+part.revisions.at(-1).eta,action)
+ }
  const plan=currentPromisePlan(s,job.id)
  for(const part of plan?.revisions.at(-1)?.parts??[])if(!part.specialPartId&&!part.receivedAt)add('backorder','promisePlan',plan!,part.partId,part.name+': recorded receipt missing; staff ETA '+part.eta,'Review parts source',{itemId:part.partId})
- for(const po of purchases)if(po.approval)for(const line of po.lines.filter((l:any)=>l.jobId===job.id)){
+ for(const po of purchases)if(po.approval&&!po.specialPartId)for(const line of po.lines.filter((l:any)=>l.jobId===job.id)){
   const received=sourceRows('purchaseReceipt').filter(r=>r.purchaseId===po.id&&r.lineId===line.id).reduce((n,r)=>n+r.quantityMilli,0)
   if(received<line.quantityMilli)add('backorder','purchaseOrder',po,line.id,line.name+': '+(line.quantityMilli-received)/1000+' ordered units lack physical receipts','Review goods receipts',{lineId:line.id})
  }
@@ -65,6 +69,7 @@ export function blockerClearance(s:State,job:Row,task:Row):{reason:string;source
  if(task.source.kind==='estimate'){
   const rev=source.revisions.at(-1)
   if(rev.approval&&source.authorisation?.revision===rev.n&&['authorised','declined'].includes(source.status))return {reason:source.status==='declined'?'Customer declined; no work authority granted.':'Exact estimate revision has a recorded customer authorization.',source:cite}
+  if(supersededSubstitute(s,source))return {reason:'Substitute draft superseded without customer authorization.',source:cite}
  }
  if(task.source.kind==='specialPart'&&source.receipt)return {reason:'Physical receipt recorded: '+source.receipt.reference,source:cite}
  if(task.source.kind==='promisePlan'){
@@ -72,6 +77,8 @@ export function blockerClearance(s:State,job:Row,task:Row):{reason:string;source
   if(part?.receivedAt)return {reason:'Staff-recorded receipt on the current parts plan.',source:{...cite,itemId:part.partId}}
  }
  if(task.source.kind==='purchaseOrder'){
+  const part=source.specialPartId&&rows(s,'specialPart').find(part=>part.id===source.specialPartId&&part.jobId===job.id)
+  if(part?.receipt?.purchaseReceiptIds?.length)return {reason:'Physical receiving spans the linked substitute purchase orders.',source:{...cite,lineId:task.source.lineId}}
   const line=source.lines.find((l:any)=>l.id===task.source.lineId),received=rows(s,'purchaseReceipt').filter(r=>r.purchaseId===source.id&&r.lineId===line?.id).reduce((n,r)=>n+r.quantityMilli,0)
   if(line&&received>=line.quantityMilli)return {reason:'Goods receipts cover the full originally ordered quantity; short-close alone is insufficient.',source:{...cite,lineId:line.id}}
  }
