@@ -1296,7 +1296,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "25295a9a61594a8bf7bf9b4a33b287f083bea9acc4c7fd34c712630de7f6b20b",
+      "sha256": "0700af2042e0b892d0d73cf98b9343db661d561ba5402a47a28383c29b817cb1",
       "executable": false
     },
     "RELEASE.json": {
@@ -5504,7 +5504,7 @@
       "executable": false
     },
     "tests/media.test.mjs": {
-      "sha256": "d55a0c708d18c90f5f31eb9055bfd1b0c551c88e18127841ff92a871071d4399",
+      "sha256": "15216cd365f153b5a1937eb26033d5a7a701435cd968f95ba5f0da605b536426",
       "executable": false
     },
     "tests/open-source-journey.mjs": {

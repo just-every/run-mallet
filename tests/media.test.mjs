@@ -209,13 +209,23 @@ test('INTAKE-002: publish two templates, retain phone draft and retrieve origina
 
 test('INTAKE-002: the Atlas template requires a handoff contact and retains the exact signed answer',()=>run(async h=>{
  const readJson=async path=>JSON.parse(await readFile(path,'utf8'))
- const [templateInput,branding]=await Promise.all([readJson('examples/atlas-robotics/intake-template.json'),readJson('src/branding.json')])
+ const [templateInput,branding,registerSettings]=await Promise.all([readJson('examples/atlas-robotics/intake-template.json'),readJson('src/branding.json'),readJson('src/mallet/register-settings.json')])
  const {shopSetup}=await import('./support/diagnosis-journey.mjs')
  const {formPost}=await import('./support/intake-forms-journey.mjs')
  const setup=await (await h.request('/setup')).text()
  assert.ok(setup.includes(`Confirm your owner account to open ${branding.name}.`))
  await shopSetup(h)
- const asset=await h.command('asset.create',{customerName:'Warehouse team',customerEmail:'warehouse@example.test',label:'Atlas lift robot',identifier:'ATLAS-1',assetType:'equipment'})
+ const register=await (await h.request('/app/customers?type=equipment')).text()
+ const label=registerSettings.serviceLocationLabel
+ assert.equal(register.includes('name="serviceLocation"'),Boolean(label))
+ if(label)assert.ok(register.includes(label))
+ const site='Warehouse loading bay 3'
+ const input=new URLSearchParams({command:'asset.create',customerName:'Warehouse team',customerEmail:'warehouse@example.test',label:'Atlas lift robot',identifier:'ATLAS-1',assetType:'equipment','spec:model':'Lift 200',...(label?{serviceLocation:site}:{})})
+ const created=await h.mf.dispatchFetch(h.origin+'/app/actions',{method:'POST',redirect:'manual',headers:{origin:h.origin,cookie:h.owner},body:input})
+ assert.equal(created.status,303)
+ const asset=(await h.state()).records.asset[0]
+ assert.equal(asset.serviceLocation,label?site:undefined)
+ if(label)assert.ok((await (await h.request('/app/customers?q=loading+bay+3')).text()).includes('ATLAS-1'))
  const {job}=await booking(h,{asset})
  const template=await h.command('intakeForm.publish',templateInput)
  const form=await h.command('intakeForm.create',{jobId:job.id,version:job.version,templateId:template.id,templateVersion:template.version})

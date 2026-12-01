@@ -18,7 +18,7 @@ Then get Mallet and start it:
 rer dev just-every/run-mallet
 ```
 
-Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-mallet` does both steps in one line. To start it again later, run `cd run-mallet && rer dev`. This checkout pins `@runeditrun/rer` **0.2.50**, Node 22.20.0 and pnpm 10.12.4. The launcher uses the checkout's pinned package and selects its Node runtime. `rer dev` installs dependencies, sets up a local owner and starts the real app automatically. First launch can take several minutes; if interrupted, the same command resumes.
+Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-mallet` does both steps in one line. From an existing checkout, run `rer dev` at its root. The launcher uses the exact `@runeditrun/rer` and pnpm pins in `package.json` and selects the Node version in `.node-version`. `rer dev` installs dependencies, sets up a local owner and starts the real app automatically. First launch can take several minutes. If interrupted, run the same command to resume.
 
 Open the printed `RER_OPEN` link on this computer. It signs you in as the local owner. **The link is a credential: keep it private.** Finish the first-run form at `/setup`, then open `/app`. `RER_READY` is the listener address. Development and demo email is suppressed; no mailbox delivery is needed for this local journey. There are no shared owner credentials to copy.
 
