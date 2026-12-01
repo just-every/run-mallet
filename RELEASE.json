@@ -1,7 +1,7 @@
 {
-  "version": "0.1.1",
-  "previousVersion": "0.1.0",
-  "publicReleaseNotes": "Finish owner setup and open the Shop Board before deciding sales tax. New estimates and invoices wait for a saved policy. Company agent sign-in requires a bound Business. Includes the current Run Edit Run CLI.",
+  "version": "0.1.2",
+  "previousVersion": "0.1.1",
+  "publicReleaseNotes": "A freshly installed shop is checked to open empty, with its sales tax policy pending until the owner saves it in Shop tax. No change to the app or its data.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",

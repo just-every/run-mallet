@@ -141,10 +141,22 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   await page.goto(openUrl)
   await page.waitForURL(url=>['/setup','/app'].includes(url.pathname))
   if(fresh){assert.equal(new URL(page.url()).pathname,'/setup','OPEN-001: published install starts at first-run setup');for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await page.screenshot({path:join(directory,`00-setup-${width}.png`),fullPage:true})}}
-  if(new URL(page.url()).pathname==='/setup') {await page.getByLabel('Sales tax rate (%)').fill('10');await page.getByLabel('Labor is taxable').check();await page.getByRole('checkbox',{name:'I confirm this owner account is ready to use.'}).check();await page.getByRole('button',{name:'Finish setup'}).click()}
+  // A fresh install finishes setup with its tax policy pending, so the empty-shop check sees no owner change; the owner then sets tax in Shop tax.
+  if(new URL(page.url()).pathname==='/setup') {if(!fresh){await page.getByLabel('Sales tax rate (%)').fill('10');await page.getByLabel('Labor is taxable').check()}await page.getByRole('checkbox',{name:'I confirm this owner account is ready to use.'}).check();await page.getByRole('button',{name:'Finish setup'}).click()}
   await page.waitForURL('**/app')
   const origin=new URL(page.url()).origin
-  if(fresh){const state=await (await page.request.get(origin+'/api/mallet/state')).json();for(const [kind,records] of Object.entries(state.records))if(kind!=='taxSettings')assert.equal(records.length,0,`OPEN-001: installed shop starts empty (${kind})`);assert.equal(state.actor.role,'owner','OPEN-001: local buyer owns the installation')}
+  if(fresh){
+   const state=await (await page.request.get(origin+'/api/mallet/state')).json()
+   for(const [kind,records] of Object.entries(state.records))if(kind!=='taxSettings')assert.equal(records.length,0,`OPEN-001: installed shop starts empty (${kind})`)
+   assert.deepEqual(state.records.taxSettings.map(row=>[row.id,row.ratePercent??null]),[['shop-tax',null]],'OPEN-001: installed shop starts with its tax policy pending')
+   assert.equal(state.actor.role,'owner','OPEN-001: local buyer owns the installation')
+   await page.goto(origin+'/app/tax')
+   await page.getByLabel('Sales tax rate (%)',{exact:true}).fill('10');await page.getByLabel('Parts are taxable',{exact:true}).check();await page.getByLabel('Labor is taxable',{exact:true}).check()
+   await page.getByRole('button',{name:'Save sales tax settings',exact:true}).click();await page.waitForLoadState('domcontentloaded')
+   const policy=(await (await page.request.get(origin+'/api/mallet/state')).json()).records.taxSettings.find(row=>row.id==='shop-tax')
+   assert.deepEqual([policy.ratePercent,policy.partsTaxable,policy.laborTaxable],[10,true,true],'TAX: owner saves the shop tax policy after setup')
+   await page.goto(origin+'/app')
+  }
   const shot=async(name,target)=>{
    stage=name
    if(paywall)assert.doesNotMatch(await page.locator('body').innerText(),paywall,'OPEN-001: no Mallet commercial gate on '+name)
