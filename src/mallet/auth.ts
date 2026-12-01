@@ -34,10 +34,12 @@ export async function identity(request: Request, original: Bindings, options:{pe
  const actor:Actor={id:o.id,name:o.displayName,role:o.role,...(o.role==='member'?{staff:await staffGrant(env.DB,o.id)??undefined}:{})};staffRoute(request,actor)
  return {actor,bearer:false,session:{id:session.id,kind:session.kind},gate,authority:await enterpriseAuthority(env,o.id,session.id,staffAuthority(actor,gate.required||gate.enrolled?proofAuthority(base,session.id):base))}
 }
-export function originGuard(request:Request, env:Bindings, bearer=false) {
+export function originGuard(request:Request, env:Bindings, bearer=false, allowDocumentNavigation=false) {
  const url=new URL(request.url), origin=runtimeBindings(env).AUTH_ORIGIN
  if(url.origin!==origin || (request.headers.has('host') && request.headers.get('host')?.toLowerCase()!==url.host.toLowerCase())) throw new HttpError(403,'invalid_host')
- if(request.headers.get('sec-fetch-site')==='cross-site' || (!['GET','HEAD'].includes(request.method) && !bearer && request.headers.get('origin')!==origin)) throw new HttpError(403,'invalid_origin')
+ // Email links can open private, read-only pages in a top-level tab using the native session.
+ const navigation=allowDocumentNavigation&&request.method==='GET'&&request.headers.get('sec-fetch-mode')==='navigate'&&request.headers.get('sec-fetch-dest')==='document'
+ if((request.headers.get('sec-fetch-site')==='cross-site'&&!navigation) || (!['GET','HEAD'].includes(request.method) && !bearer && request.headers.get('origin')!==origin)) throw new HttpError(403,'invalid_origin')
 }
 export async function agentKey(db:D1Database, actor:Actor, authority:Authority, command:string, input:any) {
  if(!human(actor)) throw new HttpError(403,'manager_required')

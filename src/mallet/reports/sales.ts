@@ -1,7 +1,7 @@
 import {fail,rows,type Row,type State} from '../model'
 import {totals} from '../money'
 import {signedReceiptTotals} from '../drawer'
-import {shopTimeZone} from '../promise-zone'
+import {shopCalendarDays,shopTimeZone} from '../promise-zone'
 
 const DAY=86_400_000
 function calendarDate(value:string,label:string):string {
@@ -22,11 +22,7 @@ const jobUrl=(id:string)=>'/app/jobs/'+encodeURIComponent(id)
 export function salesReport(s:State,params:URLSearchParams,now=new Date().toISOString()) {
  for(const key of params.keys())if(!['from','to','location','format'].includes(key)||params.getAll(key).length!==1)fail('INPUT',`Unsupported or repeated report filter: ${key}.`,null,400)
  if(params.has('location')&&params.get('location')!=='installation')fail('INPUT','Only this installation is available; multiple locations are not implemented.',null,400)
- const timeZone=shopTimeZone(s),formatter=new Intl.DateTimeFormat('en-US',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'})
- const localDate=(at:string)=>{
-  const parts=Object.fromEntries(formatter.formatToParts(new Date(at)).map(p=>[p.type,p.value]))
-  return `${parts.year}-${parts.month}-${parts.day}`
- }
+ const timeZone=shopTimeZone(s),localDate=shopCalendarDays(timeZone)
  const today=localDate(now),from=calendarDate(params.get('from')??today,'from'),to=calendarDate(params.get('to')??today,'to')
  const span=Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z')
  if(span<0||span>=366*DAY)fail('INPUT','Choose 1–366 inclusive calendar days, with from on or before to.',null,400)
