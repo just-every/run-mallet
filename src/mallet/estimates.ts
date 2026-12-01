@@ -1,18 +1,35 @@
 import {fleetApproval} from './fleet-authority'
 import {resolveRateProfile} from './rate-profiles'
-import { approval, bump, choice, event, expectVersion, fail, find, integer, put, selfApproval, text, who, type Context, type Handler, type Row } from './model'
+import { approval, bump, choice, event, expectVersion, fail, find, integer, object, put, selfApproval, text, who, type Context, type Handler, type Row } from './model'
 import { lines, totals } from './money'
 import { openJob } from './workshop'
 import { configuredTax } from './tax'
 import { jobEstimates, normalizeReplacements, validateReplacements } from './supplement-scope'
+import { selectTireStock, shopLocation } from './stock-trace'
+import { assetType } from './asset-types'
 
 export const current = (estimate: Row) => estimate.revisions[estimate.revisions.length - 1]
+function tireQuote(c:Context, job:Row, p:unknown) {
+  if (!['owner','admin'].includes(c.actor.role) || (c.actor.staffRole && shopLocation(job)!=='shop'))
+    fail('FORBIDDEN','Tire quotes require advisor access to this shop.',null,403)
+  if (assetType(job.asset)!=='vehicle')
+    fail('TIRE_FITMENT','Choose a vehicle repair to quote tires.')
+  const input=object(p,'Tire quote')
+  const {item, quantity, snapshot}=selectTireStock(c.s,job,input)
+  const {tire}=snapshot
+  return {snapshot, lines:[
+    {kind:'part',description:`${item.sku} · ${item.name} · ${tire.size} ${tire.loadIndex}${tire.speedRating}`,quantity,unitCents:item.sellCents,costCents:item.costCents},
+    {kind:'labor',description:'Mount and balance tires',quantity,unitCents:integer(input.installCents,'Installation price per tire')},
+    {kind:'fee',description:'Tire disposal',quantity,unitCents:integer(input.disposalCents,'Disposal fee per tire'),feeTaxable:input.disposalTaxable},
+  ]}
+}
 function revision(c: Context, p: any, n: number, job: Row) {
-  const rateProfile = resolveRateProfile(c, p)
-  const raw = rateProfile && Array.isArray(p.lines) ? p.lines.map((line:any)=>line.kind==='labor'||line.kind==='labour'?{...line,unitCents:rateProfile.snapshot.laborRateCents}:line) : p.lines
+  const tires=p.tireQuote===undefined?null:tireQuote(c,job,p.tireQuote)
+  const rateProfile = tires?null:resolveRateProfile(c, p)
+  const raw = tires?.lines ?? (rateProfile && Array.isArray(p.lines) ? p.lines.map((line:any)=>line.kind==='labor'||line.kind==='labour'?{...line,unitCents:rateProfile.snapshot.laborRateCents}:line) : p.lines)
   const priced = normalizeReplacements(c, job, raw, lines(raw, configuredTax(c.s,job.asset.assetType)))
   validateReplacements(c, job, priced, p.estimateId)
-  return { n, ...(rateProfile?{rateProfile}:{}), lines: priced, totals: totals(priced), notes: text(p.notes, 'notes', 4000, true), preparedBy: who(c), preparedAt: c.now, approval: null }
+  return { n, ...(rateProfile?{rateProfile}:{}), ...(tires?{tireQuote:tires.snapshot}:{}), lines: priced, totals: totals(priced), notes: text(p.notes, 'notes', 4000, true), preparedBy: who(c), preparedAt: c.now, approval: null }
 }
 function exact(c: Context, p: any) {
   const estimate = find(c.s, 'estimate', p.estimateId)

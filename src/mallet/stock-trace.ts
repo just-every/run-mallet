@@ -1,7 +1,52 @@
-import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type State,type Row} from './model'
+import {bump,choice,event,expectVersion,fail,find,integer,object,put,rows,text,who,type Handler,type State,type Row} from './model'
 import {amount,moveStock,receiptExists,scan,stockBalance} from './inventory'
 import {openJob} from './workshop'
 export const traceCommands=['stock.catalog','stock.lot','stock.useLot','stock.returnUse']
+
+const speedRatings = ['A1','A2','A3','A4','A5','A6','A7','A8','B','C','D','E','F','G','J','K','L','M','N','P','Q','R','S','T','U','H','V','W','Y','(Y)'] as const
+export type TireFitment = {size:string; loadIndex:number; speedRating:typeof speedRatings[number]}
+
+export function tireFitment(value:unknown, label:string):TireFitment {
+ const p=object(value,label)
+ const size=text(p.size,`${label} size`,32).toUpperCase().replace(/[ -]/g,'')
+ if(!/^(?:P|LT)?[1-9]\d{2}\/[1-9]\d(?:ZR|R|D|B)[1-9]\d(?:\.5)?$/.test(size))
+  fail('INPUT',`${label} size must be a metric tire size, such as 225/45R17.`,null,400)
+ const loadIndex=integer(p.loadIndex,`${label} load index`,0,279)
+ const speedRating=choice(text(p.speedRating,`${label} speed rating`,3).toUpperCase(),speedRatings,`${label} speed rating`)
+ return {size,loadIndex,speedRating}
+}
+
+export const shopLocation=(row:Row)=>row.location??row.locationId??'shop'
+
+function availableTires(s:State,itemId:string,location:string) {
+ return rows(s,'stockBin').filter(bin=>shopLocation(bin)===location).reduce((total,bin)=>{
+  return total+Math.max(0,Math.floor(stockBalance(s,itemId,bin.id).availableMilli/1000))
+ },0)
+}
+
+export function tireStock(s:State,location:string) {
+ return rows(s,'stockItem').filter(item=>item.tireFitment).flatMap(item=>{
+  const available=availableTires(s,item.id,location)
+  const {id,version,sku,name,sellCents,tireFitment}=item
+  return available?[{id,version,sku,name,sellCents,tireFitment:tireFitment as TireFitment,available}]:[]
+ })
+}
+
+export function selectTireStock(s:State,job:Row,p:Record<string,any>) {
+ const placard=tireFitment(p.placard,'Vehicle placard')
+ const item=find(s,'stockItem',p.itemId)
+ expectVersion(item,p.itemVersion)
+ const tire=tireFitment(item.tireFitment,'Stock tire')
+ // ZR is a radial construction marking. Compare the service speed rating separately.
+ const size=(fitment:TireFitment)=>fitment.size.replace('ZR','R')
+ if(size(tire)!==size(placard)||tire.loadIndex<placard.loadIndex||speedRatings.indexOf(tire.speedRating)<speedRatings.indexOf(placard.speedRating))
+  fail('TIRE_FITMENT','Choose a tire that matches the placard size and meets both minimum load and speed ratings.')
+ const quantity=integer(p.quantity,'Tire count',1,1_000_000)
+ if(availableTires(s,item.id,shopLocation(job))<quantity)
+  fail('STOCK_SHORTAGE','There are not enough unreserved tires of this SKU in the repair’s shop.')
+ return {item,quantity,snapshot:{itemId:item.id,itemVersion:item.version,sku:item.sku,tire,placard}}
+}
+
 export const lotRemaining=(s:State,lot:Row)=>lot.quantityMilli+rows(s,'stockLotAdjustment').filter(a=>a.lotId===lot.id).reduce((n,a)=>n+a.deltaMilli,0)-rows(s,'stockUse').filter(u=>u.lotId===lot.id).reduce((n,u)=>n+u.quantityMilli-(u.returns??[]).reduce((m:number,r:any)=>m+r.quantityMilli,0),0)
 export function traceReport(s:State,query:string):{lots:Row[],uses:Row[]}{
  const q=text(query,'trace search',200,true).toLowerCase(),lots=rows(s,'stockLot').filter(l=>!q||[l.supplier,l.supplierLot,l.serial,l.reference,l.catalog.sku,...l.catalog.crossReferences?.split('\n')??[]].some(v=>String(v??'').toLowerCase().includes(q)))
@@ -28,7 +73,8 @@ export const stockTrace:Handler=(c,command,p)=>{
   const supersededBy=p.supersededBy?text(p.supersededBy,'replacement part'):null
   if(supersededBy){let next=find(c.s,'stockItem',supersededBy),seen=new Set([item.id]);while(next){if(seen.has(next.id))fail('SUPERSESSION_CYCLE','Supersession cannot contain a cycle.');seen.add(next.id);next=next.supersededBy?find(c.s,'stockItem',next.supersededBy):null as any}}
   const changes={name:text(p.name,'part name'),crossReferences:text(p.crossReferences,'supplier/OEM cross-references',4000,true),fitment:text(p.fitment,'declared vehicle fitment',4000,true),costCents:integer(p.costCents,'unit cost',0,100_000_000),sellCents:integer(p.sellCents,'selling price',0,100_000_000),warranty:text(p.warranty,'warranty terms',4000,true),supersededBy,by:who(c),at:c.now}
-  const saved=bump(c.s,'stockItem',item,{...changes,history:[...(item.history??[]),{...item,history:undefined}]});event(c,command,null,item.id,{version:saved.version});return saved
+  const tire=p.tireFitment===undefined?{}:{tireFitment:p.tireFitment===null?null:tireFitment(p.tireFitment,'Stock tire')}
+  const saved=bump(c.s,'stockItem',item,{...changes,...tire,history:[...(item.history??[]),{...item,history:undefined}]});event(c,command,null,item.id,{version:saved.version});return saved
  }
  if(command==='stock.lot'){
   const item=scan(c.s,'stockItem',p.itemBarcode),bin=scan(c.s,'stockBin',p.binBarcode),quantityMilli=amount(p.quantity),serial=text(p.serial,'serial',200,true),reference=text(p.reference,'receiving reference',200)

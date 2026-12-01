@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1646,15 +1646,15 @@ Core · target · **missing** · Cites BASE-DATA-001 · Rules D-1, D-2, D-3
 
 #### TIRE-001 — Tire fitment pricing and sourcing
 
-Core · target · **missing** · Rules D-1, D-2, D-3 · Register R-6
+Core · target · **partial** · Rules D-1, D-2, D-3 · Register R-6
 
 **Requirement.** Manage tire size, load/speed rating, vehicle fitment, sets, installation/balance/alignment packages, disposal fees, stock and supplier quotes/orders through PartsTech, TireHub and NAPA ProLink where authorized; preserve substitutions for advisor/customer review.
 
 **Acceptance.**
 1. Quote a correctly rated set using each supported authorized supplier connection, reject incompatible fitment, order/receive tires and reconcile fees and installed stock.
 
-**Evidence.** None.
-**Gap.** No tire fitment/catalogs, TireHub/NAPA ProLink adapters or tire package/order workflow.
+**Evidence.** `tests/tire-quote-browser.mjs`, registered in `tests/mallet.test.mjs`. Native catalog and repair forms reject an underrated tire and save the selected stock SKU, fitment, installation, disposal and exact tax on a four-tire estimate.
+**Gap.** Local shop stock quotes are available. Supplier quote, order, receipt and substitution workflows, alignment packages and installed-stock reconciliation remain open.
 
 #### TIRE-002 — DOT tire registration and traceability
 

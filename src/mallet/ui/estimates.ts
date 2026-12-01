@@ -5,7 +5,45 @@ import {e,field,area,select,form,box,rows,status,money,join,when} from './common
 import {human,type Actor} from '../auth'
 import {taxSummary,invoiceTotals,lineTax} from './tax'
 import {authorizedCap,jobEstimates} from '../supplement-scope'
+import {assetType} from '../asset-types'
+import {fail} from '../model'
+import {shopLocation,tireStock} from '../stock-trace'
 const estimateFields=(state:any,job:any)=>`<div class="fields">${field('Part description','partDescription','text','','required placeholder="Engine oil 5W-30"')}${field('Part quantity','partQuantity','number','1','required min="0.001" step="0.001"')}${field('Part unit price (before tax)','partPrice','number','','required min="0" step="0.01"')}${field('Labor description','laborDescription','text','','required placeholder="Oil service"')}${field('Labor hours','laborQuantity','number','1','required min="0.001" step="0.001"')}${field('Labor rate (per hour, before tax)','laborPrice','number','','required min="0" step="0.01"')}</div>${rateProfileFields(state)}<details><summary>Cost, discounts and fee</summary><div class="fields">${field('Part unit cost (USD)','partCost','number','','min="0" step="0.01"')}${field('Discount per part unit (USD)','partDiscount','number','','min="0" step="0.01"')}${field('Discount per labor hour (USD)','laborDiscount','number','','min="0" step="0.01"')}${field('Fee description','feeDescription')}${field('Fee before tax (USD)','feePrice','number','','min="0" step="0.01"')}${select('Fee tax treatment','feeTaxable',[['no','Not taxable'],['yes','Taxable at shop rate']])}</div><p>Discounts reduce each unit price before extension and tax. Record a fee as an authorized actual before invoicing it.</p></details>${area('Notes','notes')}<p class="muted">${taxSummary(state,job.asset?.assetType)} Agents can prepare up to 100 custom lines through the command API.</p>`
+
+export function tireQuoteFields(stock:ReturnType<typeof tireStock>,rev?:any) {
+ const previous=rev?.tireQuote,placard=previous?.placard
+ const source=(item:typeof stock[number])=>JSON.stringify({itemId:item.id,itemVersion:item.version})
+ const selected=stock.find(item=>item.id===previous?.itemId)
+ const choices=stock.map(item=>{
+  const {size,loadIndex,speedRating}=item.tireFitment
+  return [source(item),`${item.sku} · ${item.name} · ${size} ${loadIndex}${speedRating} · ${item.available} available · ${money(item.sellCents)} each`] as [string,string]
+ })
+ const [part,labor,fee]=previous?rev.lines:[]
+ return `<p>Use the vehicle placard. This quote uses unreserved stock in this shop and does not reserve it.</p><div class="fields">${field('Placard tire size','placardSize','text',placard?.size,'required placeholder="225/45R17" maxlength="32"')}${field('Minimum load index','placardLoadIndex','number',placard?.loadIndex,'required min="0" max="279" step="1"')}${field('Minimum speed rating','placardSpeedRating','text',placard?.speedRating,'required placeholder="H" maxlength="3"')}${select('Tire from shop stock','tireStockSource',[['','Choose a tire'],...choices],selected?source(selected):'')}${field('Tire count','tireQuantity','number',part?.quantity??4,'required min="1" step="1"')}${field('Installation per tire (USD)','tireInstallUsd','number',labor?labor.unitCents/100:'','required min="0" step="0.01"')}${field('Disposal per tire (USD)','tireDisposalUsd','number',fee?fee.unitCents/100:'','required min="0" step="0.01"')}${select('Disposal tax treatment','tireDisposalTaxable',[['','Choose tax treatment'],['no','Not taxable'],['yes','Taxable at shop rate']],fee?(fee.taxable?'yes':'no'):'')}</div>${area('Notes','notes',previous?rev.notes:'')}`
+}
+
+export function tireQuoteFormInput(input:any) {
+ let source:any
+ try { source=JSON.parse(input.tireStockSource) } catch { fail('INPUT','Choose a tire from shop stock.',null,400) }
+ const number=(value:unknown)=>typeof value==='string'&&value.trim()?Number(value):NaN
+ input.tireQuote={
+  itemId:source?.itemId,itemVersion:source?.itemVersion,
+  placard:{size:input.placardSize,loadIndex:number(input.placardLoadIndex),speedRating:input.placardSpeedRating},
+  quantity:number(input.tireQuantity),installCents:Math.round(number(input.tireInstallUsd)*100),disposalCents:Math.round(number(input.tireDisposalUsd)*100),
+  disposalTaxable:input.tireDisposalTaxable==='yes'?true:input.tireDisposalTaxable==='no'?false:undefined,
+ }
+}
+
+function tireQuoteForm(state:any,job:any,estimate:any,rev:any) {
+ const stock=tireStock(state,shopLocation(job))
+ const content=stock.length?form(estimate?'estimate.revise':'estimate.prepare',tireQuoteFields(stock,rev),'Save tire quote',estimate?{estimateId:estimate.id,version:estimate.version,revision:rev.n}:{jobId:job.id,version:job.version}):'<p>No tire SKUs with available stock. <a href="/app/inventory/trace">Maintain tire fitment and pricing in the stock catalog</a>.</p>'
+ return `<details><summary>${rev?.tireQuote?'Revise tire quote':'Quote tires from shop stock'}</summary>${content}</details>`
+}
+
+export function tireQuoteSummary(rev:any) {
+ const placard=rev?.tireQuote?.placard
+ return placard?`<p>Vehicle placard: ${e(placard.size)} · Minimum load index ${e(placard.loadIndex)} · Minimum speed rating ${e(placard.speedRating)}</p>`:''
+}
 // Attribution belongs to the saved exact revision, including its separate person decision.
 function estimateAttribution(rev:any) {
  if(!rev?.preparedBy)return ''
@@ -17,7 +55,7 @@ export function estimateCard(state:any,job:any,asset:any,estimate:any,actor:Acto
  const id=job.id,rev=estimate?.revisions.at(-1),lines=rev?.lines??[],manager=human(actor)
  const choice=(l:any)=>!estimate?.authorisation?'<span class="choice">Waiting</span>':estimate.authorisation.lineIds.includes(l.id)?'<span class="choice yes"><span class="tick" aria-hidden="true"></span>Authorized</span>':'<span class="choice no"><span class="tick" aria-hidden="true"></span>Declined</span>'
  const table=lines.length?`<div class="scroll"><table><thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">Unit (before tax)</th><th>Customer choice</th></tr></thead><tbody>${lines.map((l:any)=>`<tr><td>${e(l.description)}<small>${e(l.kind)} · ${lineTax(l)}${l.replaces?` · replaces ${e(l.replaces.quantityMilli/1000)} unworked from revision ${e(l.replaces.revision)}`:''}</small></td><td class="num" data-label="Quantity">${e(l.quantity)}</td><td class="num" data-label="Unit (before tax)">${money(l.unitCents-(l.unitDiscountCents??0))}${l.unitDiscountCents?`<small>${money(l.unitCents)} less ${money(l.unitDiscountCents)} per unit</small>`:''}${l.costCents!==undefined?`<small>Unit cost ${money(l.costCents)}</small>`:''}</td><td data-label="Customer choice">${choice(l)}</td></tr>`).join('')}</tbody></table></div>`:''
- let estimateBody=estimate?`<p class="sub">Revision ${e(rev?.n??rev?.revision)} · ${money(rev?.totals?.totalCents??rev?.totalCents)}</p>${rev.rateProfile?`<p>Rate profile: ${e(rev.rateProfile.snapshot.name)} · ${e(rev.rateProfile.snapshot.kind)} · revision ${e(rev.rateProfile.revision)} · ${money(rev.rateProfile.snapshot.laborRateCents)}/hour</p>`:''}${estimateAttribution(rev)}${table}${pricingEvidence(rev)}${invoiceTotals(rev.totals)}${estimate.authorisation?`<p class="total-line"><strong>Authorized total: ${money(estimate.authorisation.totals.totalCents)}</strong> including tax.</p>`:''}`:'<p>No estimate prepared.</p>'
+ let estimateBody=estimate?`<p class="sub">Revision ${e(rev?.n??rev?.revision)} · ${money(rev?.totals?.totalCents??rev?.totalCents)}</p>${rev.rateProfile?`<p>Rate profile: ${e(rev.rateProfile.snapshot.name)} · ${e(rev.rateProfile.snapshot.kind)} · revision ${e(rev.rateProfile.revision)} · ${money(rev.rateProfile.snapshot.laborRateCents)}/hour</p>`:''}${estimateAttribution(rev)}${tireQuoteSummary(rev)}${table}${pricingEvidence(rev)}${invoiceTotals(rev.totals)}${estimate.authorisation?`<p class="total-line"><strong>Authorized total: ${money(estimate.authorisation.totals.totalCents)}</strong> including tax.</p>`:''}`:'<p>No estimate prepared.</p>'
  if(rev?.fleetReview&&!estimate.authorisation)estimateBody+=`<p role="status">${e(rev.fleetReview.reason)}${estimate.status==='draft'?' Earlier approval was voided; this revision needs fresh approval and customer authorization.':''}</p>`
  if(manager && !['completed','invoiced'].includes(job.status)) {
   const canPrice=taxPolicy(state,job.asset?.assetType)
@@ -26,6 +64,7 @@ export function estimateCard(state:any,job:any,asset:any,estimate:any,actor:Acto
   if(estimate?.status==='approved') estimateBody+=form('estimate.markSent',`<p><a href="/app/estimates/${e(estimate.id)}/print" target="_blank">Open printable estimate</a> to share or print for the customer. This records the handoff, without sending an email.</p><label>Shared by<select name="channel"><option>printed</option><option>email</option><option>in person</option><option>phone</option></select></label>${field('Handoff note','note')}`,'Record estimate shared',{estimateId:estimate.id,version:estimate.version,revision:rev.n})
   if(estimate?.status==='sent') estimateBody+=form('estimate.authorise',`<p>Select exactly the lines the customer authorizes. Unselected lines are declined; select none if all work is declined.</p><div class="checks">${lines.map((l:any)=>`<label class="check"><input type="checkbox" name="lineIds" value="${e(l.id)}"> ${e(l.description)} · ${money(l.unitCents-(l.unitDiscountCents??0))} × ${e(l.quantity)}</label>`).join('')}</div>${fleetFields}${field('Customer who authorized','customerName','text',asset?.customerName,'required')}<label>Authorization method<select name="method"><option>in person</option><option>phone</option><option>email reply</option><option>signed</option><option>other</option></select></label>${area('Authorization evidence / reference','evidence','','required')}`,'Record customer authorization',{estimateId:estimate.id,version:estimate.version,revision:rev.n})
   if(canPrice&&['draft','approved','sent'].includes(estimate?.status)) estimateBody+=`<details><summary>Prepare a revised estimate</summary>${form('estimate.revise',estimateFields(state,job),'Prepare new revision',{estimateId:estimate.id,version:estimate.version,revision:rev.n})}</details>`
+  if(canPrice&&assetType(job.asset)==='vehicle'&&(!estimate||['draft','approved','sent'].includes(estimate.status))) estimateBody+=tireQuoteForm(state,job,estimate,rev)
  }
  if(estimate?.sent?.length)estimateBody+=`<h3>Recorded manual handoffs</h3><ul class="list">${estimate.sent.map((handoff:any)=>`<li class="plain"><p>Revision ${e(handoff.revision)} · ${e(handoff.method)} · ${e(handoff.recordedBy.name)} · ${when(handoff.at)}</p><p>${e(handoff.note)}</p><p>Manual handoff only; delivery is not confirmed.</p></li>`).join('')}</ul>`
  if(estimate?.authorisation)estimateBody+=`<p>Customer decision: ${e(estimate.authorisation.customerName)} · ${when(estimate.authorisation.at)} · ${e(estimate.authorisation.method)}</p><p>${e(estimate.authorisation.evidence)}</p>${estimate.authorisation.fleet?`<p>Fleet PO ${e(estimate.authorisation.fleet.po)} · ${e(estimate.authorisation.fleet.authorizer.name)} · ${e(estimate.authorisation.fleet.label)}</p>`:''}`
