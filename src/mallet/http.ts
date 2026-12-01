@@ -691,6 +691,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    const jobId=String(submitted.input.jobId)
    return page('Sublet work needs review',`<section class="card"><p>${e(error.message)}</p><p><a href="/app/jobs/${encodeURIComponent(jobId)}#sublets">Return to this repair’s sublet work</a></p></section>`,actor,status,{section:'jobs'})
   }
+  if(submitted&&dailyCloseCommands.includes(submitted.command)&&typeof submitted.input.day==='string') {
+   const back=dailyCloseHref(submitted.input.day)+(submitted.command==='dailyClose.correct'?'#close-corrections':'')
+   return page('Could not complete the daily close',`<section class="card"><p role="alert">${e(known?errorMessage(code,error.message):'The action could not be completed. Try again from the daily close.')}</p><p><a href="${e(back)}">Return to the daily close</a></p></section>`,actor,status,{section:'jobs'})
+  }
   const details=error instanceof MalletError&&error.details?`<pre>${e(JSON.stringify(error.details,null,2))}</pre>`:''
   return page('Could not complete that action',refused(known?errorMessage(code,error.message):'The action could not be completed. Check what you entered and try again.',details,path.startsWith('/app/move-in')),actor,status,{section:path.startsWith('/app/move-in')?'move-in':path==='/app/data'?'data':path==='/app/tax'?'tax':path.startsWith('/app/actions')?'board':null})
  }

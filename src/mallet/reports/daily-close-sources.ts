@@ -40,13 +40,14 @@ export type CloseSource = Tender|StockVariance|PartsCredit|(Evidence & {kind:'co
 /** Project the native operation and its links, without copying customer or payment evidence text. */
 export function closeSources(s:State,include:(at:string)=>boolean):CloseSource[] {
  const sources:CloseSource[]=[]
+ const deposits=rows(s,'deposit'),depositAccounts=new Map(deposits.map(d=>[d.id,d.accountId]))
  for(const p of rows(s,'payment')){
   if(!include(p.at))continue
   const kind=p.depositId?'deposit-allocation':p.method==='customer-credit'?'account-credit-allocation':'invoice-payment'
   sources.push({kind,key:'payment:'+p.id,recordKind:'payment',recordId:p.id,at:p.at,
-   jobId:p.jobId,invoiceId:p.invoiceId,depositId:p.depositId,creditNoteId:p.creditNoteId,method:p.method,amountCents:p.amountCents})
+   jobId:p.jobId,invoiceId:p.invoiceId,depositId:p.depositId,accountId:depositAccounts.get(p.depositId),creditNoteId:p.creditNoteId,method:p.method,amountCents:p.amountCents})
  }
- for(const d of rows(s,'deposit')){
+ for(const d of deposits){
   const evidence={recordKind:'deposit' as const,recordId:d.id,jobId:d.jobId??undefined,accountId:d.accountId,method:d.method}
   if(include(d.at))sources.push({...evidence,kind:'deposit-receipt',key:'deposit:'+d.id,at:d.at,amountCents:d.amountCents})
   for(const [index,r] of (d.refunds??[]).entries()){

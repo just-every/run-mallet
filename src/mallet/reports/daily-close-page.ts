@@ -26,7 +26,8 @@ function sourceLabel(source:CloseSource) {
 function sourceRow(source:CloseSource,zone:string) {
  const repairAnchor=source.recordKind==='payment'||source.recordKind==='refund'?'#'+source.recordKind+'-'+id(source.recordId):''
  const repair=source.jobId?`<a href="/app/jobs/${id(source.jobId)}${repairAnchor}">${repairAnchor?'Repair ledger':'Repair order'}</a>`:''
- const deposit=source.accountId?`<a href="/app/deposits?accountId=${id(source.accountId)}#deposit-${id(source.recordId)}">Deposit history</a>`:''
+ const depositAnchor=source.kind==='deposit-refund'?source.key:'deposit-'+(source.depositId??source.recordId)
+ const deposit=source.accountId?`<a href="/app/deposits?accountId=${id(source.accountId)}#${id(depositAnchor)}">Deposit history</a>`:''
  const stock=source.kind==='stock-variance'?`<a href="/app/inventory#count-${id(source.recordId)}">Stock count</a>`:''
  const core=source.coreId?`<a href="/app/inventory/cores#core-${id(source.coreId)}">Core record</a>`:''
  const rma='rmaId' in source&&source.rmaId?`<a href="/app/inventory/returns#rma-${id(source.rmaId)}">Supplier return</a>`:''

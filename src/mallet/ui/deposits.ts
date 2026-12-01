@@ -21,6 +21,7 @@ const instruction=()=>field('Unique operation reference','reference','text','','
 const confirmation=(value:string,label:string)=>`<label><input type="checkbox" name="confirm" value="${value}" required> ${e(label)}</label>`
 
 export function depositsPage(s:any,accountId:string){
+ if(rows(s,'customerAccount').some(a=>a.id===accountId&&a.mergedInto))accountId=creditAccount(s,accountId)??''
  const accounts=rows(s,'customerAccount').filter(a=>!a.mergedInto),account=accounts.find(a=>a.id===accountId)
  let body='<p><a href="/app/accounts?manage=all">Customer accounts</a></p><p>Record received cash, checks or other manual tender before ordering parts, or retain it as unallocated customer credit. Every deposit action requires your fresh second-factor confirmation and the customer’s recorded instruction. Mallet does not move money or verify funds. Checks are not cleared. Card deposits and ACH are not available here.</p>'
  body+='<form method="get" action="/app/deposits">'+select('Customer account','accountId',[['','Choose an account'],...accounts.map(a=>[a.id,a.name] as [string,string])],accountId)+'<button>Review deposits</button></form>'
@@ -38,7 +39,7 @@ export function depositsPage(s:any,accountId:string){
   content+='<ul>'+allocations.map(p=>`<li><a href="/app/jobs/${e(p.jobId)}">${e(p.invoiceNumber)}</a> · ${money(p.amountCents)} · ${e(p.reference)} · ${when(p.at)}</li>`).join('')+'</ul>'
   if(balance.unallocatedCents>0&&(!job||['canceled','lost'].includes(job.status)))content+=form('deposit.refund',amount(balance.unallocatedCents)+instruction()+confirmation('record-deposit-refund','The customer instructed this original-tender refund and I observed it outside Mallet.'),'Record original-tender refund',{depositId:d.id,version:d.version,accountId:account.id})
   else if(balance.unallocatedCents>0&&job)content+='<p>Cancel the restricted repair before recording an unused-deposit refund. Allocated tender follows the invoice credit and refund rules.</p>'
-  content+='<ul>'+d.refunds.map((r:any)=>`<li>${money(r.amountCents)} · ${e(r.method)} · ${e(r.reference)} · ${e(r.label)} · ${e(r.evidence)} · ${when(r.at)}</li>`).join('')+'</ul>'
+  content+='<ul>'+d.refunds.map((r:any,index:number)=>`<li id="${e(`deposit:${d.id}:refund:${index}`)}">${money(r.amountCents)} · ${e(r.method)} · ${e(r.reference)} · ${e(r.label)} · ${e(r.evidence)} · ${when(r.at)}</li>`).join('')+'</ul>'
   body+=box('Deposit history',content,{id:'deposit-'+d.id})
  }
  return `<div class="narrow">${body}</div>`

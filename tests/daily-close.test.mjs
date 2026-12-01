@@ -13,7 +13,7 @@ const query=day=>'?'+new URLSearchParams({day})
 
 test('REPORT-005: the owner closes a split tender day, reconciles native sources and downloads the original after a later correction',()=>run(async h=>{
  await shopSetup(h)
- const hour=new Date().getUTCHours(),timeZone=hour<8?'Pacific/Kiritimati':hour<20?'UTC':'Pacific/Honolulu'
+ const timeZone='Pacific/Kiritimati'
  await h.command('promise.timeZone',{settingsVersion:0,timeZone,reason:'Use the shop calendar'})
  const contact=await h.command('contact.save',{name:'Close payer',email:'close-payer@example.test',communication:'none'})
  const account=await h.command('customer.save',{name:'Close account',kind:'person',contactIds:[contact.id],payerId:contact.id,billingContactId:contact.id,taxStatus:'standard'})
@@ -56,6 +56,7 @@ test('REPORT-005: the owner closes a split tender day, reconciles native sources
  })
  assert.deepEqual(new Set(sources.map(source=>source.recordId)),new Set([payment.id,check.id,deposit.id,allocation.id,approved.id,core.id,credit.id,supplierCredit.id,refund.id]))
  assert.equal(sources.find(source=>source.recordId===allocation.id).depositId,deposit.id)
+ assert.equal(sources.find(source=>source.recordId===allocation.id).accountId,account.id)
  assert.equal(sources.find(source=>source.recordId===refund.id).paymentId,payment.id)
  assert.equal(sources.find(source=>source.recordId===refund.id).creditNoteId,credit.id)
  assert.equal(sources.find(source=>source.recordId===supplierCredit.id).coreId,core.id)
@@ -74,10 +75,14 @@ test('REPORT-005: the owner closes a split tender day, reconciles native sources
  assert.ok(html.includes('/app/inventory#count-'+approved.id))
  assert.ok(html.includes('/app/jobs/'+job.id+'#payment-'+payment.id))
  assert.ok(html.includes('/app/jobs/'+job.id+'#refund-'+refund.id))
+ assert.ok(html.includes('/app/deposits?accountId='+account.id+'#deposit-'+deposit.id))
  const repair=await (await h.request('/app/jobs/'+job.id)).text()
  assert.ok(repair.includes('id="payment-'+payment.id+'"'))
  assert.ok(repair.includes('id="refund-'+refund.id+'"'))
  await h.command('dailyClose.issue',{day,version:stale.version,confirm:'issue-close'},{status:409})
+ const staleForm=await form(h,{command:'dailyClose.issue',day,version:String(stale.version),confirm:'issue-close'})
+ assert.equal(staleForm.status,409)
+ assert.ok((await staleForm.text()).includes(`href="${page+selected}">Return to the daily close`))
  const issuedForm=await form(h,{command:'dailyClose.issue',day,version:String(report.version),confirm:'issue-close'})
  assert.equal(issuedForm.status,303)
  assert.equal(issuedForm.headers.get('location'),page+selected)
@@ -90,6 +95,7 @@ test('REPORT-005: the owner closes a split tender day, reconciles native sources
  assert.deepEqual(issued.totals,totals)
  assert.equal((await h.command('dailyClose.issue',{day,version:stale.version,confirm:'issue-close'})).id,issued.id)
 
+ await h.setClock('2026-12-01T19:35:00.000Z')
  const current=(await h.state()).records.deposit.find(record=>record.id===deposit.id)
  const returnedDeposit=await h.command('deposit.refund',{depositId:deposit.id,version:current.version,amountCents:1000,reference:'close-late-deposit-refund',evidence:'Unused amount returned by original tender',confirm:'record-deposit-refund'})
  const recorded=await h.api(api+selected)
@@ -120,6 +126,8 @@ test('REPORT-005: the owner closes a split tender day, reconciles native sources
  const issuedPage=await (await h.request(page+selected)).text()
  assert.match(issuedPage,/Download issued snapshot/)
  assert.ok(issuedPage.includes(reason))
+ assert.ok(issuedPage.includes('/app/deposits?accountId='+account.id+'#'+encodeURIComponent(source.key)))
+ assert.ok((await (await h.request('/app/deposits?accountId='+account.id)).text()).includes(`id="${source.key}"`))
  assert.equal(await (await h.request(api+'/snapshot'+selected)).text(),original)
 
  const nextClock=new Date(Date.parse(issued.issuedAt)+864e5).toISOString(),nextDay=dayOf(nextClock,timeZone)
@@ -141,7 +149,7 @@ test('REPORT-005: the owner closes a split tender day, reconciles native sources
   assert.deepEqual((await fresh.api(api+query(nextDay))).preview.sources,[later])
   assert.equal(await (await fresh.request(api+'/snapshot'+selected)).text(),original)
  } finally {await fresh.close()}
-}))
+},{clock:'2026-12-01T19:30:00.000Z'}))
 
 test('REPORT-005: the close uses shop-local days and requires native owner authority',()=>run(async h=>{
  await shopSetup(h)
