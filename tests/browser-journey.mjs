@@ -7,6 +7,7 @@ import {chromium} from '@playwright/test'
 import {mkdir,readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {csvRecords} from './support/report-csv.mjs'
+import {totpCode} from './support/second-factor.mjs'
 
 const counterAsset={customerName:'Northside Cycles',customerEmail:['synthetic-mallet-1','example.test'].join('@'),label:'2019 Trek FX 3',identifier:'TREK-FX3-2019'}
 async function counterRegistration(page,click) {
@@ -154,8 +155,9 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   if(fresh) {
    const response=await page.request.get(origin+'/api/mallet/state')
    assert.equal(response.status(),200)
-   const state=await response.json()
-   for(const [kind,records] of Object.entries(state.records))assert.equal(records.length,0,`OPEN-001: installed shop starts empty (${kind})`)
+   const state=await response.json(),{taxSettings,...shopRecords}=state.records
+   for(const [kind,records] of Object.entries(shopRecords))assert.equal(records.length,0,`OPEN-001: installed shop starts empty (${kind})`)
+   assert.deepEqual(taxSettings,[{id:'shop-tax',version:1,currency:'USD',ratePercent:null,rateMillionths:null,partsTaxable:true,laborTaxable:false}],'OPEN-001: the shop has no configured tax policy')
    assert.equal(state.actor.role,'owner','OPEN-001: local buyer owns the installation')
    stage='configure shop tax'
    await page.goto(origin+'/app/tax')
@@ -279,9 +281,33 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   const secondVisit=await counterVisit(page,click,{title:'Follow-up wheel alignment',bayId:'Bay 1',technicianId,startAt:'2026-11-02T09:00:00-05:00',endAt:'2026-11-02T10:00:00-05:00'})
   await counterHistory(page,assetUrl,[firstVisit,secondVisit],directory);await shot('15-repeat-visit')
   const state=await (await page.request.get(origin+'/api/mallet/state')).json(),followup=state.records.job.find(j=>j.title==='Follow-up wheel alignment')
-  const send=async(command,input,headers={})=>{const response=await page.request.post(origin+'/api/mallet/commands',{headers:{Origin:origin,...headers},data:{command,input}});assert.equal(response.status(),200);return response.json()}
+  if(fresh) {
+   stage='confirm owner for privileged actions'
+   const begin=await page.request.post(origin+'/api/mallet/security/totp/begin',{headers:{Origin:origin},data:{}})
+   assert.equal(begin.status(),200,'Start native authenticator enrollment')
+   const {secret}=await begin.json()
+   const confirm=await page.request.post(origin+'/api/mallet/security/totp/confirm',{headers:{Origin:origin},data:{code:totpCode(secret)}})
+   assert.equal(confirm.status(),200,'Confirm the authenticator on the current owner session')
+  }
+  const send=async(command,input,headers={},status=200)=>{
+   const response=await page.request.post(origin+'/api/mallet/commands',{headers:{Origin:origin,...headers},data:{command,input}})
+   assert.equal(response.status(),status,command)
+   return response.json()
+  }
+  stage='15-dispatch-proposed'
   const preparation=await send('agent.create',{label:'Dispatch assistant'})
-  await send('dispatch.prepare',{jobId:followup.id,version:followup.version,bayId:'Bay 3',technicianId:'Jordan Lee',startAt:'2026-11-03T09:00:00-05:00',endAt:'2026-11-03T10:00:00-05:00',reason:'Use the alignment stand after the wheel arrives'},{Authorization:'Bearer '+preparation.token})
+  const dispatch={jobId:followup.id,version:followup.version,bayId:'Bay 3',technicianId:'Jordan Lee',startAt:'2026-11-03T09:00:00-05:00',endAt:'2026-11-03T10:00:00-05:00',reason:'Use the alignment stand after the wheel arrives'}
+  const bearer={Authorization:'Bearer '+preparation.token}
+  if(fresh) {
+   const refused=await send('dispatch.prepare',dispatch,bearer,403)
+   assert.equal(refused.code,'policy_unset','Preparation waits for the owner to set an agent policy')
+   const policy=await page.request.put(origin+'/agents/api/policy',{headers:{Origin:origin},data:{document:{
+    schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',spend:{none:true},
+    rules:[{id:'default',class:'*',do:'blocked'},{id:'mallet-preparation',class:'standard',seed:'mallet',do:'autonomous'}],
+   }}})
+   assert.equal(policy.status(),200,'The owner can enable standard Mallet preparation')
+  }
+  await send('dispatch.prepare',dispatch,bearer)
   await page.goto(origin+'/app/jobs/'+followup.id);await shot('15-dispatch-proposed')
   await click('Approve dispatch plan');await shot('15-dispatch-approved')
   await send('agent.revoke',{id:preparation.id})

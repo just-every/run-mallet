@@ -39,7 +39,12 @@ try {
  const checkout=join(directory,JSON.parse(await readFile('src/site/run.json','utf8')).folder)
  const paywall=await openSourceInstallation(checkout),open=await readFile(join(checkout,'.rer/local/open-url'),'utf8')
  const source=await browserJourney(open.trim(),{directory:process.env.MALLET_SCREENSHOTS??'.cache/clone-browser',fixtures:join(checkout,'tests/fixtures/repairshopr'),fresh:true,paywall})
- await portableRepair(publicDoor(source.origin,source.cookie))
+ // Use the published checkout's migrations and Worker for the second installation too.
+ const verificationRoot=process.cwd()
+ try{
+  process.chdir(checkout)
+  await portableRepair(publicDoor(source.origin,source.cookie))
+ }finally{process.chdir(verificationRoot)}
  console.log('OPS-001: fresh published-command installation exported full repair history; an empty separately owned installation restored exact records, refused old authority and finished the repair.')
  console.log('OPEN-001: published npx command reached empty-shop setup; installed MIT source and every exercised app screen have no Mallet commercial gate.')
 }finally{await stopOwned();await rm(directory,{recursive:true,force:true})}

@@ -2392,7 +2392,7 @@
       "executable": false
     },
     "src/mallet/repair-blocker-door.ts": {
-      "sha256": "5d034977d8ddc7e3abbb0549faca6fad3dc3984a0910edb58e871253a3f110f2",
+      "sha256": "9f7180a090c5a2a5fa28b0cdcc28bc747f815b04123bbca999689076036305c9",
       "executable": false
     },
     "src/mallet/repair-blocker-privacy.ts": {
@@ -5544,7 +5544,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "7a0cbc4e73ceda5a7c4ea7dba56c2713701e8f2b788fcbf5fb1faf376db70e22",
+      "sha256": "4cdd6d8e5d4102c6557986535d7041a32d74b60d364373e5ae6c17d085012aef",
       "executable": false
     },
     "tests/calendar-browser.mjs": {
@@ -5556,7 +5556,7 @@
       "executable": false
     },
     "tests/clone-journey.mjs": {
-      "sha256": "0c4d29fa3659e2b36415861622bc07dff2e7cbdfa7c3565c39bf468bb13f1591",
+      "sha256": "8cda4af19a161e27e4552366afb75c71079ac5864294d0e19e575417bea5d98e",
       "executable": false
     },
     "tests/collaboration-browser.mjs": {
@@ -6068,7 +6068,7 @@
       "executable": false
     },
     "tests/support/jobs-journey.mjs": {
-      "sha256": "21a09558e07a07677d10bfff7d433305087e395f0107144cc429f0e8d0bb0c7c",
+      "sha256": "5f05dc0bd09dbd9856c205cb5d35f5645d562ab55ac32ec37a6a4b46d97a6514",
       "executable": false
     },
     "tests/support/link-protection-journey.mjs": {
