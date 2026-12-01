@@ -18,6 +18,8 @@ It also retains tire fitment in stock catalog history and the selected SKU, decl
 
 The backup includes recorded payment evidence, including the check number, payer, bank and date supplied at pickup. A returned-check entry, any observed clearance, and the original handover receipt are retained as separate records. The restored balance uses the original invoice due date.
 
+Service reminder intervals, completion records, opt-outs, exact email approvals and outcomes travel with the workshop backup. Mail authority is installation-local. Restored approvals are available as history.
+
 Keep backups private. They contain your customers' names and contact details.
 
 Backups retain reviewed inspection reports and their question threads, including draft citations and approved replies. On restore, staff can read the historical thread. Customers need a new private link, which starts a new thread. The owner’s customer export includes the thread, and eligible personal-data erasure removes it.

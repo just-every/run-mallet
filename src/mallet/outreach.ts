@@ -8,6 +8,7 @@ import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handle
 import {instant} from './workshop'
 import {readings} from './mileage'
 import {redactDeclinedOutreachLinks} from './outreach-links.mjs'
+import {serviceApproval,serviceApprovalStop} from './service-reminders'
 export const outreachCommands=['outreach.schedule','outreach.stop','outreach.claim','outreach.outcome','outreach.consent','outreach.withdraw','outreach.availability','outreach.resolve','outreach.customerWithdraw']
 export const internalOutreachCommands=['outreach.claim','outreach.outcome','outreach.customerWithdraw']
 export const declinedOutreachSubject='Your declined-work follow-up'
@@ -26,6 +27,7 @@ export function allowedHour(at:string,zone:string,start:number,end:number){
 export function outreachStop(s:State,r:any,now:string):string{
  if(r.stoppedAt)return r.stopReason
  if(now>=r.expiresAt)return 'Expired'
+ if(r.kind==='service')return serviceApprovalStop(s,r,now)
  if(r.kind==='appointment'){
   const a=rows(s,'appointment').find(a=>a.id===r.subjectId)
   if(a?.outreachSuppressedAt)return 'Customer erasure suppressed appointment outreach'
@@ -64,13 +66,17 @@ export const outreach:Handler=(c,command,p)=>{
  if(command==='outreach.schedule'){
   if(c.actor.role!=='owner')fail('FORBIDDEN','Only the owner approves customer outreach.',null,403)
   if((p.kind==='declined'?p.approved:p.consent)!==true)fail('OUTREACH_CONSENT','Record explicit customer email consent.',null,422)
-  const kind=p.kind;if(!['appointment','declined','balance'].includes(kind))fail('INPUT','Choose appointment or declined work.',null,400)
+  const kind=p.kind;if(!['appointment','declined','balance','service'].includes(kind))fail('INPUT','Choose appointment, declined work, balance or service.',null,400)
   const timeZone=text(p.timeZone,'recipient IANA timezone',100)
   try{new Intl.DateTimeFormat('en-US',{timeZone}).format()}catch{fail('INPUT','Choose a valid IANA timezone.',null,400)}
-  const dueAt=instant(p.dueAt,'due time'),expiresAt=instant(p.expiresAt,'expiry'),allowedStart=integer(p.allowedStart,'first allowed hour',0,23),allowedEnd=integer(p.allowedEnd,'last allowed hour',0,23)
+  const dueAt=kind==='service'?c.now:instant(p.dueAt,'due time')
+  const expiresAt=kind==='service'?new Date(Date.parse(c.now)+31*86400000).toISOString():instant(p.expiresAt,'expiry')
+  const allowedStart=integer(p.allowedStart,'first allowed hour',0,23),allowedEnd=integer(p.allowedEnd,'last allowed hour',0,23)
   if(allowedStart===allowedEnd||expiresAt<=dueAt||expiresAt<=c.now||Date.parse(expiresAt)-Date.parse(c.now)>31*86400000)fail('INPUT','Choose a nonempty allowed-hours window and expiry within 31 days.',null,400)
   let source:any
-  if(kind==='appointment'){
+  if(kind==='service'){
+   source=serviceApproval(c,p)
+  }else if(kind==='appointment'){
    const a=find(c.s,'appointment',p.subjectId);expectVersion(a,p.version)
    if(a.status!=='confirmed'||dueAt>=a.startAt||expiresAt>a.startAt)fail('INPUT','Reminders must expire before the confirmed appointment starts.',null,400)
    source={subjectId:a.id,startAt:a.startAt,shopZone:a.service.timeZone,to:a.email}
@@ -96,9 +102,9 @@ export const outreach:Handler=(c,command,p)=>{
   }
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(source.to??''))fail('INPUT','A current customer email is required.',null,400)
   if(rows(c.s,'outreach').some(r=>r.subjectId===source.subjectId&&['pending','claimed'].includes(r.status)&&!r.stoppedAt))fail('OUTREACH_ACTIVE','Stop the existing follow-up before scheduling another.')
-  const row=put(c.s,'outreach',{...source,kind,dueAt,expiresAt,timeZone,allowedStart,allowedEnd,instructions:text(p.instructions,'pre-visit or follow-up instructions',2000),consentEvidence:source.consentEvidence??text(p.consentEvidence,'customer email consent evidence',2000),by:who(c),at:c.now,status:'pending'})
+  const row=put(c.s,'outreach',{...source,kind,dueAt,expiresAt,timeZone,allowedStart,allowedEnd,instructions:source.instructions??text(p.instructions,'pre-visit or follow-up instructions',2000),consentEvidence:source.consentEvidence??text(p.consentEvidence,'customer email consent evidence',2000),by:who(c),at:c.now,status:'pending'})
   if(kind==='balance')retainBalanceStep(c,row)
-  event(c,command,null,row.id,{kind,subjectId:row.subjectId});return row
+  event(c,command,kind==='service'?row.jobId:null,row.id,{kind,subjectId:row.subjectId});return row
  }
  const row=find(c.s,'outreach',p.id);expectVersion(row,p.version)
  if(command==='outreach.stop'){
@@ -110,7 +116,10 @@ export const outreach:Handler=(c,command,p)=>{
  if(command==='outreach.claim'){
   if(row.status!=='pending')fail('OUTREACH_CLAIM','Already claimed.')
   const stop=outreachStop(c.s,row,c.now)
-  if(stop)return bump(c.s,'outreach',row,{status:'stopped',stopReason:stop,stoppedAt:c.now})
+  if(stop){
+   if(row.kind==='service')event(c,'outreach.stop',row.jobId,row.id,{reason:stop})
+   return bump(c.s,'outreach',row,{status:'stopped',stopReason:stop,stoppedAt:c.now})
+  }
   if(!outreachDue(c.s,row,c.now))fail('OUTREACH_NOT_DUE','Not yet eligible.')
   const next=bump(c.s,'outreach',row,{status:'claimed',claimedAt:c.now});event(c,command,row.jobId??null,row.id,{});return next
  }
