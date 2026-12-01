@@ -69,3 +69,25 @@ include their byte counts and SHA-256 digests. The journal returns Base's verifi
 base64 originals for download. Fixtures under `tests/fixtures/repairshopr` contain
 only synthetic data and are never loaded as application seed data.
 
+## Mitchell 1 Manager SE
+
+In Manager SE, open **Reports → Follow Up → `*MM – Create Data Export File`**.
+Choose **Select by Vehicle** and the service dates and filters you want. Select
+**Search**, then **Print** and **Save** to get `Followup.csv`. Review the filters
+before exporting, since they determine which vehicles are included. [Mitchell 1 export instructions](https://kb.mitchell1.com/articles/id-321/) · [Vendor field reference, page 25](https://kb.mitchell1.com/wp-content/uploads/2020/12/Manager-SE-Reports.pdf#page=25)
+
+In Mallet, open **Move in → Mitchell 1 Manager SE**, choose the original CSV,
+then select **Preview Mitchell 1 import**. Read the row notes and approve the
+review fingerprint. If the journal shows work remaining, select **Continue
+approved import**. Use the same journal to undo an unused import.
+
+Each vehicle gets its year, make, model, plate (or fleet unit number when the
+plate is blank), and the customer's company or name and optional email.
+Rows without enough information are listed as skipped. Identical rows collapse;
+conflicting vehicle IDs or plate/unit numbers need correction before preview.
+Reapplying the same file resumes or returns the existing job. The journal retains
+the exact CSV, including phone numbers, dates, and balances. Standalone customer
+accounts, repair history, and financial records require separate migration.
+Each review accepts up to 100 data rows and 128 KiB. Export larger registers in
+batches using the Manager SE filters.
+

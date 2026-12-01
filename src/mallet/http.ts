@@ -161,17 +161,22 @@ import {jobPage} from './ui/job'
 import {taxPage,taxNotice,invoiceTotals,lineTax} from './ui/tax'
 import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
 import * as imports from './imports/index'
+import { mitchellFormat } from './imports/mitchell1'
+import { mitchellUpload } from './imports/mitchell1-upload'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
 const redirect=(path:string)=>new Response(null,{status:303,headers:{...headers,location:path}})
 const csv=(value:string,name:string)=>new Response(value,{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="${name}.csv"`}})
 const xlsx=(value:string,name:string)=>new Response(reportXlsx(value),{headers:{...headers,'content-type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','content-disposition':`attachment; filename="${name}.xlsx"`}})
-async function textBody(request:Request) {
- const reader=request.body?.getReader();if(!reader)return ''
+async function bytesBody(request:Request,limit=1024*1024) {
+ const reader=request.body?.getReader();if(!reader)return new Uint8Array()
  const chunks:Uint8Array[]=[];let length=0
- try {for(;;){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>1024*1024)throw new HttpError(413,'body_too_large');chunks.push(value)}}finally{await reader.cancel();reader.releaseLock()}
+ try {for(;;){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>limit)throw new HttpError(413,'body_too_large');chunks.push(value)}}finally{await reader.cancel();reader.releaseLock()}
  const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
- return new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+ return bytes
+}
+async function textBody(request:Request) {
+ return new TextDecoder('utf-8',{fatal:true}).decode(await bytesBody(request))
 }
 async function body(request:Request) {
  if(!request.headers.get('content-type')?.startsWith('application/json'))throw new HttpError(415,'json_required')
@@ -376,10 +381,15 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
     return api?json(result):page('Import journal',importJournal(result),actor,200,{section:'move-in'})
    }
    if(request.method!=='POST')throw new HttpError(405,'post_required')
+   if(path==='/app/move-in/mitchell1/preview'){
+    const input=await mitchellUpload(request,bytesBody)
+    const result=await imports.preview(env.DB,actor,input,auth.authority)
+    return page('Review move-in',importPreview(input,result),actor,200,{section:'move-in'})
+   }
    const data=api?await body(request):Object.fromEntries(await nativeForm(request))
    if(action==='resume'){const result=await imports.resume(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
    if(action==='undo') {const result=await imports.undo(env.DB,actor,String(data.id),auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
-   const input=api?data:{customers:JSON.parse(String(data.customers)),assets:JSON.parse(String(data.assets)),fingerprint:data.fingerprint}
+   const input=api||data.format===mitchellFormat?data:{customers:JSON.parse(String(data.customers)),assets:JSON.parse(String(data.assets)),fingerprint:data.fingerprint}
    if(action==='preview'){const result=await imports.preview(env.DB,actor,input,auth.authority);return api?json(result):page('Review move-in',importPreview(input,result),actor,200,{section:'move-in'})}
    if(action==='apply') {if(!api && data.confirm!=='yes')throw new HttpError(400,'confirmation_required');const result=await imports.apply(env.DB,actor,input,auth.authority);return api?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)}
    throw new HttpError(404,'not_found')

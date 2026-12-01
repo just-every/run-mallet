@@ -4,7 +4,8 @@ export type ImportActor = { id: string; name: string; role: string }
 /** Supplied by the authenticated handler; must consult the current session. */
 export type ImportAuthority = { sql: string; params: any[] }
 export type SnapshotInput = { customers: object; assets: object }
-export type ApplyInput = SnapshotInput & { fingerprint: string }
+export type MoveInInput = (SnapshotInput & { format?: undefined }) | { format: 'mitchell1-followup-csv'; csvBase64: string }
+export type ApplyInput = MoveInInput & { fingerprint: string }
 export type SourceLink = {
   assetSourceId: string; customerSourceId: string; targetId: string
   assetSourceIdentity: string; customerSourceIdentity: string

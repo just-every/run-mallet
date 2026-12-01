@@ -19,7 +19,7 @@ export function importPredicate(actor: ImportActor, authority: ImportAuthority):
   }
 }
 
-export function importContext(db: D1Database, actor: ImportActor, authority: ImportAuthority): D1ImportContext {
+export function importContext(db: D1Database, actor: ImportActor, authority: ImportAuthority, binding = { namespace, mappingVersion }): D1ImportContext {
   importPredicate(actor, authority)
   // The context exists only within each D1 transaction; concurrent imports cannot borrow an actor.
   const database=new Proxy(db,{get(target,key){
@@ -30,7 +30,7 @@ export function importContext(db: D1Database, actor: ImportActor, authority: Imp
     const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value
   }})
   return {
-    destination, namespace, mappingVersion,
+    destination, ...binding,
     // Each invocation publishes one bounded batch. Applying the same review resumes.
     batchSize: 10, maxBatches: 1,
     storage: { database, targets: assetTargets },

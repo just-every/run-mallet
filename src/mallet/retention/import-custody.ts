@@ -29,12 +29,14 @@ export async function importJournals(env:Bindings,actor:Actor,authority:Authorit
 }
 
 export async function retireProfile(env:Bindings,actor:Actor,authority:Authority,grant:Sql,snap:Snapshot,asset:Row,next:Row,queries:Sql[]){
- const originals=await importJournals(env,actor,authority,new Set([asset.id])),customerIds=new Set(originals.flatMap(j=>j.links.filter(l=>l.targetId===asset.id).map(l=>l.customerSourceId)))
+ const originals=await importJournals(env,actor,authority,new Set([asset.id]))
  const context=importContext(env.DB,actor,authority)
+ const customerIdentities=new Set(originals.flatMap(j=>j.links.filter(l=>l.targetId===asset.id).map(l=>l.customerSourceIdentity)))
+ const customerIds=new Set(originals.filter(j=>j.plan.namespace===context.namespace).flatMap(j=>j.links.filter(l=>l.targetId===asset.id).map(l=>l.customerSourceId)))
  context.authorization.predicate=()=>grant
  context.storage.targets=profiles
  context.originalErasurePolicy='withdraw-affected-artifacts'
- if(customerIds.size&&originals.some(j=>j.links.some(l=>customerIds.has(l.customerSourceId)&&l.targetId!==asset.id&&!((snap.state.records.asset??[]).some(a=>a.id===l.targetId&&a.customerAccountId===asset.customerAccountId)))))
+ if(customerIdentities.size&&originals.some(j=>j.links.some(l=>customerIdentities.has(l.customerSourceIdentity)&&l.targetId!==asset.id&&!((snap.state.records.asset??[]).some(a=>a.id===l.targetId&&a.customerAccountId===asset.customerAccountId)))))
   fail('IMPORT_CUSTOMER_SCOPE','Link every imported vehicle for this source customer to the same account before personal erasure. Media-only erasure remains available.')
  const checkpoint=await portabilityCheckpoint(env.DB)
  return retireD1ImportCustody({target:{kind:'asset',id:asset.id},related:{
