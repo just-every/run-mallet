@@ -1808,7 +1808,7 @@
       "executable": false
     },
     "src/mallet/counter.ts": {
-      "sha256": "73e482964762a7e68a01b77d3209be85db4cb3267ea03832bc18ecc8fc5c81aa",
+      "sha256": "785a67ecb0b7244de32054a4392fff6276c7178003b0df2d2cc7da6bb94073f1",
       "executable": false
     },
     "src/mallet/coverage-door.ts": {
@@ -2716,7 +2716,7 @@
       "executable": false
     },
     "src/mallet/ui/counter.ts": {
-      "sha256": "43e81213294d6d8e0f1b3861c333f9daadc70fd1fc2a7044419463699afa25a6",
+      "sha256": "0395748e9c9d4e189fe9c8f18215249fed63a06ed24d051db7f79b024ac699a5",
       "executable": false
     },
     "src/mallet/ui/coverage-follow-up.ts": {
@@ -5720,7 +5720,7 @@
       "executable": false
     },
     "tests/support/counter-journey.mjs": {
-      "sha256": "67ba7327e46f56b314be02c784137e308ce8b6d27740827c0e46589aab138948",
+      "sha256": "796cdd81cc620bc817161dcd94a84337c09b45cf49c6b0e76aeb0d47adc7c91a",
       "executable": false
     },
     "tests/support/coverage-follow-up-journey.mjs": {

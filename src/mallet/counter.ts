@@ -28,7 +28,8 @@ function pricedCart(s:State,drawer:Row,cart:unknown){
  for(const raw of cart){
   const entry=object(raw,'cart line'),item=scan(s,'stockItem',entry.barcode)
   const code=text(entry.lot??'','lot reference or serial',200,true).toLowerCase()
-  const matching=code?lots.filter(lot=>lot.itemId===item.id&&[lot.reference,lot.serial,lot.supplierLot].some(value=>value?.toLowerCase()===code)):[]
+  const exact=code&&lots.find(lot=>lot.itemId===item.id&&lot.id===code)
+  const matching=exact?[exact]:code?lots.filter(lot=>lot.itemId===item.id&&[lot.reference,lot.serial,lot.supplierLot].some(value=>value?.toLowerCase()===code)):[]
   if(code&&matching.length!==1)fail('COUNTER_LOT','Choose one available lot using its receiving reference or serial.')
   const lot=matching[0],id=lot?item.id+':'+lot.id:item.id
   const added=amount(entry.quantity),quantityMilli=added+(quantities.get(id)?.quantityMilli??0)
@@ -54,7 +55,7 @@ function pricedCart(s:State,drawer:Row,cart:unknown){
   const stock=lot&&{itemId:item.id,lotId:lot.id,reference:lot.reference,serial:lot.serial,supplierLot:lot.supplierLot}
   return {...line,sku:item.sku,barcode:item.barcode,...(stock?{stock}:{})}
  })
- return {lines:priced,totals:totals(priced),cart:priced.map(line=>({barcode:line.barcode,quantity:line.quantity,...(line.stock?{lot:line.stock.reference}:{})}))}
+ return {lines:priced,totals:totals(priced),cart:priced.map(line=>({barcode:line.barcode,quantity:line.quantity,...(line.stock?{lot:line.stock.lotId}:{})}))}
 }
 
 export function saleQuote(s:State,drawer:Row,cart:unknown){

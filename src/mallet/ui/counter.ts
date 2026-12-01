@@ -107,7 +107,7 @@ function checkout(s:State,actor:Actor,drawer:Row,params:URLSearchParams){
   }
  }
  const lots=counterLots(s,drawer.binId)
- const options=lots.map(l=>`<option value="${e(l.reference)}">${e(l.catalog.sku+lotLabel({serial:l.serial,supplierLot:l.supplierLot}))}</option>`).join('')
+ const options=lots.map(l=>`<option value="${e(l.serial||l.id)}">${e(l.catalog.sku+lotLabel({serial:l.serial,supplierLot:l.supplierLot})+' · '+l.reference)}</option>`).join('')
  const add=notice+get(root,hidden('cart',JSON.stringify(quote?.cart??cart))+
   field('Scan part barcode','barcode','text',notice?barcode??'':'','required autofocus maxlength="100" autocomplete="off"')+
   quantity('Quantity','quantity',notice?scanQuantity:1,'required')+
