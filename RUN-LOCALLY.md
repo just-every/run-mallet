@@ -34,6 +34,7 @@ with exit 3 and a message naming the field.
   activity. Set `--idle-timeout SECONDS` or `RER_SERVER_IDLE_SECONDS=N` to change
   it.
 - **Stopping.** `rer dev --stop` stops the server, and any launch still preparing.
+- **Linux containers.** If first launch fails after preparing the owner and the container leaves stopped children unreaped, retry with `tini -s -- rer dev --foreground` when Tini is available. This resumes the existing checkout and keeps the reaper attached to the launcher.
 - **The run site.** A seed that declares a run site also prints `RER_SITE URL`
   after the ready lines: its static marketing homepage, `/run` and docs, built
   from edition identity and served on the first free port above the app's. The
