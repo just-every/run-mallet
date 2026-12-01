@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1341,15 +1341,15 @@ Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-1, D-2, D-3
 
 #### HARDWARE-001 — Labels receipts and scanners
 
-Core · target · **missing** · Rules D-1, D-2, D-3 · Register R-5
+Core · target · **partial** · Rules D-1, D-2, D-3 · Register R-5
 
 **Requirement.** Print repair/part/barcode labels on supported DYMO and Zebra devices and customer receipts on Star printers, with declared US paper/label sizes; USB barcode scanners select the intended asset/SKU and reprints are marked without duplicating stock.
 
 **Acceptance.**
 1. Through the declared printer and scanner transport fixture print and scan a repair label on DYMO and Zebra, print a Star receipt, disconnect a printer and recover the pending print without new receiving events.
 
-**Evidence.** None.
-**Gap.** No printer/scanner adapters, job queue, hardware setup or receipt/label formats.
+**Evidence.** `tests/counter-print-browser.mjs`; `tests/mallet.test.mjs`. Browser printer and keyboard scanner fixtures cover DYMO 2⅛ × 1 in and Zebra 2 × 1 in Code 128 labels, a Star 80 mm handover receipt layout, exact repair and SKU lookup, and a retained failed attempt retried as a marked reprint without stock movement.
+**Gap.** Printing uses the operating system’s printer dialog and staff record the observed outcome. Direct device status and the physical DYMO, Zebra and Star counter pass under R-5 remain unverified.
 
 #### CAL-001 — Google Calendar scheduling
 
