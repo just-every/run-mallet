@@ -1,7 +1,7 @@
 import {choice,integer,bump,event,expectVersion,fail,find,put,rows,text,who,type Handler} from '../model'
 import {instant} from '../workshop'
 import {period} from './technicians'
-import {shopTimeZone} from '../promise-zone'
+import {promiseZoneSettings,shopTimeZone} from '../promise-zone'
 import {currentShopWeek,shopWeek} from './shop-week'
 export const filterCommands=['reportFilter.save','reportFilter.archive','reportFilter.schedule','reportDelivery.claim','reportDelivery.outcome']
 export const reportFilters:Handler=(c,command,p)=>{
@@ -34,7 +34,7 @@ export const reportFilters:Handler=(c,command,p)=>{
   const everyDays=timeZone?7:integer(p.active?p.everyDays:row.schedule?.everyDays,'delivery interval in days',1,365)
   const nextAt=p.active&&timeZone?new Date(shopWeek(currentShopWeek(c.now,timeZone),timeZone).endMs).toISOString():instant(p.active?p.nextAt:row.schedule?.nextAt,'next scheduled UTC time')
   if(p.active&&(p.consent!==true||!Number.isFinite(Date.parse(nextAt))||nextAt<=c.now))fail('REPORT_CONSENT','Consent to a future schedule explicitly.')
-  const schedule={active:p.active,everyDays,nextAt,to:text(p.to,'native owner email',320),evidence:text(p.evidence,'explicit report email consent',2000),at:c.now,by:who(c),...(timeZone?{timeZone}:{})}
+  const schedule={active:p.active,everyDays,nextAt,to:text(p.to,'native owner email',320),evidence:text(p.evidence,'explicit report email consent',2000),at:c.now,by:who(c),...(timeZone?{timeZone,timeZoneVersion:promiseZoneSettings(c.s)?.version??0}:{})}
   const next=bump(c.s,'reportFilter',row,{schedule,scheduleHistory:[...(row.scheduleHistory??[]),schedule]});event(c,command,null,row.id,{});return next
  }
  if(command==='reportFilter.archive'){

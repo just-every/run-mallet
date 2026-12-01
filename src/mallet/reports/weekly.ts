@@ -5,12 +5,13 @@ import {currentShopWeek,shiftShopDay,shopWeek} from './shop-week'
 import {ratio,technicianReport} from './technicians'
 import {promiseComparison} from './turnaround'
 
-export function completedShopWeek(s:State,params:URLSearchParams,now:string) {
- for(const key of params.keys())if(key!=='week'||params.getAll(key).length!==1)fail('INPUT','Choose one shop week.',null,400)
+export function weeklyReportSelection(s:State,params:URLSearchParams,now:string) {
+ for(const key of params.keys())if(!['week','format'].includes(key)||params.getAll(key).length!==1)fail('INPUT','Choose one shop week and report format.',null,400)
+ if(params.has('format')&&params.get('format')!=='csv')fail('INPUT','The supported weekly download format is CSV.',null,400)
  const timeZone=shopTimeZone(s),current=currentShopWeek(now,timeZone)
  const week=shopWeek(params.get('week')??shiftShopDay(current,-7),timeZone)
  if(week.from>=current)fail('INPUT','Choose a completed shop week.',null,400)
- return week
+ return {week,download:params.get('format')==='csv'}
 }
 
 type Hours={soldMilliHours:number,billableMs:number,jobMs:number}

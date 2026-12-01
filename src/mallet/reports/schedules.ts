@@ -17,7 +17,8 @@ const validGrant=`FROM mallet_report_schedules r JOIN oa_operators o ON o.id=r.o
  WHERE o.status='active' AND o.role='owner' AND o.version=r.owner_version AND o.email=r.email AND json_extract(f.value,'$.archived')=0
  AND json_extract(f.value,'$.ownerId')=r.owner_id AND json_extract(f.value,'$.schedule.active')=1 AND json_extract(f.value,'$.schedule.at')=r.consent_at`
 const currentZone=`COALESCE((SELECT json_extract(value,'$.timeZone') FROM mallet_records WHERE kind='promiseSettings'), '${DEFAULT_SHOP_ZONE}')`
-const matchingZone=`(json_extract(f.value,'$.report')<>'weekly' OR json_extract(f.value,'$.schedule.timeZone')=${currentZone})`
+const currentZoneVersion="COALESCE((SELECT revision FROM mallet_records WHERE kind='promiseSettings'), 0)"
+const matchingZone=`(json_extract(f.value,'$.report')<>'weekly' OR (json_extract(f.value,'$.schedule.timeZone')=${currentZone} AND json_extract(f.value,'$.schedule.timeZoneVersion')=${currentZoneVersion}))`
 
 export async function configureReportSchedule(env:Bindings,actor:Actor,authority:Authority,input:any){
  if(actor.role!=='owner')fail('FORBIDDEN','Only the current owner may schedule a report to their own native email.',null,403)
@@ -33,7 +34,7 @@ export async function configureReportSchedule(env:Bindings,actor:Actor,authority
 /** One durable claim per occurrence; an uncertain or failed handoff disables future authority. */
 export async function runReportSchedules(env:Bindings,scheduledTime:number){
  const now=new Date(scheduledTime).toISOString(),mail=operatorMail(env);if(!mail)return
- const due=(await env.DB.prepare(`SELECT r.* ${validGrant} AND r.due_at<=? ORDER BY r.due_at LIMIT 20`).bind(now).all<{filter_id:string,owner_id:string,email:string,due_at:string,every_days:number,consent_at:string}>()).results
+ const due=(await env.DB.prepare(`SELECT r.* ${validGrant} AND ${matchingZone} AND r.due_at<=? ORDER BY r.due_at LIMIT 20`).bind(now).all<{filter_id:string,owner_id:string,email:string,due_at:string,every_days:number,consent_at:string}>()).results
  for(const schedule of due){
   const s=await load(env.DB),filter=rows(s,'reportFilter').find(r=>r.id===schedule.filter_id)
   if(!filter||filter.archived||filter.ownerId!==schedule.owner_id)continue
@@ -44,10 +45,10 @@ export async function runReportSchedules(env:Bindings,scheduledTime:number){
   const advance=(nextAt:string)=>env.DB.prepare('UPDATE mallet_report_schedules SET due_at=? WHERE filter_id=? AND consent_at=? AND due_at=?').bind(nextAt,...grantParams,schedule.due_at).run()
   const actor={id:schedule.owner_id,name:filter.by.name,role:'owner'} as const
   const weekly=filter.report==='weekly'
-  let content:string,message:{subject:string,html:string,text:string},weekFrom:string|undefined,nextAt:string
+  let content:string|undefined,message:{subject:string,html:string,text:string},weekFrom:string|undefined,nextAt:string
   if(weekly){
    const timeZone=filter.schedule.timeZone
-   if(timeZone!==shopTimeZone(s)){await disable();continue}
+   if(timeZone!==shopTimeZone(s))continue
    const nextWeek=currentShopWeek(schedule.due_at,timeZone)
    weekFrom=shiftShopDay(nextWeek,-7)
    nextAt=new Date(shopWeek(nextWeek,timeZone).endMs).toISOString()
@@ -62,8 +63,9 @@ export async function runReportSchedules(env:Bindings,scheduledTime:number){
    const origin=runtimeBindings(env).AUTH_ORIGIN
    const people=(await env.DB.prepare("SELECT id,display_name AS name FROM oa_operators WHERE status IN ('active','invited')").all<{id:string,name:string}>()).results
    const report=weeklyShopReport(s,actor,shopWeek(weekFrom,timeZone),now,Object.fromEntries(people.map(person=>[person.id,person.name])))
-   content=weeklyShopCsv(report,origin)
-   message=weeklyShopEmail(report,origin)
+   const attachCsv=env.MAIL_PROVIDER!=='rer'
+   if(attachCsv)content=weeklyShopCsv(report,origin)
+   message=weeklyShopEmail(report,origin,attachCsv)
   }else{
    const p=period(filter.from,filter.to,now)
    content=filter.report==='technicians'?technicianCsv(technicianReport(s,actor,p,now)):turnaroundCsv(turnaroundReport(s,p,now))
@@ -71,12 +73,13 @@ export async function runReportSchedules(env:Bindings,scheduledTime:number){
    nextAt=new Date(scheduledTime+schedule.every_days*86400000).toISOString()
   }
   let claim:any
-  try{claim=await execute(env.DB,scheduler,'reportDelivery.claim',{filterId:filter.id,dueAt:schedule.due_at,weekFrom,to:schedule.email,contentHash:createHash('sha256').update(content).digest('hex'),consentAt:schedule.consent_at},{sql,params},now)}catch{continue}
+  try{claim=await execute(env.DB,scheduler,'reportDelivery.claim',{filterId:filter.id,dueAt:schedule.due_at,weekFrom,to:schedule.email,contentHash:createHash('sha256').update(content??message.text).digest('hex'),consentAt:schedule.consent_at},{sql,params},now)}catch{continue}
   if(!weekly)await advance(nextAt)
   const allowed=await env.DB.prepare(`SELECT 1 AS ok ${grant}`).bind(...grantParams).first()
   let outcome:any={status:'failed',provider:'permission-revoked'}
   const filename=weekly?`mallet-weekly-${weekFrom}.csv`:`mallet-${filter.report}.csv`
-  if(allowed)try{outcome=await mail.send({deliveryId:claim.id,from:String(env.MAIL_FROM??''),to:[schedule.email],...message,attachments:[{filename,contentType:'text/csv',content:new TextEncoder().encode(content)}],headers:{}})}catch{outcome={status:'uncertain',provider:'mail'}}
+  const attachments=content===undefined?{}:{attachments:[{filename,contentType:'text/csv',content:new TextEncoder().encode(content)}]}
+  if(allowed)try{outcome=await mail.send({deliveryId:claim.id,from:String(env.MAIL_FROM??''),to:[schedule.email],...message,...attachments,headers:{}})}catch{outcome={status:'uncertain',provider:'mail'}}
   const status=['accepted','development'].includes(outcome.status)?outcome.status:outcome.status==='uncertain'?'uncertain':'failed'
   await execute(env.DB,scheduler,'reportDelivery.outcome',{deliveryId:claim.id,status,provider:outcome.provider??'mail'},undefined,now)
   if(!['accepted','development'].includes(status))await disable()

@@ -6,7 +6,8 @@ Open **Repair orders → Weekly shop report** as the owner, or use
 `GET /api/mallet/reports/weekly?week=2026-10-26` for the JSON dataset. `week`
 selects the Monday of a completed shop-local week. With no date, the report
 opens the most recently completed week. The sales and car-count rules follow
-the [sales report](sales-report.md). The pickup rate counts completed repairs
+the [sales report](sales-report.md). Choose **Download weekly CSV** or add
+`format=csv` to the request to download the selected week. The pickup rate counts completed repairs
 included in car count that had a promise in force at completion. A repair
 completed at or before its promise counts as on time. Technician sold hours
 use the time of customer authorization. Billable and total clocked job time
@@ -16,11 +17,13 @@ Each component links to the contributing repair orders.
 Enable weekly email on that page after fresh confirmation. The first eligible
 send follows the close of the week in which the owner consented. A delayed
 tick keeps the original week boundaries and each week can be claimed once.
-The email includes the summary, a link to the signed-in report and a CSV with
-absolute repair-order links. The page shows the last attempt and outcome and
-lets the owner turn off email. A shop time zone change requires fresh consent
-for the weekly schedule. The report uses retained workshop data as of the read
-or email attempt, so later credits and approved edits can change past totals.
+The email includes the summary and a link to the signed-in report. The CSV
+includes absolute repair-order links. RER managed mail links to the owner-only
+CSV download. Resend, SendGrid and Cloudflare Email Sending attach the CSV.
+The page shows the last attempt and outcome and lets the owner turn off email.
+Saving the shop time zone again requires fresh weekly consent. The report uses
+retained workshop data as of the read or email attempt, so later credits and
+approved edits can change past totals.
 
 ## Fixed-date datasets
 

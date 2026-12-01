@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {archive,assetInput,authorise,booking,installation,restore} from '../harness.mjs'
+import {archive,assetInput,authorise,booking,installation,restore,run} from '../harness.mjs'
 import {shopSetup} from './diagnosis-journey.mjs'
 import {qualityReady} from './quality-ready.mjs'
 import {csvRecords} from './report-csv.mjs'
@@ -7,9 +7,23 @@ import {localHttps} from './local-https.mjs'
 import {totpCode} from './second-factor.mjs'
 
 const page='/app/reports/weekly',api='/api/mallet/reports/weekly'
-export const weeklyReportClock='2026-10-25T20:00:00Z'
+const relayUrl='https://managed-mail.example.test/send'
 
-export async function weeklyReportJourney(harness){
+export function weeklyReportJourney(){
+ const relayMessages=[]
+ return run(h=>checkWeeklyReport(h,relayMessages),{
+  clock:'2026-10-25T20:00:00Z',secureNetwork:true,
+  outboundService:async request=>{
+   assert.equal(request.url,relayUrl)
+   assert.equal(request.method,'POST')
+   const message=await request.json()
+   relayMessages.push(message)
+   return relayMessages.length===1?Response.json({messageId:'<weekly@example.test>'},{status:202}):new Response(null,{status:503})
+  }
+ })
+}
+
+async function checkWeeklyReport(harness,relayMessages){
  let ownerSession=harness.owner
  const call=(path,body,options)=>harness.api(path,body,{as:ownerSession,...options})
  const h={...harness,get mf(){return harness.mf},get owner(){return ownerSession},api:call,
@@ -151,13 +165,55 @@ export async function weeklyReportJourney(harness){
  const backup=await archive(h),restored=await installation({clock:'2026-11-09T05:00:00Z'})
  try{
   await restore(restored,backup)
+  const readReportHistory=async h=>(await (await h.mf.getD1Database('DB')).prepare("SELECT kind,id,revision,value FROM mallet_records WHERE kind IN ('reportFilter','reportDelivery') ORDER BY kind,id").all()).results
+  assert.deepEqual(await readReportHistory(restored),await readReportHistory(h),'Restore preserves exact schedule and delivery evidence')
   await restored.cron('2026-11-16T05:00:00Z')
   assert.equal(restored.messages.length,0,'Archived weekly consent does not grant delivery authority')
   assert.deepEqual((await restored.api(api)).sales,second.sales)
  }finally{await restored.close()}
- const disabled=await form({command:'reportFilter.schedule',filterId:schedule.id,version:String(schedule.version),evidence:'Owner turns weekly email off.'})
+
+ const scheduleForm=(state,fields)=>form({command:'reportFilter.schedule',report:'weekly',filterId:state.id,version:String(state.version),evidence:consent.evidence,...fields})
+ const activate=state=>scheduleForm(state,{active:'yes',consent:'yes'})
+ const getSchedule=async()=>(await h.state()).records.reportFilter.find(f=>f.report==='weekly')
+ const disabled=await scheduleForm(schedule,{evidence:'Owner turns weekly email off.'})
  assert.equal(disabled.headers.get('location'),page)
- await h.cron('2026-11-16T05:00:00Z')
- assert.equal(emails().length,2)
  assert.match(await (await h.request(page)).text(),/Enable weekly email/)
+ const reenabled=await activate(await getSchedule())
+ assert.equal(reenabled.status,303)
+ const zoneVersion=(await h.state()).records.promiseSettings?.[0]?.version??0
+ const zone=await h.command('promise.timeZone',{timeZone:'America/Chicago',reason:'Review the weekly reporting boundary',settingsVersion:zoneVersion})
+ await h.command('promise.timeZone',{timeZone:'America/New_York',reason:'Restore the original shop time zone',settingsVersion:zone.version})
+ await h.cron('2026-11-16T05:00:00Z')
+ assert.equal(emails().length,2,'Returning to the old zone cannot reactivate the old consent')
+ assert.match(await (await h.request(page)).text(),/Enable weekly email/)
+
+ await advanceClock('2026-11-16T05:05:00Z')
+ await h.configure({MAIL_PROVIDER:'rer',MAIL_RELAY_URL:relayUrl})
+ assert.equal((await activate(await getSchedule())).status,303)
+ const managed=await book(4,owner.id,'2026-11-16T07:00:00Z','2026-11-16T09:00:00Z')
+ await finish(managed,await quote(managed,1,8500),ownerTech)
+ await advanceClock('2026-11-23T05:00:00Z')
+ await h.cron('2026-11-23T05:00:00Z')
+ await h.cron('2026-11-23T05:15:00Z')
+ assert.equal(relayMessages.length,1)
+ const [managedEmail]=relayMessages
+ const download=page+'?week=2026-11-16&format=csv'
+ assert.equal(managedEmail.to,'owner@example.test')
+ assert.equal(managedEmail.attachments,undefined)
+ assert.ok(managedEmail.text.includes(h.origin+download))
+ assert.match(managedEmail.text,/Net sales: \$85\.00/)
+ const attachment=await navigate(download)
+ assert.equal(attachment.status,200)
+ assert.equal(attachment.headers.get('content-disposition'),'attachment; filename="mallet-weekly-2026-11-16.csv"')
+ assert.ok(csvRecords(await attachment.text()).some(row=>row.JobURL===h.origin+'/app/jobs/'+managed.id))
+ assert.equal((await navigate(download,navigation,tech.cookie)).status,403)
+ assert.equal(new URL((await navigate(download,navigation,'')).headers.get('location'),h.origin).searchParams.get('returnTo'),download)
+
+ await h.cron('2026-11-30T05:00:00Z')
+ await h.cron('2026-11-30T05:15:00Z')
+ await h.cron('2026-12-07T05:00:00Z')
+ assert.equal(relayMessages.length,2,'An uncertain relay response disables the schedule without retry or later mail')
+ const afterFailure=await (await h.request(page)).text()
+ assert.match(afterFailure,/Uncertain handoff; future delivery disabled/)
+ assert.match(afterFailure,/Enable weekly email/)
 }

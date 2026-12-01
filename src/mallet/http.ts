@@ -106,10 +106,10 @@ import {inventoryPage,countPage,inventoryFormInput} from './ui/inventory'
 import {stockReport} from './inventory'
 import {subletFormInput} from './ui/sublet'
 import {configureReportSchedule,reportFilterView} from './reports/schedules'
-import {completedShopWeek,weeklyShopReport} from './reports/weekly'
+import {weeklyReportSelection,weeklyShopReport} from './reports/weekly'
 import {weeklyShopReportPage} from './ui/weekly-report'
 import {reportXlsx} from './reports/xlsx'
-import {reportFormat,technicianCsv,turnaroundCsv} from './reports/csv'
+import {reportFormat,technicianCsv,turnaroundCsv,weeklyShopCsv} from './reports/csv'
 import {turnaroundPage} from './ui/turnaround'
 import {turnaroundReport} from './reports/turnaround'
 import {rateProfilePanel} from './ui/rate-profiles'
@@ -570,10 +570,12 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    return path.startsWith('/api/')?json(report):page('Repair profitability',profitabilityPage(report,names),actor,200,frame('jobs'))
   }
   if(path==='/api/mallet/reports/weekly'||path==='/app/reports/weekly') {
+   if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
    if(actor.role!=='owner')throw new HttpError(403,'owner_required')
-   const now=new Date().toISOString(),week=completedShopWeek(state,url.searchParams,now)
+   const now=new Date().toISOString(),{week,download}=weeklyReportSelection(state,url.searchParams,now)
    const report=weeklyShopReport(state,actor,week,now,(await operators(env.DB)).names)
    if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'owner_required')
+   if(download)return csv(weeklyShopCsv(report,env.AUTH_ORIGIN),'mallet-weekly-'+week.from)
    if(path.startsWith('/api/'))return json(report)
    const [schedule]=await reportFilterView(env,actor,rows(state,'reportFilter').filter(f=>f.report==='weekly'))
    return page('Weekly shop report',weeklyShopReportPage(report,schedule),actor,200,frame('jobs'))
