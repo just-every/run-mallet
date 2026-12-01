@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "34475b6709a16522c2bb9239c2df8f5bbdb209e12045f82737a4f663f0210ef6",
+      "sha256": "69570ff72184c753e415d13e8a6102c40d09bbd54a8f6f4866b49da8d6d653cc",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5b9106adf82c0c41c7150ad397b94d1d11261214b0f2994bd684cb32ec4104e",
+      "sha256": "5e74590387e07dcb008fa3a15874fb39d5dcdfcf9573ec0f1c99baa4bf35a0b6",
       "executable": false
     },
     "deploy-demo.json": {
@@ -1880,7 +1880,7 @@
       "executable": false
     },
     "src/mallet/diagnostics.ts": {
-      "sha256": "949b196b8840d54b37e75c7fc7f75f7c77b542dea3492fc36d422b2012a2c77d",
+      "sha256": "9e42564d83b0d74e27b04683a350395a10176c8b6ac947e8f99da7505ac35f8a",
       "executable": false
     },
     "src/mallet/drawer.ts": {
@@ -1964,7 +1964,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "f3977d5b4a07e477c0c366ef82729e107d383228bf66f93410f7f6216bafcff0",
+      "sha256": "830edc18686a24b5cb51bddc5895f53eb548d1befdd50b6c310689d76fa3302a",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2432,7 +2432,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-records.mjs": {
-      "sha256": "a445aeca07e522b6e2b8653a6e3d712e241eb1b816cc66d4bee186b2e2c3764f",
+      "sha256": "a5bcf4163c5da74deff6e8473efe8a5b954d6f2e8851816e9507d581038944f3",
       "executable": false
     },
     "src/mallet/restore/validate-reviews.mjs": {
@@ -2796,7 +2796,7 @@
       "executable": false
     },
     "src/mallet/ui/diagnostics.ts": {
-      "sha256": "992023412aa69bb400a07150b8a3362cd5ef93aeb3e1595338bfc43955e32e3e",
+      "sha256": "77be39c05ebb2320da1ab2633b69fc698f28031e7b162ab3c39a2ed88e4c3686",
       "executable": false
     },
     "src/mallet/ui/enterprise.ts": {
@@ -2904,7 +2904,7 @@
       "executable": false
     },
     "src/mallet/ui/repair.ts": {
-      "sha256": "7c2b63b142e76c7cf60c5435431f3700d7902d4f72565ae08b8f6bf96a509377",
+      "sha256": "a7b38b424df60d80ed7b9e0a62188d2b8604838929d8c447c8fb61dd688443b3",
       "executable": false
     },
     "src/mallet/ui/replenishment.ts": {
@@ -5491,6 +5491,10 @@
       "sha256": "f63b774c33f223d3a01e92add80da7f7fd1435f5924416d7332973f72f3eace3",
       "executable": false
     },
+    "tests/fixtures/nhtsa-recalls.json": {
+      "sha256": "dedc54238cda783a00fff9ef62f7f163278898a95851722e84396ff8bd34fcbf",
+      "executable": false
+    },
     "tests/fixtures/repairshopr/assets.json": {
       "sha256": "7d4f0fc95e354a4ee8d53a36f893324441df1adc45e2bc90a73a1b0594ef25e3",
       "executable": false
@@ -5564,7 +5568,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "a9eeb0bfd421497684fa987ed2e21612096e9551b06fb1ee88bede219cbcb6aa",
+      "sha256": "fd43281980efd026e8fe0a43c4cd536e09a97fdc298c31fa88e07bf37da509b6",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5973,6 +5977,10 @@
     },
     "tests/support/real-pier.mjs": {
       "sha256": "f9e00c82e6728ad2211260121306f55a0ead3d70eb56098bc2d542d5307bf51d",
+      "executable": false
+    },
+    "tests/support/recall-journey.mjs": {
+      "sha256": "c8131f06837d67063771fd17bc35a472bd3feb11523d460b8bfc8383aac53bc6",
       "executable": false
     },
     "tests/support/receivables-journey.mjs": {

@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 24 | 81 | 47 | 152 |
+| Core | 24 | 82 | 46 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 24 | 94 | 52 | 170 |
+| Full target | 24 | 95 | 51 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -375,15 +375,16 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001, BASE-DATA-0
 
 #### DIAG-003 — OEM service information and recall context
 
-Core · target · **missing** · Rules D-1, D-2, D-3 · Register R-6
+Core · target · **partial** · Rules D-1, D-2, D-3 · Register R-6
 
-**Requirement.** Open licensed OEM repair procedures, fluid specifications, technical service bulletins, recall references and maintenance schedules matched to VIN/engine through MOTOR, ALLDATA and ProDemand; show provenance and licensing restrictions. Recall completion requires an authorized repair record.
+**Requirement.** Open licensed OEM repair procedures, fluid specifications, technical service bulletins, recall references and maintenance schedules matched to VIN/engine through MOTOR, ALLDATA and ProDemand; show provenance and licensing restrictions. Recall completion requires an authorized repair record. On a vehicle repair order, staff can search the public NHTSA recall feed by model year, make and model. Label results as model-level matches and retain the selected campaign and source on the repair order.
 
 **Acceptance.**
 1. Look up the same VIN in each licensed connector, attach a cited procedure/TSB and recall reference to a job, and refuse a mismatched engine or expired entitlement.
+2. Look up possible recalls on a vehicle repair order and attach one selected NHTSA campaign. Reload the order and verify the campaign and its source. A successful search with zero results is distinguishable from a failed lookup.
 
-**Evidence.** None.
-**Gap.** No automotive technical-data, TSB, recall or maintenance-schedule integration.
+**Evidence.** `tests/mallet.test.mjs` — DIAG-003; `tests/support/recall-journey.mjs`
+**Gap.** The public NHTSA search and saved model-level campaign references are fixture-tested. Licensed VIN/engine matching, technical data and recall completion remain open.
 
 ### Estimates and customer authorization
 

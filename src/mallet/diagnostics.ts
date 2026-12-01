@@ -1,8 +1,10 @@
 import {onCrew} from './collaboration'
-import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type Row} from './model'
+import {assetType} from './asset-types'
+import type {Authority} from './auth'
+import {bump,event,expectVersion,fail,find,integer,load,put,rows,text,who,type Actor,type Context,type Handler,type Row} from './model'
 import {openJob} from './workshop'
-export const diagnosisCommands=['diagnosis.record','diagnosis.share','diagnosisLink.create','diagnosisLink.revoke'] as const
-export const diagnosisMemberCommands=['diagnosis.record'] as const
+export const diagnosisCommands=['diagnosis.record','diagnosis.share','diagnosisLink.create','diagnosisLink.revoke','diagnosis.recallAttach'] as const
+export const diagnosisMemberCommands=['diagnosis.record','diagnosis.recallAttach'] as const
 export const LINK_DAYS={min:1,max:31,default:7}
 const DTC=/^[PBCU][0-3][0-9A-F]{3}$/
 const optional=(v:unknown,label:string,max:number)=>text(v,label,max,true)
@@ -17,10 +19,76 @@ function content(p:any) {
  return {complaint:text(p.complaint,'complaint',2000),cause:optional(p.cause,'cause',2000),correction:optional(p.correction,'correction',2000),dtcs,measurements,testMethod:optional(p.testMethod,'test method',2000),attachments:list(p.attachments,'Attachments',10),staffNote:optional(p.staffNote,'staff-only note',4000),customerExplanation:optional(p.customerExplanation,'customer explanation',4000)}
 }
 const manager=(role:string)=>['owner','admin'].includes(role)
+
+export const recallYearMin=1900
+export const recallYearMax=()=>new Date().getUTCFullYear()+2
+export type RecallSearch={modelYear:number;make:string;model:string}
+type RecallCampaign={number:string;component:string;summary:string}
+export type RecallLookup={jobId:string;version:number;search:RecallSearch;source:{provider:'NHTSA';url:string;retrievedAt:string};campaigns:RecallCampaign[]}
+const campaignNumber=/^[A-Z0-9]{1,24}$/
+
+export function canReadRecalls(job:Row,actor:Actor) {
+ return assetType(job.asset??{})==='vehicle'&&(manager(actor.role)||actor.role==='member'&&onCrew(job,actor.id))
+}
+function recallJob(c:Context,p:any) {
+ const job=find(c.s,'job',p.jobId)
+ if(!canReadRecalls(job,c.actor))fail('FORBIDDEN','Vehicle recall lookup is available to the owner, service advisors and this repair’s crew.',null,403)
+ return openJob(c,p)
+}
+export function recallSourceUrl(search:RecallSearch) {
+ const {make,model,modelYear}=search
+ return 'https://api.nhtsa.gov/recalls/recallsByVehicle?'+new URLSearchParams({make,model,modelYear:String(modelYear)})
+}
+async function fetchRecalls(url:string):Promise<RecallCampaign[]> {
+ try {
+  const response=await fetch(url,{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)})
+  if(!response.ok&&response.status!==400)throw Error('NHTSA response status')
+  const data=await response.json() as {Count?:unknown;Message?:unknown;results?:unknown}
+  if(!Array.isArray(data?.results)||data.Count!==data.results.length)throw Error('NHTSA response format')
+  // The feed also returns HTTP 400 with this success message for zero matches.
+  if(response.status===400&&!(data.Count===0&&data.Message==='Results returned successfully'))throw Error('NHTSA rejected the query')
+  const campaigns=new Map<string,RecallCampaign>()
+  for(const record of data.results){
+   const number=text(record?.NHTSACampaignNumber,'NHTSA campaign number',24).toUpperCase()
+   if(!campaignNumber.test(number))throw Error('NHTSA campaign number')
+   if(!campaigns.has(number))campaigns.set(number,{number,component:optional(record.Component,'NHTSA component',500),summary:optional(record.Summary,'NHTSA summary',8000)})
+  }
+  return [...campaigns.values()]
+ }catch{
+  fail('RECALL_LOOKUP_FAILED','The NHTSA recall lookup failed. Try again in a moment.',null,502)
+ }
+}
+export async function lookupRecalls(db:D1Database,actor:Actor,authority:Authority,p:any):Promise<RecallLookup> {
+ async function currentJob(){
+  if(!await db.prepare(`SELECT 1 AS ok WHERE (${authority.sql})`).bind(...authority.params).first())fail('FORBIDDEN','A current staff session is required.',null,403)
+  return recallJob({s:await load(db),actor,now:new Date().toISOString()},p)
+ }
+ const job=await currentJob()
+ const search={modelYear:integer(p.modelYear,'model year',recallYearMin,recallYearMax()),make:text(p.make,'make',100),model:text(p.model,'model',100)}
+ const url=recallSourceUrl(search),campaigns=await fetchRecalls(url)
+ await currentJob()
+ return {jobId:job.id,version:job.version,search,source:{provider:'NHTSA',url,retrievedAt:new Date().toISOString()},campaigns}
+}
+export async function recallReferenceInput(db:D1Database,actor:Actor,authority:Authority,p:any) {
+ const number=text(p.campaignNumber,'NHTSA campaign number',24).toUpperCase()
+ if(!campaignNumber.test(number))fail('INPUT','Enter a valid NHTSA campaign number.',null,400)
+ const {jobId,version,search,source,campaigns}=await lookupRecalls(db,actor,authority,p)
+ const campaign=campaigns.find(c=>c.number===number)
+ if(!campaign)fail('RECALL_NOT_FOUND','That campaign was not returned by NHTSA for this search. Look up recalls again.',null,404)
+ return {jobId,version,search,source,campaign}
+}
+
 // Diagnostic records append revisions; sharing names one exact revision and only an owner or advisor may share.
 export const diagnostics:Handler=(c,command,p)=>{
  if(!(diagnosisCommands as readonly string[]).includes(command))return
  if(c.actor.role==='agent')fail('FORBIDDEN','Diagnostics require a native staff session.',null,403)
+ if(command==='diagnosis.recallAttach'){
+  const job=recallJob(c,p)
+  const existing=rows(c.s,'recallReference').find(r=>r.jobId===job.id&&r.campaign.number===p.campaign.number)
+  if(existing)return existing
+  const row=put(c.s,'recallReference',{jobId:job.id,search:p.search,source:p.source,campaign:p.campaign,by:who(c),at:c.now})
+  event(c,command,job.id,row.id,{campaignNumber:p.campaign.number});return row
+ }
  if(command==='diagnosis.record') {
   const job=openJob(c,p)
   if(!manager(c.actor.role)&&!onCrew(job,c.actor.id))fail('FORBIDDEN','Only this repair’s assigned technician, the owner or a service advisor may record diagnostics.',null,403)
