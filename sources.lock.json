@@ -1828,7 +1828,7 @@
       "executable": false
     },
     "src/mallet/declined-customer-door.ts": {
-      "sha256": "fd4237a8c3940aa9b985ecfefd9a6557430ec0a8e220c3e38a3127a4eb86cb99",
+      "sha256": "bc0bb4d911da365a9606120a52dac545a529fa2186702ef422dd56e769fbe162",
       "executable": false
     },
     "src/mallet/declined-outreach.ts": {
@@ -5712,7 +5712,7 @@
       "executable": false
     },
     "tests/support/declined-mileage-journey.mjs": {
-      "sha256": "5a7a6cd3a17ea75e361b9a5ed0df5b50cd32c4d85744b6a6bde6a5c5bbd1a201",
+      "sha256": "4b56bfc5b1d7b03a933771209a7b1206d65e147bfc442a92b589d5fad368fbde",
       "executable": false
     },
     "tests/support/declined-outreach-journey.mjs": {

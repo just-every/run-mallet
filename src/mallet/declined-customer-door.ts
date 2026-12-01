@@ -70,7 +70,8 @@ export async function createDeclinedMileageLink(env:Bindings,actor:Actor,authori
 async function mileagePage(content:string,status=200){
  const response=await page('Report your odometer reading',`<section class="card">${content}</section>`,undefined,status)
  response.headers.set('cache-control','private, no-store')
- response.headers.set('referrer-policy','no-referrer')
+ // Keep the token out of Referer while letting browsers send Origin on the form POST.
+ response.headers.set('referrer-policy','strict-origin')
  response.headers.set('x-robots-tag','noindex, nofollow')
  return response
 }

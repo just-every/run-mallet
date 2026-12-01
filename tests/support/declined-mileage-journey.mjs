@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {chromium} from '@playwright/test'
 import {archive,installation,restore} from '../harness.mjs'
 import {declinedFixture,declinedScheduleFields,OUTREACH_CLOCK} from './outreach-journey.mjs'
 
@@ -8,7 +9,7 @@ const formPost=(h,path,fields,{as='',origin=h.origin}={})=>h.mf.dispatchFetch(h.
 })
 
 export async function declinedMileageJourney(){
- const h=await installation({clock:OUTREACH_CLOCK})
+ const h=await installation({clock:OUTREACH_CLOCK,network:true,secureNetwork:true})
  try{
   const f=await declinedFixture(h),{item,quote,job}=f
   const source={jobId:job.id,declinedWorkId:item.id,itemVersion:item.version}
@@ -42,10 +43,19 @@ export async function declinedMileageJourney(){
   assert.equal((await formPost(h,path,{value:1300},{origin:'https://elsewhere.test'})).status,403)
   for(const value of ['',-1,1.2,100_000_001])assert.equal((await formPost(h,path,{value})).status,400)
 
-  const receipt=await formPost(h,path,{value:1300,declinedWorkId:sibling.id})
-  assert.equal(receipt.status,200)
-  assert.match(await receipt.text(),/Reading received/)
-  assert.equal((await formPost(h,path,{value:5000})).status,200,'A retry returns the receipt')
+  const browser=await chromium.launch({headless:true,...(process.env.MALLET_CHROMIUM?{executablePath:process.env.MALLET_CHROMIUM}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
+  try{
+   const customerPage=await browser.newPage({ignoreHTTPSErrors:true})
+   await customerPage.goto(h.origin+path)
+   await customerPage.getByLabel('Odometer reading (miles)',{exact:true}).fill('1300')
+   const [receipt]=await Promise.all([
+    customerPage.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname===path),
+    customerPage.getByRole('button',{name:'Send reading',exact:true}).click()
+   ])
+   assert.equal(receipt.status(),200,'A signed-out browser can submit the same-origin form')
+   assert.match(await customerPage.locator('main').innerText(),/Reading received/)
+  }finally{await browser.close()}
+  assert.equal((await formPost(h,path,{value:5000,declinedWorkId:sibling.id})).status,200,'A retry returns the receipt without changing the service or reading')
   const pending=await page()
   assert.match(pending,/1,300 miles<\/strong>/)
   assert.match(pending,/Awaiting advisor review/)
