@@ -56,6 +56,38 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover runtime downloads
+
+If RER's automatic pnpm or Node download fails and your npm registry is
+reachable, use npm to supply the exact versions pinned in `package.json`.
+From the checkout root, with the installed `rer` launcher on your PATH:
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.local/bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$PATH"
+npm exec --yes --package=node@22.20.0 -- rer dev
+```
+
+Keep that PATH in your current shell and use the same `npm exec` prefix on
+subsequent RER commands if the shell's Node is a different version. If the
+checkout's pins change, use the versions in `package.json`.
+
+If setup claims the owner and then ends with `Your application is running
+locally failed (Error)`, check whether the container leaves exited processes
+as zombies. The pinned RER waits for its temporary setup Worker and its
+children to be reaped. Launch the container with an init process (for example
+`docker run --init`), or in an existing Linux container with Tini installed,
+keep it running as a subreaper around the foreground launch:
+
+```sh
+tini -s -- npm exec --yes --package=node@22.20.0 -- rer dev --foreground
+```
+
+If your shell already has the pinned Node and pnpm, use
+`tini -s -- rer dev --foreground`. RER resumes with the saved local owner and
+port. For a healthy launch, look for `RER_READY`. The signed-in URL may also
+appear in the human-readable “Open your app” line, which is private too.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
@@ -139,15 +171,16 @@ and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
 Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
+`~/.rer/jobs` when all slots are in use (3 by default) or available memory is at or below
 2 GiB. Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
 the available memory against the floor. Change the floor with
-`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `rer dev` and `rer preview`
-never wait behind other checkouts' jobs; they start unless available memory is
-below their own floor, described next.
+`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). The install and
+setup steps of a first `rer dev` launch also use the gate. Once the checkout
+is set up, `rer dev` and `rer preview` start unless available memory is below
+their own floor, described next.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
@@ -177,6 +210,9 @@ computer. The app name and browser title identify Dev mode.
 `rer dev --as PERSONA` starts as
 another persona or `signed-out`. Legacy `rer dev --login` uses the same automatic
 sign-in. Captured email and its browser UI have been retired.
+If `--as signed-out` times out checking browser readiness on a fresh checkout,
+start with plain `rer dev`. Open the `RER_READY` address in a private browser
+window to check the signed-out Lobby.
 
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and
@@ -237,6 +273,8 @@ setup then establishes the owner and private local configuration excluded from
 the archive. Start development to use the restored installation.
 
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
+Use `SEED_VERIFY_SHARD=core rer verify` for checks scoped to this checkout.
+Full verification includes the Pier and Crank external integration journeys.
 
 Use `rer dev --stop` or `rer preview --stop` (or Ctrl-C) before `rer build`,
 `rer verify`, `rer reset` and data transfer. Reset removes only the

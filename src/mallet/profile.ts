@@ -1,4 +1,25 @@
-import profile from './profile.json'
+import source from './profile.json'
+
+interface MalletProfile {
+  equipmentCategory?: {
+    label: string
+    choices: string[]
+  }
+  visitBooking?: {
+    resourceLabel: string
+    resources: string[]
+    assigneeLabel: string
+    requestLabel: string
+    timeExample: string
+  }
+  customerEstimate?: {
+    title: string
+    introduction: string
+  }
+}
+
+export const profile: MalletProfile = source
+
 
 const defaults = {
   register: 'Customers',
@@ -39,9 +60,9 @@ type Profile = {
 }
 
 function readProfile(value: Profile) {
-  const keys = ['registerHome', 'copy', 'category', 'defaultBookingMinutes']
+  const keys = ['registerHome', 'copy', 'category', 'defaultBookingMinutes', 'equipmentCategory', 'visitBooking', 'customerEstimate']
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !keys.includes(key))) {
-    throw new Error('Mallet profile must be an object with registerHome, copy, category or defaultBookingMinutes.')
+    throw new Error('Mallet profile must be an object with supported register, booking or estimate settings.')
   }
   const { registerHome = false, copy = {}, category, defaultBookingMinutes } = value
   if (typeof registerHome !== 'boolean') throw new Error('Mallet profile registerHome must be a boolean.')
@@ -63,4 +84,4 @@ function readProfile(value: Profile) {
   return { registerHome, copy: { ...defaults, ...copy }, showLobbyPurpose: copy.purpose !== undefined, category, defaultBookingMinutes }
 }
 
-export const edition = readProfile(profile)
+export const edition = readProfile(source)

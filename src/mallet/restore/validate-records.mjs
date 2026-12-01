@@ -10,6 +10,10 @@ const sqlList = values => values.map(v => "'" + v.replaceAll("'", "''") + "'").j
 const j = (field, alias = 'r') => `json_extract(${alias}.value,'$.${field}')`
 const type = field => `json_type(r.value,'$.${field}')`
 const requiredText = fields => fields.map(field => `(${type(field)} IS NOT 'text' OR length(trim(${j(field)}))=0 OR length(${j(field)})>200)`).join(' OR ')
+const invalidCategory = (prefix = '') => {
+ const field = `${prefix}category`
+ return `${type(field)} IS NOT NULL AND (${type(field)} IS NOT 'text' OR length(${j(field)})>100)`
+}
 
 export async function validateRecords({ table, rejectIf, index }) {
  const records = table('mallet_records')
@@ -154,7 +158,8 @@ export async function validateRecords({ table, rejectIf, index }) {
   ${type('vinDecode.response.Results')} IS NOT 'array' OR json_array_length(r.value,'$.vinDecode.response.Results')<>1 OR
   upper(trim(${j('vinDecode.response.Results[0].VIN')})) IS NOT ${decodedVin}
  )`)
- await check('asset', 'asset_category', `${type('category')} IS NOT NULL AND (${type('category')} IS NOT 'text' OR length(${j('category')})>100)`)
+ await check('asset', 'asset_category', invalidCategory())
+ await check('job', 'job_asset_category', invalidCategory('asset.'))
  await rejectIf('asset_identifier', `SELECT 1 FROM ${records} WHERE kind='asset' GROUP BY lower(json_extract(value,'$.identifier')) HAVING count(*)>1`)
  await check('asset', 'asset_visits', `EXISTS(SELECT 1 FROM json_each(r.value,'$.visits') visit WHERE visit.type<>'text' OR NOT ${exists('job', 'visit.value', `AND ${j('assetId','target')}=r.id`)}) OR EXISTS(SELECT 1 FROM json_each(r.value,'$.visits') GROUP BY value HAVING count(*)>1)`)
  await reference('asset', 'customerAccountId', 'customerAccount')

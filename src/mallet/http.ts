@@ -152,7 +152,9 @@ import { createPortability } from '@runeditrun/rer/modules/portability'
 import policy from './archive-policy.mjs'
 import {identity,originGuard,human,agentKey,HttpError,type Actor} from './auth'
 import {execute,find,load,MalletError,type Row,type State} from './model'
-import {assetHistoryCsv} from './workshop'
+import {assetHistoryCsv,assetRegisterCsv} from './workshop'
+import {profile} from './profile'
+import branding from '../branding.json'
 import {catalogue} from './pier'
 import {mediaResponse} from './media/http'
 import {uploadScope} from './media/service'
@@ -754,6 +756,11 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(exportMatch){if(!human(actor))throw new HttpError(403,'manager_required');const x=rows(state,'export').find(x=>x.id===exportMatch[1]);if(!x)throw new HttpError(404,'not_found');return csv(x.csv,'mallet-invoice')}
   const historyMatch=path.match(/^\/api\/mallet\/assets\/([^/]+)\/history.csv$/)
   if(historyMatch)return csv(assetHistoryCsv(state,historyMatch[1]),'mallet-service-history')
+  if(path==='/api/mallet/assets/register.csv'&&profile.equipmentCategory){
+   if(!human(actor)||actor.staff)throw new HttpError(403,'manager_required')
+   if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'manager_required')
+   return csv(assetRegisterCsv(state,(url.searchParams.get('q')??'').slice(0,200),profile.equipmentCategory.label),'mallet-asset-register')
+  }
   const counts:Counts={board:waiting(state).total,jobs:rows(state,'job').filter(j=>repair(state,j).column!=='closed').length},frame=(section:Section,more={})=>({section,counts,...more})
   if(path==='/app'&&edition.registerHome)return redirect('/app/customers')
   if(path==='/app'){const board=shopBoard(state,actor,(await operators(env.DB)).names,url.searchParams.get('ro'),boardFilter(url.searchParams));return page('Shop Board',taxNotice(state,actor)+board.body.replace('id="board"',`id="board" data-board-version="${state.version}"`).replace('class="empty-board"',`class="empty-board" data-board-version="${state.version}"`),actor,200,frame('board',{subtitle:board.subtitle,aside:board.aside,liveBoard:true}))}
@@ -885,7 +892,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   }
   if(path==='/app/jobs'&&edition.registerHome)return page(edition.copy.bookings,repairOrders(state,(await operators(env.DB)).names),actor,200,frame('jobs'))
   if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/scan-label">Scan a Mallet label</a> · <a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a> · <a href="/app/reports/daily-close">Daily shop close</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+(actor.role==='owner'?serviceReminderQueue(state):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
-  if(path==='/app/customers')return page(edition.copy.register,customers(state,actor,url.searchParams.get('type')??'vehicle',url.searchParams.get('q')??''),actor,200,frame('customers',{subtitle:e(edition.copy.registerIntro)}))
+  if(path==='/app/customers')return page(edition.copy.register,customers(state,actor,url.searchParams.get('type')??'vehicle',(url.searchParams.get('q')??'').slice(0,200)),actor,200,frame('customers',{subtitle:e(edition.copy.registerIntro)}))
   if(path==='/app/approvals')return page('Approvals',(human(actor)?chasePage(state):'')+approvals(state),actor,200,frame('approvals',{subtitle:'Every price, dispatch plan and invoice a person approved, at its exact revision.'}))
   if(path==='/app/tax/custody'||path==='/api/mallet/tax/report'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return path.startsWith('/api/')?json(jurisdictionReport(state)):page('Tax certificates & invoice report',taxCustodyPage(state),actor,200,frame('tax'))}
   if(path==='/app/tax'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Shop sales tax',`<div class="narrow">${taxPage(state,url.searchParams.has('saved'))}</div>`,actor,200,frame('tax',{subtitle:'The sales tax rate Mallet applies to new estimates, in USD.'}))}
@@ -960,7 +967,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const view=asset?assetPage(state,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)])),importedHistory):job?jobPage(jobAssetId?await declinedOutreachState(env,state,jobAssetId):state,job[1],actor,people!.names,photos,actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list,url.searchParams.getAll('pickupCost'),inspectionLinks,actor.role==='owner'?await localServiceReminderIds(env.DB):undefined):null
   if(view)return page(view.title,view.body,actor,200,frame(asset?'customers':'jobs',{subtitle:view.subtitle}))
   const print=path.match(/^\/app\/estimates\/([^/]+)\/print$/)
-  if(print){const estimate=rows(state,'estimate').find(x=>x.id===print[1]);if(!estimate)throw new HttpError(404,'not_found');const rev=estimate.revisions.at(-1);return page('Repair estimate',`<section class="card print-sheet"><p class="sub">${estimate.supplementOf?`Supplement ${e(estimate.sequence)} · incremental scope · `:''}Revision ${e(rev.n)} · ${status(estimate.status)}</p>${estimate.supplementOf?`<p>${e(estimate.reason)}</p><p>Prior accepted scope and completed work remain unchanged. Decide only the incremental lines below.</p>`:''}${tireQuoteSummary(rev)}<ul class="list">${rev.lines.map((l:any)=>`<li class="plain"><span class="row-name">${e(l.description)}</span><span class="row-meta">${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax · ${lineTax(l)}</span></li>`).join('')}</ul>${invoiceTotals(rev.totals)}<p>Tell the shop exactly which lines you authorize. The shop records your decision and its evidence against this revision.</p></section>`,actor,200,frame('jobs'))}
+  if(print){const estimate=rows(state,'estimate').find(x=>x.id===print[1]);if(!estimate)throw new HttpError(404,'not_found');const rev=estimate.revisions.at(-1);return page(profile.customerEstimate?.title??'Repair estimate',`<section class="card print-sheet">${profile.customerEstimate?`<p><strong>${e(branding.name)}</strong></p><p>${e(profile.customerEstimate.introduction)}</p>`:''}<p class="sub">${estimate.supplementOf?`Supplement ${e(estimate.sequence)} · incremental scope · `:''}Revision ${e(rev.n)} · ${status(estimate.status)}</p>${estimate.supplementOf?`<p>${e(estimate.reason)}</p><p>Prior accepted scope and completed work remain unchanged. Decide only the incremental lines below.</p>`:''}${tireQuoteSummary(rev)}<ul class="list">${rev.lines.map((l:any)=>`<li class="plain"><span class="row-name">${e(l.description)}</span><span class="row-meta">${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax · ${lineTax(l)}</span></li>`).join('')}</ul>${invoiceTotals(rev.totals)}<p>Tell the shop exactly which lines you authorize. The shop records your decision and its evidence against this revision.</p></section>`,actor,200,frame('jobs'))}
   throw new HttpError(404,'not_found')
  } catch(error:any) {
   if(error instanceof Error&&/\bTEKMETRIC_ASSET_IN_USE\b/.test(error.message))

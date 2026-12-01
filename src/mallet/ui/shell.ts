@@ -31,8 +31,8 @@ let restoreHash:Promise<string>|undefined
 let securityHash:Promise<string>|undefined
 let printHash:Promise<string>|undefined
 let accentHash:Promise<string>|undefined
-const accent = /^#[0-9a-f]{6}$/i.test(branding.primaryColor) && branding.primaryColor !== '#2a0a2b'
-  ? `:root{--plum:${branding.primaryColor};--app-accent-ink:${ink(branding.primaryColor)}}`
+const accent = /^#[0-9a-f]{6}$/i.test(branding.primaryColor) && branding.primaryColor.toLowerCase() !== '#2a0a2b'
+  ? `:root{--plum:${branding.primaryColor};--app-accent:${branding.primaryColor};--app-accent-text:${ink(branding.primaryColor)}}`
   : ''
 const brand = `<img src="/brand/mark.svg" alt="" width="40" height="40"><span data-rer-name>${e(branding.name)}</span>`
 

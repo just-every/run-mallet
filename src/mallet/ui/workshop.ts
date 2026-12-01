@@ -3,7 +3,9 @@ import {assetFormFields,assetDetails,assetEdit,assetTypePicker} from './asset-ty
 import {e,field,select,form,box,rows,badge,status,join,when,person,initials,role,type Names} from './common'
 import {repair} from './repair'
 import {human,type Actor} from '../auth'
-import {edition} from '../profile'
+import {edition,profile} from '../profile'
+import {assetRegister} from '../workshop'
+
 
 const {copy, category, registerHome, defaultBookingMinutes} = edition
 
@@ -28,17 +30,18 @@ export function repairOrders(state:any,names:Names) {
 // The customer register: every vehicle with its owner and visits, and the form that starts a repair order.
 export function customers(state:any,actor:Actor,selected='vehicle',query='') {
  const type=['vehicle','bicycle','equipment','device'].includes(selected)?selected:'vehicle'
- const search = category || registerHome
- const q = search ? query.trim().slice(0,200) : ''
- const term = q.toLowerCase()
- const assets=rows(state,'asset').filter(a=>!term || [a.customerName,a.customerEmail,a.label,a.identifier,category?a.category:''].some(value=>String(value??'').toLowerCase().includes(term)))
-  .sort((a,b)=>a.customerName.localeCompare(b.customerName)||a.label.localeCompare(b.label))
- const searchForm=search?`<form method="get" action="/app/customers">${field('Search '+copy.register.toLowerCase(),'q','search',q,'maxlength="200"')}<button>Search</button></form>`:''
- const columns=[copy.customer,copy.record,copy.identifier,...(category?[category.label]:[]),copy.bookings]
+ const registerCategory=category??profile.equipmentCategory
+ const q=registerCategory||registerHome?query.trim().slice(0,200):''
+ const assets=assetRegister(state,q)
+ const exportLink=profile.equipmentCategory&&human(actor)&&!actor.staff
+  ? `<p class="card-foot"><a href="/api/mallet/assets/register.csv?${e(new URLSearchParams({q}).toString())}">Download asset register CSV</a></p>`
+  : ''
+ const searchForm=registerCategory||registerHome?`<form method="get" action="/app/customers"><input type="hidden" name="type" value="${e(type)}">${field('Search '+copy.register.toLowerCase(),'q','search',q,'maxlength="200"')}<button>Search</button></form>${exportLink}`:''
+ const columns=[copy.customer,copy.record,copy.identifier,...(registerCategory?[registerCategory.label]:[]),copy.bookings]
  const assetRows=assets.map(a=>[
   `<span class="strong">${e(a.customerName)}</span><small>${e(a.customerEmail)}</small>`,
   `<a class="strong" href="/app/assets/${e(a.id)}">${e(a.label)}</a>${registerHome?'':`<small>${e(assetTypeName(a))}</small>`}`,
-  `<span class="mono">${e(a.identifier)}</span>`,...(category?[e(a.category||'Not specified')]:[]),`${a.visits?.length??0}`
+  `<span class="mono">${e(a.identifier)}</span>`,...(registerCategory?[e(a.category||'Not specified')]:[]),`${a.visits?.length??0}`
  ])
  const list=assets.length?`<section class="card flush">${table(columns,assetRows,'register')}</section>`:box(copy.register,empty(e(q?'No matching records.':copy.registerEmpty)))
  const action=registerHome?copy.addRecord:type==='vehicle'?'Add vehicle':'Add asset'
@@ -62,12 +65,20 @@ export function assetPage(state:any,id:string,actor:Actor,names:Names,operators:
  const eraseLabel=registerHome?'Erase unused '+copy.record.toLowerCase():assetType(a)==='vehicle'?'Erase unused vehicle':'Erase unused asset'
  const eraseNote=registerHome?'This erases the unused record. Download a fresh backup afterward.':'This removes this unused asset and its imported personal data. Backups made before erasing still hold it and are refused on restore, so download a fresh backup afterwards. Assets with visits retain their service and financial records.'
  const erase=actor.role==='owner' && !jobs.length && !importedHistory?box(eraseLabel,`<p>${eraseNote}</p>${form('asset.erase',field('Type ERASE to confirm','confirm','text','','required'),eraseLabel,{assetId:a.id},'danger')}`):''
- const chosen=prefill.technicianId??actor.id,people:[string,string][]=operators.map(o=>[o.id,`${o.name} (${role(o.role)}${o.status==='invited'?', invited':''})`])
- if(chosen&&!operators.some(o=>o.id===chosen))people.unshift([chosen,person(names,chosen)])
- const resource=!registerHome&&assetType(a)==='vehicle'?'Bay':copy.resource
- const hint=registerHome?'Use ISO timestamps with a UTC offset. Overlapping resources or assignments are refused.':'Technicians are the shop’s people, including those invited who have not yet signed in. Use ISO times with a UTC offset, for example 2026-10-19T09:00:00-04:00 (Eastern daylight time, March to November) or -05:00 (Eastern standard time). Times are shown in this browser’s timezone, with its name. Overlapping bays or technicians are refused.'
+ const booking=profile.visitBooking
+ const chosen=prefill.technicianId??(booking?'':actor.id)
+ const people:[string,string][]=operators.filter(o=>!booking||o.status==='active').map(o=>[o.id,`${o.name} (${role(o.role)}${o.status==='invited'?', invited':''})`])
+ if(booking)people.unshift(['',`Choose ${booking.assigneeLabel.toLowerCase()}`])
+ else if(chosen&&!operators.some(o=>o.id===chosen))people.unshift([chosen,person(names,chosen)])
+ const resource=booking
+  ?select(booking.resourceLabel,'bayId',[['',`Choose ${booking.resourceLabel.toLowerCase()}`],...booking.resources.map(name=>[name,name] as [string,string])],prefill.bayId,true)
+  :field(!registerHome&&assetType(a)==='vehicle'?'Bay':copy.resource,'bayId','text',prefill.bayId??copy.resourceDefault,'required')
+ const example=booking?.timeExample??'2026-10-19T09:00:00-04:00'
+ const hint=booking?`Choose a ${e(booking.resourceLabel.toLowerCase())} and an assignee from your team. Use ISO times with a UTC offset, such as ${e(example)}. Overlapping assignments are refused.`
+  :registerHome?'Use ISO timestamps with a UTC offset. Overlapping resources or assignments are refused.'
+  :'Technicians are the shop’s people, including those invited who have not yet signed in. Use ISO times with a UTC offset, for example 2026-10-19T09:00:00-04:00 (Eastern daylight time, March to November) or -05:00 (Eastern standard time). Times are shown in this browser’s timezone, with its name. Overlapping bays or technicians are refused.'
  const durationHint=defaultBookingMinutes?` Leave the end blank for a ${defaultBookingMinutes}-minute booking.`:''
- const book=human(actor)?box(copy.bookHeading,form('job.book',field(copy.bookingTitle,'title','text',prefill.title,'required')+`<div class="fields">${field(resource,'bayId','text',prefill.bayId??copy.resourceDefault,'required')}${select(copy.assignee,'technicianId',people,chosen)}${field('Start (with timezone)','startAt','text',prefill.startAt,'required placeholder="2026-10-19T09:00:00-04:00"')}${field(defaultBookingMinutes?'End (optional, with timezone)':'End (with timezone)','endAt','text',prefill.endAt,defaultBookingMinutes?'':'required')}</div><p class="muted">${hint}${durationHint}</p>`,copy.book,{assetId:a.id,version:a.version}),{id:'book'}):''
+ const book=human(actor)?box(copy.bookHeading,form('job.book',field(booking?.requestLabel??copy.bookingTitle,'title','text',prefill.title,'required')+`<div class="fields">${resource}${select(booking?.assigneeLabel??copy.assignee,'technicianId',people,chosen,Boolean(booking))}${field('Start (with timezone)','startAt','text',prefill.startAt,`required placeholder="${e(example)}"`)}${field(defaultBookingMinutes?'End (optional, with timezone)':'End (with timezone)','endAt','text',prefill.endAt,defaultBookingMinutes?'':'required')}</div><p class="muted">${hint}${durationHint}</p>`,copy.book,{assetId:a.id,version:a.version}),{id:'book'}):''
  return {title:a.label,subtitle:join(a.customerName,a.identifier,a.customerEmail),body:`<div class="grid"><div class="col">${assetDetails(a)}${human(actor)?assetEdit(a):''}${box(copy.history,`${visits}<p class="card-foot">${human(actor)&&!registerHome?`<a href="/app/repair-history?assetId=${e(encodeURIComponent(a.id))}">Imported repair history</a> · `:''}<a href="/api/mallet/assets/${e(a.id)}/history.csv">${e(copy.historyCsv)}</a></p>`)}${erase}</div><div class="col">${book}</div></div>`}
 }
 

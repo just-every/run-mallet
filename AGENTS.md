@@ -20,6 +20,8 @@ rer dev
 - It installs and sets up a fresh checkout by itself and prints progress; a
   first launch can take several minutes. Give the shell tool at least 10
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
+- For download failures or a container that cannot reap the temporary setup
+  processes, follow [local launch recovery](RUN-LOCALLY.md#recover-runtime-downloads).
 - Never run install, setup, reset or deploy for this, and never ask for an
   email, port, password or answers file.
 - Give the owner the `RER_READY` address. `RER_OPEN` is a credential for
@@ -31,13 +33,13 @@ rer dev
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
-If a pinned runtime fetch fails, see the [npm registry fallback](RUN-LOCALLY.md#runtime-downloads).
+If a pinned runtime fetch fails, see the [npm registry fallback](RUN-LOCALLY.md#recover-runtime-downloads).
 If setup claims the owner and stalls during cleanup in a container, use the
 process reaper invocation in [Run it locally](RUN-LOCALLY.md#launch-with-one-command).
 
 ## Run it locally
 
-This guide ships with a composed, runnable foundation edition. To install for a
+This repository ships with the runnable Mallet edition. To install for a
 real owner instead of a review launch, run the verbs yourself from that
 edition's checkout root. `rer` runs each verb with this checkout's own pinned
 package (`@runeditrun/rer`).
@@ -126,6 +128,7 @@ owner/operator auth, D1 and scheduled jobs. Development mail is suppressed.
 Verify the installed app journey you plan to adapt before changing it.
 Use [ADAPTING.md](ADAPTING.md) for business branding, register categories,
 booking defaults and the local verification target.
+See [Adapting Mallet](docs/adapting-mallet.md) for the Fernleaf equipment and crew example.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

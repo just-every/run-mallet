@@ -20,6 +20,11 @@ The backup includes recorded payment evidence, including the check number, payer
 
 Service reminder intervals, completion records, opt-outs, exact email approvals and outcomes travel with the workshop backup. Mail authority is installation-local. Restored approvals are available as history.
 
+Optional equipment categories are stored on assets and in each visit's asset
+snapshot. The archive preserves both values, including retired choices, so a
+later change to an asset's category leaves earlier visits intact. Set the
+destination's category choices in its own business profile.
+
 Keep backups private. They contain your customers' names and contact details.
 
 Backups retain reviewed inspection reports and their question threads, including draft citations and approved replies. On restore, staff can read the historical thread. Customers need a new private link, which starts a new thread. The owner’s customer export includes the thread, and eligible personal-data erasure removes it.

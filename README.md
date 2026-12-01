@@ -4,7 +4,7 @@ Mallet is free, open source shop management for independent auto repair shops, a
 
 See what it does before installing anything: the public run page is [https://run-mallet.com/run](https://run-mallet.com/run). It shows how to install and run Mallet; there is no shared hosted workshop, because Mallet runs on your own computer or account. After `rer dev`, the same page is also served locally at `/run` on the `RER_SITE` address.
 
-## Start from a fresh clone
+## Start Mallet
 
 The same two lines as the [Run page](https://run-mallet.com/run). Install `rer` (it brings its own Node when you have no Node 22 or later):
 
@@ -18,7 +18,7 @@ Then get Mallet and start it:
 rer dev just-every/run-mallet
 ```
 
-Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-mallet` does both steps in one line. If you already cloned the branch you want to work on, run `rer dev` at that checkout's root. The launcher uses the RER, Node and pnpm versions pinned in [package.json](package.json). `rer dev` installs dependencies, sets up a local owner and starts the real app automatically. First launch can take several minutes. If a runtime download fails, use the [npm registry fallback](RUN-LOCALLY.md#runtime-downloads) and rerun the same command.
+Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-mallet` does both steps in one line. If you already cloned the branch you want to work on, run `rer dev` at that checkout's root. The launcher uses the RER, Node and pnpm versions pinned in [package.json](package.json). `rer dev` installs dependencies, sets up a local owner and starts the real app automatically. First launch can take several minutes. If a runtime download fails, use the [npm registry fallback](RUN-LOCALLY.md#recover-runtime-downloads) and rerun the same command.
 
 Open the printed `RER_OPEN` link on this computer. It signs you in as the local owner. **The link is a credential: keep it private.** Finish the first-run form at `/setup`, then open `/app`. `RER_READY` is the listener address. Development and demo email is suppressed; no mailbox delivery is needed for this local journey. There are no shared owner credentials to copy.
 
@@ -31,6 +31,11 @@ installed branding and register wording, add a searchable category to the
 register and its history CSV, and set a default booking duration. The
 [Juniper Legal example](examples/juniper-legal/README.md) uses those settings
 for an employment-law firm's matter intake and consultations.
+
+Use the [adaptation guide](docs/adapting-mallet.md) to change your installation's
+branding, add an equipment category or set the choices for booking a visit.
+The [Fernleaf Field Services example](examples/fernleaf-field-services/) shows
+all three changes for a Portland grounds-maintenance business.
 
 ## Docs and the run site
 

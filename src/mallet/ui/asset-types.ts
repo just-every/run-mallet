@@ -1,9 +1,17 @@
 import {assetTypes,assetType,assetTypeName,specificationFields,specificationLabels} from '../asset-types'
 import type {VinReview} from '../check-in'
 import {box,e,field,form,hidden,select,when} from './common'
-import {edition} from '../profile'
+import {edition,profile} from '../profile'
 
 const {copy, category, registerHome} = edition
+
+function categoryField(a:any,type:string) {
+ const setting=profile.equipmentCategory
+ if(!setting||type!=='equipment')return ''
+ const options:[string,string][]=[['','Choose a category'],...setting.choices.map(value=>[value,value] as [string,string])]
+ if(a.category&&!setting.choices.includes(a.category))options.push([a.category,a.category])
+ return select(setting.label,'category',options,a.category)
+}
 
 export function assetFormFields(a:any={},type=assetType(a),registration=false){
  const specification=a.specifications??{}
@@ -13,7 +21,7 @@ export function assetFormFields(a:any={},type=assetType(a),registration=false){
  const typeField = !registerHome && a.id && !a.assetType ? select('Asset type','assetType',assetTypes,type) : hidden('assetType',type)
  const label = !registerHome && type==='vehicle' ? 'Vehicle' : copy.recordLabel
  const identifier = a.vinDecode?'VIN':registerHome ? copy.identifier : type==='vehicle' ? 'Plate or VIN' : 'Serial or identifier'
- return `<div class="fields">${field(copy.customerName,'customerName','text',a.customerName,'required maxlength="200"')}${field(copy.customerEmail,'customerEmail','email',a.customerEmail)}${field(registration?'Vehicle name (optional with year, make or model)':label,'label','text',a.label,registration?'maxlength="200"':'required maxlength="200"')}${registration?'':field(identifier,'identifier','text',a.identifier,`required maxlength="100"${a.vinDecode?' readonly':''}`)}${category?select(category.label,'category',options,a.category):''}${specs}</div>${typeField}`
+ return `<div class="fields">${field(copy.customerName,'customerName','text',a.customerName,'required maxlength="200"')}${field(copy.customerEmail,'customerEmail','email',a.customerEmail)}${field(registration?'Vehicle name (optional with year, make or model)':label,'label','text',a.label,registration?'maxlength="200"':'required maxlength="200"')}${registration?'':field(identifier,'identifier','text',a.identifier,`required maxlength="100"${a.vinDecode?' readonly':''}`)}${category?select(category.label,'category',options,a.category):categoryField(a,type)}${specs}</div>${typeField}`
 }
 export function vehicleRegistrationPage(a:any,requestId:string,review?:VinReview){
  const back=requestId?'/app/check-ins':'/app/customers#add'
@@ -30,6 +38,7 @@ function vinSource(source:VinReview['decode']){
 export function assetDetails(asset:any){
  const specs=registerHome ? [] : Object.entries(asset.specifications??{}).filter(([,value])=>value).map(([key,value])=>[specificationLabels[key]??key,value])
  if(category) specs.unshift([category.label,asset.category||'Not specified'])
+ else if(profile.equipmentCategory&&asset.category) specs.push([profile.equipmentCategory.label,asset.category])
  return box(copy.recordDetails,`<p>${registerHome?'':e(assetTypeName(asset))+' · '}${e(asset.identifier)}</p>${specs.length?`<dl>${specs.map(([label,value])=>`<dt>${e(label)}</dt><dd>${e(value)}</dd>`).join('')}</dl>`:''}${vinSource(asset.vinDecode)}`)
 }
 export function assetEdit(asset:any){

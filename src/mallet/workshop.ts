@@ -46,7 +46,7 @@ function assetFields(p: any, previous?: Row) {
     (category !== '' && category !== previous?.category && !edition.category.options.includes(category)))) {
     fail('INPUT', `Select a configured ${edition.category.label}.`, null, 400)
   }
-  return { customerName: text(p.customerName, 'customerName'), customerEmail, label: text(p.label, 'label'), identifier: text(p.identifier, 'identifier', 100), ...typedAssetFields(p,previous), ...(category === undefined ? {} : { category }) }
+  return { customerName: text(p.customerName, 'customerName'), customerEmail, label: text(p.label, 'label'), identifier: text(p.identifier, 'identifier', 100), ...typedAssetFields(p,previous), ...(edition.category && category !== undefined ? { category } : {}) }
 }
 const duplicateIdentifier = edition.registerHome
   ? `A record with that ${edition.copy.identifier.toLowerCase()} is already on file.`
@@ -73,8 +73,9 @@ export const workshop: Handler = (c, command, p) => {
       const fields = assetFields(p,asset)
       if(asset.vinDecode&&(fields.assetType!=='vehicle'||normalizedVin(fields.identifier)!==asset.vinDecode.vin))fail('VIN_IDENTITY','A decoded vehicle keeps its VIN. Register a separate vehicle for a different VIN.')
       requireUniqueAsset(c,fields,asset.id)
+      const before = assetFields({ ...asset, category: undefined }, asset)
       const row = bump(c.s, 'asset', asset, fields)
-      event(c, command, null, row.id, { before: assetFields(asset, asset), after: fields })
+      event(c, command, null, row.id, { before, after: fields })
       return row
     }
     case 'job.book': {
@@ -158,6 +159,19 @@ export function assetHistory(s: State, assetId: string) {
   return { asset, jobs, estimates: rows(s, 'estimate').filter(e => ids.has(e.jobId)), invoices: rows(s, 'invoice').filter(i => ids.has(i.jobId)), events: rows(s, 'event').filter(e => e.assetId === asset.id || ids.has(e.jobId)).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id)) }
 }
 const csvCell = (value: unknown) => { const raw = String(value ?? ''), safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return `"${safe.replace(/"/g, '""')}"` }
+export function assetRegister(s: State, query = '') {
+  const term = query.trim().toLowerCase()
+  return rows(s, 'asset')
+    .filter(asset => !term || [asset.customerName, asset.customerEmail, asset.label, asset.identifier, asset.category].some(value => String(value ?? '').toLowerCase().includes(term)))
+    .sort((a, b) => a.customerName.localeCompare(b.customerName) || a.label.localeCompare(b.label))
+}
+
+export function assetRegisterCsv(s: State, query: string, categoryLabel: string) {
+  const header = ['Customer', 'Asset', 'Identifier', categoryLabel, 'Visits']
+  const data = assetRegister(s, query).map(asset => [asset.customerName, asset.label, asset.identifier, asset.category, asset.visits?.length ?? 0])
+  return [header, ...data].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
+}
+
 export function assetHistoryCsv(s: State, assetId: string) {
   const history = assetHistory(s, assetId)
   const columns = ['When', edition.copy.record, edition.copy.identifier, 'Job', 'Event', 'Actor', 'Details']

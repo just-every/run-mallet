@@ -1,0 +1,17 @@
+{
+  "equipmentCategory": {
+    "label": "Service route",
+    "choices": ["North Portland", "East Portland", "West Hills"]
+  },
+  "visitBooking": {
+    "resourceLabel": "Crew",
+    "resources": ["North Crew", "East Crew", "West Crew"],
+    "assigneeLabel": "Crew lead",
+    "requestLabel": "Work requested",
+    "timeExample": "2026-10-19T09:00:00-07:00"
+  },
+  "customerEstimate": {
+    "title": "Grounds service estimate",
+    "introduction": "Review the proposed grounds or irrigation work for your property before we schedule your crew."
+  }
+}
