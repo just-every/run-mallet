@@ -1,7 +1,75 @@
-import {bump,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type State,type Row} from './model'
+import {bump,choice,event,expectVersion,fail,find,integer,object,put,rows,text,who,type Context,type Handler,type State,type Row} from './model'
 import {amount,moveStock,receiptExists,scan,stockBalance} from './inventory'
 import {openJob} from './workshop'
-export const traceCommands=['stock.catalog','stock.lot','stock.useLot','stock.returnUse']
+import {assetType} from './asset-types'
+export const traceCommands=['stock.catalog','stock.lot','stock.useLot','stock.returnUse','stock.recordTires']
+
+export const tirePositions = ['Front left', 'Front right', 'Rear left', 'Rear right'] as const
+type TireWheel = {position: typeof tirePositions[number]; tin: string; lot: string}
+type TireSet = Row & {jobId: string; saleDate: string; wheels: TireWheel[]}
+
+export function tireTin(raw: string) {
+ const tin = raw.toUpperCase().replace(/\s/g, '').replace(/^DOT/, '')
+ // Full TINs have 4–8 legacy or 9 current ID characters, then four week/year digits.
+ if (!/^[ABCDEFHJKLMNPRTUVWXY0-9]{4,9}(?:0[1-9]|[1-4][0-9]|5[0-3])[0-9]{2}$/.test(tin)) return null
+ return tin
+}
+
+export function installedTires(s: State, jobId: string) {
+ return (s.records.stockTireSet as TireSet[] | undefined)?.find(set => set.jobId === jobId)
+}
+
+export function tireRepair(job: Row) {
+ return assetType(job.asset) === 'vehicle' && !['canceled', 'lost'].includes(job.status)
+}
+
+function recordTires(c: Context, p: any) {
+ const job = find(c.s, 'job', p.jobId)
+ if (!tireRepair(job)) fail('TIRE_REPAIR', 'Choose a vehicle repair to record installed tires.')
+ const previous = installedTires(c.s, job.id)
+ const version = integer(p.version, 'version', 0, Number.MAX_SAFE_INTEGER)
+ if (version !== (previous?.version ?? 0)) fail('VERSION', 'This record changed. Refresh before continuing.')
+
+ const saleDate = text(p.saleDate, 'sale date', 10)
+ if (!/^\d{4}-\d{2}-\d{2}$/.test(saleDate) || !Number.isFinite(Date.parse(saleDate)) || new Date(saleDate).toISOString().slice(0, 10) !== saleDate) {
+  fail('INPUT', 'Enter a valid sale date.', null, 400)
+ }
+ if (!Array.isArray(p.wheels) || !p.wheels.length || p.wheels.length > tirePositions.length) {
+  fail('INPUT', 'Choose the installed wheel positions.', null, 400)
+ }
+ const wheels: TireWheel[] = p.wheels.map((value: unknown) => {
+  const wheel = object(value, 'wheel')
+  return {
+   position: choice(wheel.position, tirePositions, 'wheel position'),
+   tin: text(typeof wheel.tin === 'string' ? wheel.tin.trim() : wheel.tin, 'DOT tire identification number', 100, true),
+   lot: text(wheel.lot, 'supplier lot', 200, true),
+  }
+ })
+ if (new Set(wheels.map(wheel => wheel.position)).size !== wheels.length) {
+  fail('INPUT', 'Record each installed wheel position once.', null, 400)
+ }
+ wheels.sort((a, b) => tirePositions.indexOf(a.position) - tirePositions.indexOf(b.position))
+ const fields = {jobId: job.id, saleDate, wheels, by: who(c), at: c.now}
+ const saved = previous ? bump(c.s, 'stockTireSet', previous, fields) : put(c.s, 'stockTireSet', fields)
+ event(c, 'stock.recordTires', job.id, saved.id, {revision: saved.version, wheelCount: wheels.length})
+ return saved
+}
+
+export function tireRecall(s: State, query: string) {
+ const lot = text(query.trim(), 'tire recall search', 200, true).toLowerCase()
+ if (!lot) return []
+ const tin = tireTin(query)
+ const assets = new Map(rows(s, 'asset').map(asset => [asset.id, asset]))
+ const jobs = new Map(rows(s, 'job').map(job => [job.id, job]))
+ return ((s.records.stockTireSet ?? []) as TireSet[]).flatMap(set => {
+  const matching = set.wheels.filter(wheel => (tin && tireTin(wheel.tin) === tin) || wheel.lot.toLowerCase() === lot)
+  const job = jobs.get(set.jobId)
+  if (!matching.length || !job) return []
+  const asset = assets.get(job.assetId)
+  return [{jobId: job.id, title: job.title, vehicle: job.asset.label, identifier: job.asset.identifier,
+   customer: asset?.privacyErasedAt ? asset.customerName : job.asset.customerName, saleDate: set.saleDate, wheels: matching}]
+ })
+}
 export const lotRemaining=(s:State,lot:Row)=>lot.quantityMilli+rows(s,'stockLotAdjustment').filter(a=>a.lotId===lot.id).reduce((n,a)=>n+a.deltaMilli,0)-rows(s,'stockUse').filter(u=>u.lotId===lot.id).reduce((n,u)=>n+u.quantityMilli-(u.returns??[]).reduce((m:number,r:any)=>m+r.quantityMilli,0),0)
 export function traceReport(s:State,query:string):{lots:Row[],uses:Row[]}{
  const q=text(query,'trace search',200,true).toLowerCase(),lots=rows(s,'stockLot').filter(l=>!q||[l.supplier,l.supplierLot,l.serial,l.reference,l.catalog.sku,...l.catalog.crossReferences?.split('\n')??[]].some(v=>String(v??'').toLowerCase().includes(q)))
@@ -11,6 +79,7 @@ export function traceReport(s:State,query:string):{lots:Row[],uses:Row[]}{
 export const stockTrace:Handler=(c,command,p)=>{
  if(!traceCommands.includes(command))return
  if(!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only the owner or service advisor records stock traceability.',null,403)
+ if(command==='stock.recordTires')return recordTires(c,p)
  if(command==='stock.returnUse'){
   const use=find(c.s,'stockUse',p.stockUseId),reference=text(p.reference,'unique return reference'),reason=text(p.reason,'inspected saleable return evidence',2000),quantityMilli=amount(p.quantity)
   const prior=rows(c.s,'stockUse').flatMap(u=>(u.returns??[]).map((r:any)=>({...r,useId:u.id}))).find(r=>r.reference===reference)

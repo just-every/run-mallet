@@ -6,6 +6,18 @@ export async function validateStock({table,rejectIf}){
  const check=(kind,code,condition)=>rejectIf('stock_'+code,`SELECT 1 FROM ${records} r WHERE kind='${kind}' AND (${condition})`)
  const whole=(field,min=0,max=1_000_000_000)=>`(${type(field)} IS NOT 'integer' OR ${j(field)}<${min} OR ${j(field)}>${max})`
  const ref=(kind,id,extra='')=>`EXISTS(SELECT 1 FROM ${records} target WHERE target.kind='${kind}' AND target.id=${id} ${extra})`
+ await check('stockTireSet','tire_set',`
+  NOT ${ref('job',j('jobId'),`AND COALESCE(${j('asset.assetType','target')},'vehicle')='vehicle'`)}
+  OR ${type('saleDate')} IS NOT 'text' OR ${j('saleDate')} NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+  OR date(${j('saleDate')},'+0 days') IS NOT ${j('saleDate')}
+  OR ${type('wheels')} IS NOT 'array' OR json_array_length(r.value,'$.wheels') NOT BETWEEN 1 AND 4
+  OR EXISTS(SELECT 1 FROM json_each(r.value,'$.wheels') w WHERE w.type<>'object'
+    OR json_type(w.value,'$.position') IS NOT 'text'
+    OR json_extract(w.value,'$.position') NOT IN ('Front left','Front right','Rear left','Rear right')
+    OR json_type(w.value,'$.tin') IS NOT 'text' OR length(json_extract(w.value,'$.tin'))>100
+    OR json_type(w.value,'$.lot') IS NOT 'text' OR length(json_extract(w.value,'$.lot'))>200)
+  OR EXISTS(SELECT 1 FROM json_each(r.value,'$.wheels') GROUP BY json_extract(value,'$.position') HAVING count(*)>1)`)
+ await rejectIf('stock_duplicate_tire_set',`SELECT 1 FROM ${records} WHERE kind='stockTireSet' GROUP BY json_extract(value,'$.jobId') HAVING count(*)>1`)
  await check('stockUse','returns',`${j('returns')} IS NOT NULL AND (${type('returns')} IS NOT 'array' OR EXISTS(SELECT 1 FROM json_each(r.value,'$.returns') entry WHERE json_type(entry.value,'$.quantityMilli') IS NOT 'integer' OR json_extract(entry.value,'$.quantityMilli')<=0 OR json_type(entry.value,'$.reference') IS NOT 'text' OR NOT ${ref('stockMovement',"json_extract(entry.value,'$.movementId')",`AND ${j('source.kind','target')}='return' AND ${j('source.id','target')}=r.id AND ${j('deltaMilli','target')}=json_extract(entry.value,'$.quantityMilli') AND ${j('itemId','target')}=${j('itemId')} AND ${j('binId','target')}=${j('binId')}`)}) OR (SELECT COALESCE(SUM(json_extract(entry.value,'$.quantityMilli')),0) FROM json_each(r.value,'$.returns') entry)>${j('quantityMilli')})`)
  await rejectIf('stock_return_reference',`SELECT 1 FROM ${records} r,json_each(r.value,'$.returns') entry WHERE r.kind='stockUse' GROUP BY json_extract(entry.value,'$.reference') HAVING count(*)>1`)
  await check('stockReplenishment','policy',`${whole('minMilli')} OR ${whole('maxMilli',1)} OR ${whole('demandMilli')} OR ${whole('unitCents')} OR ${j('minMilli')}>${j('maxMilli')} OR ${type('supplier')} IS NOT 'text'`)

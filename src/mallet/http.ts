@@ -95,6 +95,7 @@ import {intakePage,intakeFormInput} from './ui/intake'
 import {intakeSecret,expireIntakeSecrets,purgeIntakeSecrets} from './intake-secrets'
 import {tracePage,traceFormInput} from './ui/stock-trace'
 import {traceReport} from './stock-trace'
+import {tireFormInput,tireRecallPage} from './ui/tire-trace'
 import {accountsPage,customerFormInput} from './ui/customers'
 import {accountResultsPage} from './ui/account-results'
 import {customerSearch} from './customers'
@@ -284,6 +285,7 @@ function formInput(data:FormData) {
  supplierOrdersFormInput(input)
  purchasingFormInput(input)
  traceFormInput(input)
+ tireFormInput(input)
  transferFormInput(input)
  rmaFormInput(input)
  coresFormInput(input)
@@ -510,6 +512,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(command.startsWith('purchase.')&&(input.returnTo==='suppliers'||['purchase.compare','purchase.cart','purchase.submit','purchase.reconcile','purchase.rejectSubstitution','purchase.cancel'].includes(command)))return redirect('/app/purchasing/suppliers')
    if(command.startsWith('purchase.'))return redirect('/app/purchasing')
    if(command==='stock.lot'&&input.returnTo==='supplier-returns')return redirect('/app/inventory/returns')
+   if(command==='stock.recordTires')return redirect('/app/jobs/'+encodeURIComponent(result.jobId)+'#installed-tires')
    if(['stock.catalog','stock.lot','stock.useLot'].includes(command))return redirect('/app/inventory/trace')
    if(command==='stock.location'||command.startsWith('stock.transfer'))return redirect('/app/inventory/transfers')
    if(command.startsWith('stock.rma'))return redirect('/app/inventory/returns')
@@ -609,6 +612,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(['/app/inventory/cores','/api/mallet/cores'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');return path.startsWith('/api/')?json(coreReport(state,undefined,actor.role==='owner')):page('Core deposits & returns',coresPage(state,actor.role==='owner'),actor,200,frame('inventory'))}
   if(['/app/inventory/replenishment','/api/mallet/replenishment'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');return path.startsWith('/api/')?json(replenishmentReport(state)):page('Replenishment',replenishmentPage(state),actor,200,frame('inventory'))}
   if(['/app/inventory/trace','/api/mallet/trace'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');const q=url.searchParams.get('q')??'';return path.startsWith('/api/')?json(traceReport(state,q)):page('Parts catalog & traceability',tracePage(state,q),actor,200,frame('inventory'))}
+  if(path==='/app/inventory/tires'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Tire recall search',tireRecallPage(state,url.searchParams.get('q')??''),actor,200,frame('inventory'))}
   if(['/app/inventory','/app/inventory/count','/api/mallet/inventory'].includes(path)){if(!human(actor))throw new HttpError(403,'manager_required');if(path.startsWith('/api/'))return json(stockReport(state));return page(path.endsWith('/count')?'Blind stock count':'Stock & receiving',path.endsWith('/count')?countPage():inventoryPage(state),actor,200,frame('inventory'))}
   if(path==='/app/time'){if(actor.role==='agent')throw new HttpError(403,'staff_required');return page('Time & attendance',`<div class="narrow">${timePanel(state,actor,(await operators(env.DB)).names)}</div>`,actor,200,frame('jobs'))}
   if(path==='/app/check-ins'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Counter & after-hours check-ins',checkInQueuePage(state,(await operators(env.DB)).list,actor),actor,200,frame('jobs'))}
@@ -648,7 +652,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const people=asset||job?await operators(env.DB):undefined
   const photos=job&&actor.role!=='agent'&&rows(state,'inspection').some(i=>i.jobId===job[1])?await inspectionPhotos(env.DB,actor,auth.authority,job[1]):[]
   const view=asset?assetPage(state,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)]))):job?jobPage(state,job[1],actor,people!.names,photos,job&&actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list):null
-  if(view)return page(view.title,view.body,actor,200,frame(asset?'customers':'jobs',{subtitle:view.subtitle}))
+  if(view)return page(view.title,view.body,actor,200,frame(asset?'customers':'jobs',{subtitle:view.subtitle,tireScan:!!job&&human(actor)}))
   const print=path.match(/^\/app\/estimates\/([^/]+)\/print$/)
   if(print){const estimate=rows(state,'estimate').find(x=>x.id===print[1]);if(!estimate)throw new HttpError(404,'not_found');const rev=estimate.revisions.at(-1);return page('Repair estimate',`<section class="card print-sheet"><p class="sub">${estimate.supplementOf?`Supplement ${e(estimate.sequence)} · incremental scope · `:''}Revision ${e(rev.n)} · ${status(estimate.status)}</p>${estimate.supplementOf?`<p>${e(estimate.reason)}</p><p>Prior accepted scope and completed work remain unchanged. Decide only the incremental lines below.</p>`:''}<ul class="list">${rev.lines.map((l:any)=>`<li class="plain"><span class="row-name">${e(l.description)}</span><span class="row-meta">${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax · ${lineTax(l)}</span></li>`).join('')}</ul>${invoiceTotals(rev.totals)}<p>Tell the shop exactly which lines you authorize. The shop records your decision and its evidence against this revision.</p></section>`,actor,200,frame('jobs'))}
   throw new HttpError(404,'not_found')

@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 23 | 76 | 53 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 23 | 89 | 58 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -1658,15 +1658,15 @@ Core · target · **missing** · Rules D-1, D-2, D-3 · Register R-6
 
 #### TIRE-002 — DOT tire registration and traceability
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Capture tire DOT/TIN by installed wheel/vehicle, sale date and customer, submit registration through an approved registration partner such as CIMS, track provider acknowledgment and identify affected customers from a recall/lot search.
 
 **Acceptance.**
 1. Scan an installed set’s TINs, submit a partner test registration once and run a lot/recall query; missing/invalid codes remain unresolved and never marked registered.
 
-**Evidence.** None.
-**Gap.** No tire TIN ledger, registration partner onboarding or submission/recall traceability.
+**Evidence.** `tests/mallet.test.mjs`; `tests/tire-trace-browser.mjs`
+**Gap.** Repair orders retain installed DOT TINs and supplier lots by wheel with a sale date. The inventory recall search identifies affected repairs, vehicles, customers and matching wheels. Missing and malformed TINs stay unresolved. Registration partner onboarding, submission and provider acknowledgment remain unimplemented.
 
 ### Roles, security and operating guarantees
 

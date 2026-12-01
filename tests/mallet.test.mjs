@@ -744,6 +744,42 @@ test('CUS-001: admin intake, merge preview and payer-only account billing throug
 test('PART-001 / OPS-001: declared catalog, two supplier lots, serial identity, exact installed costs, affected repairs, count reconciliation and recovery',async()=>{const {traceJourney}=await import('./support/stock-trace-journey.mjs');await run(traceJourney)})
 test('PART-001: maintain catalog, receive two lots, identify installation and find only affected vehicles at 1440/390',async()=>{const {traceBrowser}=await import('./stock-trace-browser.mjs');await traceBrowser()})
 
+test('TIRE-002: capture a four-wheel set and find affected repairs by DOT TIN or lot at 1440/390',async()=>{
+ const {tireTraceBrowser}=await import('./tire-trace-browser.mjs')
+ await tireTraceBrowser()
+})
+
+test('TIRE-002: tire capture is manager scoped, versioned and portable',async()=>run(async h=>{
+ const member=await h.person('tire-technician@example.test')
+ const {job}=await booking(h,{technicianId:member.id})
+ const wheel={position:'Front left',tin:'ab cd 1424',lot:'Received-14'}
+ const input={jobId:job.id,version:0,saleDate:'2026-10-19',wheels:[wheel]}
+ await h.command('stock.recordTires',input,{as:member.cookie,status:403})
+ assert.equal((await h.request('/app/inventory/tires?q=Received-14',{as:member.cookie})).status,403)
+ await h.command('stock.recordTires',{...input,saleDate:'2026-02-30'},{status:400})
+ await h.command('stock.recordTires',{...input,wheels:[wheel,wheel]},{status:400})
+ assert.equal((await h.state()).records.stockTireSet,undefined)
+ const saved=await h.command('stock.recordTires',input)
+ await h.command('stock.recordTires',input,{status:409})
+ assert.equal((await h.state({as:member.cookie})).records.stockTireSet,undefined)
+ const corrected=await h.command('stock.recordTires',{...input,version:saved.version,wheels:[{...wheel,lot:'Corrected-14'}]})
+ assert.equal(corrected.id,saved.id)
+ assert.equal(corrected.version,2)
+ const fresh=await installation({bindings:{OWNER_EMAIL:'tire-recovery@example.test'}})
+ try{
+  await restore(fresh,await archive(h))
+  assert.deepEqual((await fresh.state()).records.stockTireSet,[corrected])
+  const setup=await fresh.mf.dispatchFetch(fresh.origin+'/setup',{
+   method:'POST',redirect:'manual',headers:{origin:fresh.origin,cookie:fresh.owner},
+   body:new URLSearchParams({confirm:'yes'}),
+  })
+  assert.equal(setup.headers.get('location'),'/app')
+  const page=await fresh.request('/app/inventory/tires?q=ABCD1424')
+  assert.equal(page.status,200)
+  assert.match(await page.text(),/Front left · ABCD1424 · Lot Corrected-14/)
+ }finally{await fresh.close()}
+}))
+
 test('WARRANTY-001 / OPS-001: paid original, linked lot and no-charge comeback, coverage decision, supplier claim and preserved invoice recovery',async()=>{
  let outboundCalls=0
  await run(async h=>{const {warrantyJourney}=await import('./support/warranty-journey.mjs');const {f}=await warrantyJourney(h);const {coverageJourney}=await import('./support/coverage-follow-up-journey.mjs');await coverageJourney(h,f)},{outboundService:()=>{outboundCalls++;return new Response('No external action is authorized',{status:503})}})
