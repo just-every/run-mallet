@@ -79,8 +79,10 @@ export function repairCosts(s:State,job:Row,lines:ProfitLine[],now:string){
   if(!sum(weights)){add('labor-timer',timer.id,end,cost,undefined,{ms,rate,revisions:timer.revisions,category:timer.category},{technicianId:timer.ownerId});continue}
   laborLines.forEach((line,i)=>{
    const actuals=laborActuals.filter((a:any)=>lineFor(a)?.key===line.key),covered=actuals.filter((a:any)=>manualIds.has(a.id)),coveredQuantity=sum(covered.map((a:any)=>a.quantityMilli)),quantity=sum(actuals.map((a:any)=>a.quantityMilli))
-   const retained=shares[i]-round(shares[i]*coveredQuantity,quantity)
-   if(coveredQuantity<quantity)add('labor-timer',timer.id,end,retained,line,{ms,rate,revisions:timer.revisions,category:timer.category,allocatedCents:shares[i],warrantyRecordedCentsExcluded:shares[i]-retained},{technicianId:timer.ownerId})
+   if(coveredQuantity<quantity){
+    const retained=shares[i]-round(shares[i]*coveredQuantity,quantity)
+    add('labor-timer',timer.id,end,retained,line,{ms,rate,revisions:timer.revisions,category:timer.category,allocatedCents:shares[i],warrantyRecordedCentsExcluded:shares[i]-retained},{technicianId:timer.ownerId})
+   }
   })
  }
  for(const cost of recordedWarranty){const actual=job.actuals.find((a:any)=>a.id===cost.actualId);add('warranty-cost',cost.id,cost.at,cost.amountCents,lineFor(actual),{warrantyId:cost.warrantyId,actualId:cost.actualId,evidence:cost.evidence})}

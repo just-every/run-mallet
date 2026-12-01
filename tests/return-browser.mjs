@@ -28,6 +28,16 @@ export async function returnBrowser(){
   const asset=await h.command('asset.create',{customerName:'Second Customer',label:'Second vehicle',identifier:'synthetic-mallet-99'}),second=await readyInvoice(h,{asset,reviewer}),unpaid=await handoverInput(h,second.job.id,'Second Customer')
   await h.stepUp();await p.goto(h.origin+'/app/jobs/'+second.job.id+'/return');assert.ok((await p.locator('main').innerText()).includes('possessory lien'));await fill(form('return.override'),{reason:'Owner explicitly releases this vehicle pending payment after reviewing the customer agreement'},'Permit unpaid release');const exception=(await h.state()).records.returnOverride.find(o=>o.jobId===second.job.id&&o.reason==='Owner explicitly releases this vehicle pending payment after reviewing the customer agreement')
   await fill(form('flow.collect'),{collectorName:unpaid.collectorName,comparisonId:unpaid.comparisonId,readingId:unpaid.readingId,identityEvidence:unpaid.identityEvidence,warrantyAdvice:unpaid.warrantyAdvice,overrideId:exception.id},'Record documented handover');assert.ok((await p.locator('main').innerText()).includes(exception.reason));assert.ok((await p.locator('main').innerText()).includes('settlement is not verified'));await shot('return-07-explicit-owner-exception')
+  const pickupReview=p.locator('#pickup-review')
+  for(const width of [1440,390]){
+   await p.setViewportSize({width,height:1000})
+   await p.goto(h.origin+'/app/jobs/'+second.job.id)
+   assert.match(await pickupReview.innerText(),/Unpaid balance after pickup[\s\S]*Missing actual costs/)
+   await fill(pickupReview.locator('form'),{pickupCost:'12.34'},'Preview margin')
+   assert.match(await pickupReview.innerText(),/Projected margin\s+50\.64%/)
+   assert.ok(await pickupReview.evaluate(card=>card.scrollWidth<=card.clientWidth),'Pickup review fits '+width)
+  }
+  await p.setViewportSize({width:1440,height:1000})
   for(const [n,method]of ['cash','check','other'].entries()){
    const asset=await h.command('asset.create',{customerName:'Counter '+method,label:'Counter pickup',identifier:'synthetic-mallet-'+(110+n)}),manual=await readyInvoice(h,{asset,reviewer,failedQuality:method==='cash',onFailed:async({job,failed})=>{
     await p.goto(h.origin+'/app/jobs/'+job.id)

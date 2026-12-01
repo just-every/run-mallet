@@ -572,7 +572,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "83653b561dadf720cd6bb3c96b88614d2183b07e9901dd315e4e5965b0b8aa9d",
+      "sha256": "61fb8fa129c4c04e3eab7e34082629afd6a57c571860bdbebb0add0b8360b2a6",
       "executable": false
     },
     "agent-surface.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "86206204a87b90d73705c6b6f9136f5f1853544aba04c8c2d15316abe86e7abb",
+      "sha256": "8d37b40217905e77fa643b350a4f7571104f7486bf2c923431c54810fb49df97",
       "executable": false
     },
     "deploy-demo.json": {
@@ -1964,7 +1964,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "209b58d27a39a5aab770d87e44969ebe8eac42e0a051f15473aff2ce8d7bcb2c",
+      "sha256": "2bf4c8784991aa77611b908d8e63029f7fcd7a1d96f6ffe72c2f5b6cd63fbba2",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2328,11 +2328,11 @@
       "executable": false
     },
     "src/mallet/reports/profit-sources.ts": {
-      "sha256": "14d1064700f94a180ee18fa72274f8191acd5c6d0296c7966558e681f10e0a4e",
+      "sha256": "c5de199a22f8377e7be97e11845f83fc41ad92a551e621243986b5cdd5ff5b4b",
       "executable": false
     },
     "src/mallet/reports/profitability.ts": {
-      "sha256": "e0890bb86a4fd4de3e134bc63402b9331b5c29760132ae5441b7930e288ded0f",
+      "sha256": "1b926ea78307b49ca8d0d850f5eb3387970f2e61f67300e839dab11f1da4f2d4",
       "executable": false
     },
     "src/mallet/reports/sales.ts": {
@@ -2492,7 +2492,7 @@
       "executable": false
     },
     "src/mallet/returns.ts": {
-      "sha256": "71fc214985ac0fdb4174f3cb4cefe30d119d2d22a8a8b64c90ce016637f3f090",
+      "sha256": "4a832bd0a79095148f122f5d4ea6d5166793c3753971693d7ff00403ec2212a6",
       "executable": false
     },
     "src/mallet/review-customer-door.ts": {
@@ -2828,11 +2828,11 @@
       "executable": false
     },
     "src/mallet/ui/invoice-documents.ts": {
-      "sha256": "a73c17c9f5206a71164003ea017c82924acb74f1a0d598d7f09aaea72f361ba4",
+      "sha256": "4a115babc4034b0494dc3fdc622db34d7d05b0bb9c0f3201975d8db86566ebe1",
       "executable": false
     },
     "src/mallet/ui/job.ts": {
-      "sha256": "3b70d4e558e5dde68dd04cddf196f0d8b81ed9a8ab1e2582b21899bc5f856123",
+      "sha256": "af856a25e1cabd647ec5efb64cc6b15ec2a445b100b8b3135a4da7ebc871c684",
       "executable": false
     },
     "src/mallet/ui/jobs.ts": {
@@ -2916,7 +2916,7 @@
       "executable": false
     },
     "src/mallet/ui/returns.ts": {
-      "sha256": "2c1e4466d9839fe38c9e74a51b18e1faf36fd43344f6789731d09862a44d5e92",
+      "sha256": "5ed9ecc652571a6f0c2bcc8ccf34af8ad600e86703c79d480e95b84a7259f2bf",
       "executable": false
     },
     "src/mallet/ui/reviews.ts": {
@@ -5552,7 +5552,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "b49be8195f233447984be9fe457595d5380f758cc536094ec1edeec3c143a409",
+      "sha256": "ed3ad6ff135ac2768c52842c00d1916b36b520f35a1d63191d00467e2fd455e4",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -5620,7 +5620,7 @@
       "executable": false
     },
     "tests/return-browser.mjs": {
-      "sha256": "5209e074d0dbdc12b2a7d67fd5818275588ce1613a58c562a55698cbf15219cc",
+      "sha256": "f877b499a6381352cf003cb96cacf44eca2dbcee45ae13e639e9955c60b25356",
       "executable": false
     },
     "tests/reviews-browser.mjs": {
@@ -5632,7 +5632,7 @@
       "executable": false
     },
     "tests/sales-report.test.mjs": {
-      "sha256": "e668c6ec1d709012a5385d494007ed6617e70dcf51226e3bb603b39e934d71e8",
+      "sha256": "9667cf4c3a422603523e333feec28963db185ebe81b2416fd71cb3627b8bc3af",
       "executable": false
     },
     "tests/sales-tax.test.mjs": {
@@ -5897,6 +5897,10 @@
     },
     "tests/support/parts-browser.mjs": {
       "sha256": "2a87c99b12c87f4e25d75b0116280199b475f659c4ccfbcfdf74f3ae7ba2a74f",
+      "executable": false
+    },
+    "tests/support/pickup-review-journey.mjs": {
+      "sha256": "df7b2efa8d006ab8d1a10dcff9fd4d6cee468d1d35868bfef73596bcbae3cd39",
       "executable": false
     },
     "tests/support/portable-repair.mjs": {

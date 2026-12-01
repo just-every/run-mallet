@@ -6,7 +6,7 @@ import {lineKey,repairCosts} from './profit-sources'
 import {allocate,margin,round,sum,type ProfitLine,type SupplierShare} from './profit-money'
 import {costRateHistory} from './cost-rates'
 
-function repairProfit(s:State,job:Row,now:string){
+export function repairProfit(s:State,job:Row,now=new Date().toISOString()){
  const sublets=rows(s,'sublet').filter(r=>r.jobId===job.id),invoice=rows(s,'invoice').find(i=>i.jobId===job.id&&['approved','exported'].includes(i.status)&&i.approval)
  const credits=invoice?rows(s,'creditNote').filter(n=>n.invoiceId===invoice.id):[]
  const lines:ProfitLine[]=jobEstimates(s,job).flatMap(q=>{
@@ -14,7 +14,7 @@ function repairProfit(s:State,job:Row,now:string){
   if(!rev)return []
   return rev.lines.filter((l:any)=>q.authorisation.lineIds.includes(l.id)).map((l:any)=>{
    const quantityMilli=authorizedCap(s,q,l),scope=sublets.flatMap(r=>r.scopes).find((x:any)=>x.estimateId===q.id&&x.revision===rev.n&&x.lineId===l.id)
-   const billed=invoice?.lines.filter((i:any)=>i.id===l.id&&i.sourceEstimateId===q.id&&i.sourceRevision===rev.n)??[]
+   const billed=invoice?.lines.filter((i:any)=>i.id===l.id&&(i.sourceEstimateId??invoice.estimateId)===q.id&&(i.sourceRevision??invoice.estimateRevision)===rev.n)??[]
    const credited=credits.flatMap(n=>n.lines).filter((i:any)=>i.lineId===l.id&&i.sourceEstimateId===q.id&&i.sourceRevision===rev.n)
    const uses=rows(s,'stockUse').filter(u=>u.jobId===job.id&&u.estimateId===q.id&&u.revision===rev.n&&u.lineId===l.id)
    const suppliers=new Set<string>(uses.map(u=>rows(s,'stockLot').find(lot=>lot.id===u.lotId)?.supplier).filter(Boolean))
