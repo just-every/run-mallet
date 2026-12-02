@@ -700,7 +700,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "ff8f422ec2f80b97b4ec65859cda29a231c98e7550cde08e5db26a96984e1dad",
+      "sha256": "a9bf09d9b4ba0974e2c4444e0a8f3e908a8123ce8feabe907b130daa4f70a736",
       "executable": false
     },
     "docs/operations.md": {
@@ -5748,7 +5748,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "0fde06cd4be62fcaca8061468d1ecfe44ca6b2e755a02a7f3ad128f4f68a95d1",
+      "sha256": "1497a7f3d8dcade600fe2b3331a0c0c51fd87953af57c62a3af6a40970c6b62f",
       "executable": false
     },
     "tests/media-browser.mjs": {

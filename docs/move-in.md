@@ -50,18 +50,29 @@ attempting the repair.
    Supply the latest trusted archive as the erasure journal. Stop if the
    restore reports a later erasure. Open the original move-in journal in the
    restored shop and recover its retained Customers and Vehicles JSON.
-2. Keep both original files unchanged. In a working copy of the Vehicles
-   response, add a top-level `recovery` object alongside `assets`. Record the
-   old move-in job ID, the good archive's SHA-256 and the reason for recovery.
-   Keep every source row and ID intact. The additional wrapper field appears
-   in the preview as unmapped metadata and gives the repair a fresh fingerprint.
-   Reapplying the unchanged snapshots addresses the reversed job and returns
-   `IMPORT_ALREADY_REVERSING`.
-3. Rehearse the new import on a copy of the current workshop. Approve the
-   fingerprint only if the preview adds exactly the missing vehicles, with
-   their original Mallet IDs and no overlapping records. Repeat the reviewed
-   import in the working installation. Check the recovered vehicle links and
-   later work. Keep both the original undo journal and the new import receipt.
+2. Compare the original journal's source links and the vehicles in the good
+   backup with the current register. Identify the original Mallet IDs missing
+   because of this undo. A move-in may have reused vehicles from another job
+   that are still in the register.
+3. Keep both original files unchanged. Make working JSON objects with just
+   the `assets` rows for the missing vehicles and the `customers` rows those
+   vehicles reference. Copy each selected row unchanged, including its source
+   ID. Leave old wrapper metadata in the original files. In the working
+   Vehicles object, add a top-level `recovery` object alongside `assets` with the
+   old job ID, the good backup file's SHA-256 and the reason for recovery.
+   This is retained as unmapped metadata and gives the repair a fresh
+   fingerprint. Reapplying the unchanged snapshots addresses the reversed job
+   and returns `IMPORT_ALREADY_REVERSING`. If the working files exceed the
+   documented limits, split the vehicles into smaller batches and include the
+   referenced customer rows in each batch.
+4. Rehearse each batch on a copy restored from the fresh backup of the
+   current workshop. Check the preview's **Full source and plan** against the
+   expected vehicle count, original Mallet IDs and customer links. Stop on
+   any overlap or conflict. Approve and continue each reviewed import until
+   its journal says **completed**. Repeat the rehearsed imports in the working
+   installation. Verify the recovered vehicles, later work and current access
+   before resuming writes. Keep the original undo journal and the repair
+   receipts.
 
 ### Mapping and review
 
