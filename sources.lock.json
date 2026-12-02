@@ -1116,7 +1116,7 @@
       "executable": false
     },
     "public/app/board-live.js": {
-      "sha256": "edbc4141e50fffc1ccf030f0cb22e1d8d66239dd89b98a2567bc58710a9c8c6b",
+      "sha256": "314e4726df0c5b86289e31b3fbac07ad8e753823fc1ed5c797f5b71829117614",
       "executable": false
     },
     "public/app/board.css": {
@@ -2872,7 +2872,7 @@
       "executable": false
     },
     "src/mallet/ui/board.ts": {
-      "sha256": "4d3f27a191d66cda7985bdb0c0125a4461d3508cfb7708b97fef1d4fd1e4c292",
+      "sha256": "88b09b72fb811575e202438b96774e34471bb45b073f81c320fb454fc48c8053",
       "executable": false
     },
     "src/mallet/ui/bookings.ts": {
@@ -3068,7 +3068,7 @@
       "executable": false
     },
     "src/mallet/ui/repair.ts": {
-      "sha256": "d27338ee24de5ba3518621b10503756f19bb675b7f0c07dbb0dcae9a63484d16",
+      "sha256": "fd067e7d6b682ecb452a8ad0d4491f2384742f2ba65622d62558f4b82c73ead1",
       "executable": false
     },
     "src/mallet/ui/replenishment.ts": {

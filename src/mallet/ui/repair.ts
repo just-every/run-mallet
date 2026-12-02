@@ -1,4 +1,4 @@
-import {timeSeconds} from '../time'
+import {timeRange,timeSeconds} from '../time'
 // One repair order as the screens read it: its job, vehicle, estimate, invoice and any plan waiting for a person,
 // the board column it stands in and its blocker chip. Everything here is derived from records; nothing is stored.
 import {rows,type Tone} from './common'
@@ -9,13 +9,14 @@ export type Column=Stage
 export const columns:[Column,string][]=stages.map(([id,label])=>[id,label])
 const shared:Record<string,string>={phone:'by phone',email:'by email',printed:'on paper','in person':'in person','manual share':'by hand'}
 
-export type Repair={job:any,asset:any,estimate:any,rev:any,invoice:any,plans:any[],column:Column,chip:[string,Tone],sold:number,clocked:number}
+export type Repair={job:any,asset:any,estimate:any,rev:any,invoice:any,plans:any[],column:Column,chip:[string,Tone],sold:number,clocked:number,runningTimers:number}
 
 // Sold hours are authorized labor; clocked hours come only from elapsed TIME-001 timer intervals.
 function hours(state:any,job:any) {
  const sold=jobEstimates(state,job).reduce((sum,q)=>sum+q.revisions.at(-1).lines.filter((l:any)=>l.kind==='labor'&&q.authorisation?.lineIds.includes(l.id)).reduce((n:number,l:any)=>n+authorizedCap(state,q,l),0),0)/1000
- const clocked=rows(state,'timeEntry').filter(t=>t.kind==='job'&&t.jobId===job.id).reduce((n:number,t:any)=>n+timeSeconds(t),0)/3600
- return {sold,clocked}
+ const timers=rows(state,'timeEntry').filter(t=>t.kind==='job'&&t.jobId===job.id),now=new Date().toISOString()
+ const clocked=timers.reduce((sum,t)=>sum+timeSeconds(t,now),0)/3600
+ return {sold,clocked,runningTimers:timers.filter(t=>timeRange(t).endAt===null).length}
 }
 export const clock=(hrs:number)=>{const minutes=Math.round(hrs*60);return `${Math.floor(minutes/60)}:${String(minutes%60).padStart(2,'0')}`}
 // "In bay 1 · 1:54/3.6 h": each half keeps its words together, so a narrow chip wraps only after the dot.
@@ -24,7 +25,7 @@ export const hrs=(value:number)=>`${Number(value.toFixed(2))} hr${value===1?'':'
 
 export function repair(state:any,job:any):Repair {
  const asset=rows(state,'asset').find(a=>a.id===job.assetId)??job.asset,estimate=rows(state,'estimate').find(x=>x.id===job.estimateId),invoice=rows(state,'invoice').find(x=>x.jobId===job.id)
- const rev=estimate?.revisions?.at(-1),plans=rows(state,'proposal').filter(p=>p.jobId===job.id&&p.status==='pending'),{sold,clocked}=hours(state,job)
+ const rev=estimate?.revisions?.at(-1),plans=rows(state,'proposal').filter(p=>p.jobId===job.id&&p.status==='pending'),{sold,clocked,runningTimers}=hours(state,job)
  const column=flowStage(state,job)
  let chip:[string,Tone]=['Booked','']
  if(job.status==='canceled'||job.status==='lost')chip=[job.status==='lost'?'Lost':'Canceled','']
@@ -42,7 +43,7 @@ export function repair(state:any,job:any):Repair {
  else if(column==='approval'&&estimate)chip=estimate.status==='approved'?['Ready to share','cyan']:rev.preparedBy.role==='agent'?['Draft to approve','amber']:['Draft','']
  else if(column==='diagnosis')chip=['Diagnosis','cyan']
  if(plans.length&&column!=='closed')chip=['Needs approval','amber']
- return {job,asset,estimate,rev,invoice,plans,column,chip,sold,clocked}
+ return {job,asset,estimate,rev,invoice,plans,column,chip,sold,clocked,runningTimers}
 }
 
 // Work an agent prepared that waits for a person: draft estimates, dispatch plans and invoice drafts.

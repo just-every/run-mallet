@@ -13,10 +13,11 @@ function bays(open:Repair[],names:Names) {
  const ids=[...new Set(open.map(r=>String(r.job.bayId)))].sort((a,b)=>bayNumber(a)-bayNumber(b)||a.localeCompare(b))
  if(!ids.length)return ''
  return `<section class="bays" aria-label="Bays">${ids.map(id=>{
-  const r=open.filter(x=>x.job.bayId===id&&x.job.status==='working').sort((a,b)=>b.job.startAt.localeCompare(a.job.startAt))[0]
+  const r=open.filter(x=>x.job.bayId===id&&(x.job.status==='working'||x.runningTimers>0)).sort((a,b)=>b.job.startAt.localeCompare(a.job.startAt))[0]
   if(!r)return `<div class="bay"><strong>${e(id)}</strong><p class="muted">Available</p></div>`
-  const sold=r.sold||r.clocked
-  return `<a class="bay" href="/app?ro=${e(r.job.id)}#ro"><strong>${e(id)}</strong><span>${e(person(names,r.job.technicianId))}</span><span class="muted">${sold?`${hrs(r.sold)} sold · clocked ${clock(r.clocked)}`:'Work recorded'}</span>${sold?`<progress max="${sold}" value="${Math.min(r.clocked,sold)}">${clock(r.clocked)}</progress>`:''}</a>`
+  const live=r.runningTimers?` data-running-timers="${r.runningTimers}" data-elapsed-ms="${Math.round(r.clocked*3600000)}"`:''
+  const elapsed=`<span data-clock>${clock(r.clocked)}</span>`
+  return `<a class="bay"${live} href="/app?ro=${e(r.job.id)}#ro"><strong>${e(id)}</strong><span>${e(person(names,r.job.technicianId))}</span><span class="muted">${hrs(r.sold)} sold · clocked ${elapsed}</span>${r.sold?`<progress aria-label="Clocked hours against sold labor" max="${r.sold}" value="${Math.min(r.clocked,r.sold)}">${clock(r.clocked)}</progress>`:''}</a>`
  }).join('')}</section>`
 }
 

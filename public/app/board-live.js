@@ -5,6 +5,21 @@
  if(!board&&!empty)return
  let version=(board??empty).dataset.boardVersion??null,timer,controller,stopped=false
  const interval=500
+ // The server snapshot includes approved revisions and only the viewer's visible intervals.
+ // Advance it with monotonic browser time so a device's wall clock cannot skew a repair.
+ let sampledAt=performance.now()
+ function tick(){
+  const sinceSample=performance.now()-sampledAt
+  for(const bay of document.querySelectorAll('.bay[data-running-timers]')){
+   const elapsed=Number(bay.dataset.elapsedMs)+Number(bay.dataset.runningTimers)*sinceSample
+   const minutes=Math.round(elapsed/60000),value=`${Math.floor(minutes/60)}:${String(minutes%60).padStart(2,'0')}`
+   const clock=bay.querySelector('[data-clock]'),progress=bay.querySelector('progress')
+   if(clock.textContent!==value)clock.textContent=value
+   if(progress)progress.value=Math.min(progress.max,elapsed/3600000)
+  }
+ }
+ const ticker=setInterval(tick,1000)
+ document.addEventListener('mallet:board-updated',()=>{sampledAt=performance.now();tick()})
  function status(failed){
   let message=document.querySelector('[data-board-live-status]')
   if(!failed){message?.remove();return}
@@ -77,6 +92,6 @@
   finally{clearTimeout(timeout);controller=null;if(!stopped&&document.visibilityState==='visible')timer=setTimeout(poll,interval)}
  }
  document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(document.visibilityState==='visible'){if(!controller)poll()}else controller?.abort()})
- addEventListener('pagehide',()=>{stopped=true;clearTimeout(timer);controller?.abort()},{once:true})
+ addEventListener('pagehide',()=>{stopped=true;clearTimeout(timer);clearInterval(ticker);controller?.abort()},{once:true})
  timer=setTimeout(poll,interval)
 })()
