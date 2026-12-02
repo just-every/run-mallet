@@ -28,6 +28,19 @@
       ]
     },
     {
+      "name": "mallet.estimates.prepare_from_findings",
+      "scope": "inspection:estimate",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "AGENT-001",
+        "ADV-001"
+      ]
+    },
+    {
       "name": "mallet.estimates.revise",
       "scope": "estimate:revise",
       "readOnly": false,
@@ -37,6 +50,18 @@
       "clauses": [
         "AGENT-001",
         "ESTIMATE-001"
+      ]
+    },
+    {
+      "name": "mallet.inspections.findings",
+      "scope": "inspection:estimate",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "AGENT-001",
+        "ADV-001"
       ]
     },
     {
@@ -73,6 +98,28 @@
       "clauses": [
         "AGENT-001",
         "WORKSHOP-001"
+      ]
+    },
+    {
+      "name": "mallet.advisor.compare_parts",
+      "scope": "parts:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "ADV-004"
+      ]
+    },
+    {
+      "name": "mallet.advisor.source",
+      "scope": "parts:prepare",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "ADV-004"
       ]
     }
   ],
@@ -323,6 +370,132 @@
         "version": {
           "$from": "completed",
           "pointer": "/records/job/0/version"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "inspection-findings",
+      "tool": "mallet.inspections.findings",
+      "args": {
+        "jobId": {
+          "$fixture": "findingRepair",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "inspection findings"
+          }
+        }
+      ]
+    },
+    {
+      "id": "finding-estimate",
+      "tool": "mallet.estimates.prepare_from_findings",
+      "args": {
+        "jobId": {
+          "$from": "inspection-findings",
+          "pointer": "/jobId"
+        },
+        "version": {
+          "$from": "inspection-findings",
+          "pointer": "/version"
+        },
+        "findings": [
+          {
+            "$from": "inspection-findings",
+            "pointer": "/findings/0/selection"
+          },
+          {
+            "$from": "inspection-findings",
+            "pointer": "/findings/1/selection"
+          },
+          {
+            "$from": "inspection-findings",
+            "pointer": "/findings/2/selection"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 3
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 3,
+            "kind": "inspection findings"
+          }
+        }
+      ]
+    },
+    {
+      "id": "compare-parts",
+      "tool": "mallet.advisor.compare_parts",
+      "args": {
+        "jobId": {
+          "$fixture": "backorder",
+          "pointer": "/jobId"
+        },
+        "specialPartId": {
+          "$fixture": "backorder",
+          "pointer": "/specialPartId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "source-parts",
+      "tool": "mallet.advisor.source",
+      "args": {
+        "jobId": {
+          "$from": "compare-parts",
+          "pointer": "/jobId"
+        },
+        "version": {
+          "$from": "compare-parts",
+          "pointer": "/version"
+        },
+        "specialPartId": {
+          "$from": "compare-parts",
+          "pointer": "/specialPartId"
+        },
+        "partVersion": {
+          "$from": "compare-parts",
+          "pointer": "/partVersion"
+        },
+        "quoteId": {
+          "$from": "compare-parts",
+          "pointer": "/quotes/0/id"
+        },
+        "reference": {
+          "$fixture": "backorder",
+          "pointer": "/reference"
+        },
+        "shipTo": {
+          "$fixture": "backorder",
+          "pointer": "/shipTo"
         }
       },
       "expect": [

@@ -2,7 +2,7 @@ import {inspectionStatus} from '../inspections'
 import {attendanceObservations,latestAttendance} from '../booking-attendance'
 import {ratio} from './technicians'
 import {flowStage} from '../flow'
-import {put,rows,who,type Context,type State} from '../model'
+import {put,rows,who,type Context,type Row,type State} from '../model'
 import type {Period} from './technicians'
 
 /** Record only observed changes. Older repairs never acquire an invented stage history. */
@@ -15,6 +15,14 @@ export function retainStageChanges(c:Context,events:any[]) {
   const sources=events.filter(e=>e.jobId===jobId)
   put(c.s,'stageEvent',{jobId,sequence:(prior?.sequence??0)+1,stage,at:c.now,by:who(c),eventIds:sources.map(e=>e.id),commands:sources.map(e=>e.kind),completeHistory:prior?.completeHistory??sources.some(e=>e.kind==='job.book')})
  }
+}
+
+export function promiseComparison(job:Row,promise:Row|undefined,now:string) {
+ // Completion is judged against the promise in force then, never a later revision.
+ const revision=promise?.revisions.filter((r:any)=>!job.completedAt||r.at<=job.completedAt).at(-1)
+ if(!promise||!revision?.pickupAt)return null
+ const pickupAt=revision.pickupAt as string
+ return {pickupAt,revision:revision.n,sourceId:promise.id,completionVarianceMs:job.completedAt?Date.parse(job.completedAt)-Date.parse(pickupAt):null,overdue:!job.completedAt&&!job.closure&&now>=pickupAt}
 }
 
 /** The caller supplies the same native job visibility as the workshop state door. */
@@ -30,9 +38,7 @@ export function turnaroundReport(s:State,p:Period,now:string,fullVisibility=true
    return {stage:event.stage,from:event.at,to,durationMs:Math.max(0,Date.parse(to)-Date.parse(event.at)),stageEventId:event.id,eventIds:event.eventIds,commands:event.commands}
   })
   const promise=rows(s,'promise').find(r=>r.jobId===job.id)
-  // Completion is judged against the promise in force then, never a later revision.
-  const promiseRevision=promise?.revisions.filter((r:any)=>!job.completedAt||r.at<=job.completedAt).at(-1)
-  const pickupAt=promiseRevision?.pickupAt??null,completion=job.completedAt??null
+  const completion=job.completedAt??null
   const inspections=rows(s,'inspection').filter(i=>i.jobId===job.id).map(i=>({id:i.id,complete:inspectionStatus(i).complete,inspected:inspectionStatus(i).inspected,total:inspectionStatus(i).total}))
   const reports=rows(s,'inspectionReport').filter(r=>r.jobId===job.id).map(r=>({id:r.id,views:rows(s,'diagnosisLinkView').filter(v=>v.reportId===r.id).length}))
   const comebacks=rows(s,'warranty').filter(w=>w.originalJobId===job.id).map(w=>({id:w.id,jobId:w.jobId,at:w.at}))
@@ -41,7 +47,7 @@ export function turnaroundReport(s:State,p:Period,now:string,fullVisibility=true
    cycleMs:completion?Date.parse(completion)-Date.parse(job.createdAt):null,
    elapsedMs:Math.max(0,endMs-Date.parse(job.createdAt)),intervals,
    stageTotalsMs:Object.fromEntries([...new Set(intervals.map(i=>i.stage))].map(stage=>[stage,intervals.filter(i=>i.stage===stage).reduce((sum,i)=>sum+i.durationMs,0)])),
-   promise:pickupAt?{pickupAt,revision:promiseRevision.n,sourceId:promise!.id,completionVarianceMs:completion?Date.parse(completion)-Date.parse(pickupAt):null,overdue:!completion&&!job.closure&&now>=pickupAt}:null}
+   promise:promiseComparison(job,promise,now)}
  })
  const appointments=rows(s,'appointment').filter(a=>a.status==='confirmed'&&Date.parse(a.startAt)>=p.startMs&&Date.parse(a.startAt)<p.endMs).map(a=>({id:a.id,version:a.version,startAt:a.startAt,service:a.service.name,attendance:latestAttendance(a),attendanceObservations:attendanceObservations(a)}))
  const due=appointments.filter(a=>a.startAt<=now),observed=due.filter(a=>a.attendance),noShows=observed.filter(a=>a.attendance.outcome==='no-show').length

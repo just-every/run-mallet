@@ -33,21 +33,22 @@ export async function createLink(db:D1Database,actor:Actor,authority:Authority,i
  return {...row,url:`${origin}/inspection/${token}`}
 }
 const unavailable=async(status=404)=>page('Link not available','<section class="card"><p>This inspection link is not available. Ask your repair shop for a new link.</p></section>',undefined,status,{heading:false})
-/** The customer's read-only view: no session, GET only, and the same answer for unknown, expired and revoked links. */
+/** Customer links need no session and answer identically when unknown, expired or revoked. */
 export async function customerLinkResponse(request:Request,original:Bindings):Promise<Response|null> {
  const url=new URL(request.url),match=url.pathname.match(/^\/inspection\/([^/]*)(\/.*)?$/)
  if(!match)return null
  const env=runtimeBindings(original)
  if(url.origin!==env.AUTH_ORIGIN||(request.headers.has('host')&&request.headers.get('host')?.toLowerCase()!==url.host.toLowerCase()))return new Response('Not found',{status:404})
- if(!['GET','HEAD'].includes(request.method))return unavailable(405)
+ const submitting=request.method==='POST'&&['/questions','/decision'].includes(match[2])
+ if(!submitting&&!['GET','HEAD'].includes(request.method))return unavailable(405)
  if(!/^[A-Za-z0-9_-]{43}$/.test(match[1]))return unavailable()
- const found=await env.DB.prepare('SELECT id FROM mallet_customer_links WHERE token_hash=?').bind(await digest(match[1])).first<{id:string}>()
+ const hash=await digest(match[1]),found=await env.DB.prepare('SELECT id,job_id FROM mallet_customer_links WHERE token_hash=?').bind(hash).first<{id:string;job_id:string}>()
  if(!found)return unavailable()
  const s=await load(env.DB),now=new Date().toISOString(),link=rows(s,'diagnosisLink').find(l=>l.id===found.id)
- if(!link||!linkActive(link,now))return unavailable()
+ if(!link||link.jobId!==found.job_id||!linkActive(link,now))return unavailable()
  const job=rows(s,'job').find(j=>j.id===link.jobId)
  if(!job)return unavailable()
- if(link.reportId)return reportLinkView(request,env,s,link,'/inspection/'+match[1],match[2]??'')
+ if(link.reportId)return reportLinkView(request,env,s,link,hash,'/inspection/'+match[1],match[2]??'')
  if(match[2])return unavailable()
  // A view receipt is appended; it never changes an approval.
  if(request.method==='GET'){const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO mallet_records(kind,id,revision,value) VALUES(?,?,?,?)').bind('diagnosisLinkView',id,1,JSON.stringify({id,version:1,linkId:link.id,jobId:link.jobId,at:now})).run()}

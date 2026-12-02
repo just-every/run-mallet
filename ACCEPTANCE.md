@@ -8,10 +8,10 @@ The primary journey: check in the customer and asset, diagnose and inspect, pric
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 23 | 75 | 54 | 152 |
+| Core | 24 | 89 | 39 | 152 |
 | Agent surface | 0 | 13 | 5 | 18 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 23 | 88 | 59 | 170 |
+| Full target | 24 | 102 | 44 | 170 |
 
 Judged from the code and tests at commit `ef05bdd98623be2787920e14bf3aedb0d8d4f812` (30 October 2026). Field proof register: 12 rows; 0 passed, 0 failed, 12 not run.
 
@@ -97,10 +97,11 @@ Core · published · **partial** · Cites BASE-AGENT-004, BASE-AGENT-005, BASE-A
 
 Core · published · **partial** · Cites BASE-INPUT-003, BASE-OPS-003, BASE-OPS-004 · Rules D-1, D-2, D-3
 
-**Requirement.** Saved RepairShopr customer and asset JSON snapshots use the Base import kit. Preview writes no business records; apply requires the reviewed fingerprint, retains originals, source links and a journal, and supports bounded continuation. Undo refuses changed or used records. MOVE-009 extends the existing register move to repair history.
+**Requirement.** Saved RepairShopr customer and asset JSON snapshots and Tekmetric Customers CSV use the Base import kit. Preview writes no business records; apply requires the reviewed fingerprint, retains originals, source links and a journal, and supports bounded continuation. Undo refuses changed or used records. MOVE-009 extends the existing register move to repair history.
 
 **Acceptance.**
 1. Upload customers and customer-assets API snapshots, preview and apply the fingerprint, replay, resume and undo; inspect originals and journal, and prove an asset used by a new visit survives undo.
+2. Upload a Tekmetric Customers CSV, check reviewed account and contact effects and row diagnostics, replay without duplicates, and prove a different installation cannot read the job.
 
 **Evidence.** `src/mallet/imports/service.ts`; `src/mallet/imports/snapshots.ts`; `tests/mallet.test.mjs`; "import undo preserves an asset once it has a native repair visit" compares the complete used asset and native visit across refused undo. These added assertions retain the current main judgment pending review.
 **Gap.** Not asserted in the old cited evidence: An asset with a native visit itself survives undo; Journal retains resumed batches. Asserted: Preview leaves the asset population absent; Exact reviewed import population; Apply replay has one job identity; Journal retains originals; Undo removes untouched assets.
@@ -152,15 +153,15 @@ Core · target · **partial** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3
 
 #### VEH-001 — Vehicle identity and VIN decode
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Store VIN, plate/state, year/make/model, engine, trim, drivetrain, fuel and vehicle-specific fitment; scan VIN/plate from a phone and decode through NHTSA vPIC and a licensed US plate provider such as CarMD. A staff correction keeps raw decode provenance and never conflates two vehicles.
 
 **Acceptance.**
 1. Scan a VIN and state plate through intake, compare decoded engine/trim with provider evidence, correct an ambiguous result and show duplicate warnings and manual entry when decode is unavailable.
 
-**Evidence.** None.
-**Gap.** No structured vehicle fields, camera VIN/plate scan or decode provider connection.
+**Evidence.** `tests/media.test.mjs`; `tests/vin-check-in-browser.mjs` — an advisor explicitly decodes a queued VIN through a vPIC fixture, compares the source response, keeps staff corrections, matches an existing vehicle and saves manual details when lookup fails. An empty installation restores the vehicle specifications and original lookup response.
+**Gap.** Phone VIN/plate scanning, structured plate/state fields, licensed plate lookup and vehicle-specific fitment remain open.
 
 #### VEH-002 — Mileage and service intervals
 
@@ -328,12 +329,13 @@ Core · target · **done** · Cites BASE-ROLE-001, BASE-INPUT-003, BASE-MAIL-001
 
 Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-003, BASE-MAIL-001, BASE-DATA-003, BASE-DATA-006, BASE-OPS-003, BASE-OPS-004 · Rules D-1, D-2, D-3
 
-**Requirement.** Text/email a branded mobile report showing measurements, urgency, technician evidence and an advisor-reviewed plain-language explanation, linked to exact estimate lines; record delivery and views without treating a view as approval. Customer delivery must preserve DVI-002 private-original control; a prepared shared variant is never itself delivery. It extends the DIAG-001 customer inspection link (token, expiry, revocation, view receipts and the staff-note boundary) with shared media, delivery and view analytics. Owner/admin explicitly review an immutable report snapshot of current inspection results, urgency, exact measurements, a plain-language explanation, selected completed shared photo/video variants, and selected lines of a current person-approved estimate revision. The report uses the existing hashed 256-bit, 1–30 day, revocable read-only inspection link; every media request and chunk page rechecks link authority and only serves the reviewed shared variants, never originals. Customer pages omit staff identities, notes, costs, contacts and unselected lines. Proposal pages retain their exact revision and label superseded revisions historical. Owner/admin verify the email recipient and record explicit customer permission before one durable send claim; that claim permits no automatic retry. Signed Resend delivery events are accepted only with the configured installation webhook key, exact retained provider message ID and reviewed recipient; bounded original bytes, timestamp verification and durable event identity checks reject forged, stale, foreign and conflicting events. Deferred, delivered, bounced, suppressed and complaint facts remain separate from submission handoff; older nonterminal events cannot regress a terminal fact. Receipt handling sends nothing and changes no approval; private owner/admin pages show the provider state and last report-view time, and archives preserve the receipts while excluding verification keys. Report views are counted and timestamped without changing any repair, inspection, estimate or approval. MSG-001 inherits these reviewed-report and explicit-send boundaries for SMS; GOV-006 inherits report/media retention without automatic deletion before its policy ships. The governing recorded decision is RL-3. Technical formats and custody parameters are in [contract mechanisms](docs/contract-mechanisms.md#dvi-003).
+**Requirement.** Text/email a branded mobile report showing measurements, urgency, technician evidence and an advisor-reviewed plain-language explanation, linked to exact estimate lines; record delivery and views without treating a view as approval. Customer delivery must preserve DVI-002 private-original control; a prepared shared variant is never itself delivery. It extends the DIAG-001 customer inspection link (token, expiry, revocation, view receipts and the staff-note boundary) with shared media, delivery and view analytics. Owner/admin explicitly review an immutable report snapshot of current inspection results, urgency, exact measurements, a plain-language explanation, selected completed shared photo/video variants, and selected lines of a current person-approved estimate revision. The report uses the existing hashed 256-bit, revocable inspection link and its DIAG-001 lifetime for read-only evidence; every media request and chunk page rechecks link authority and only serves the reviewed shared variants, never originals. ADV-002 permits questions on links to reviewed reports. Staff can publish a reply only while that exact link has local authority. Customer pages omit staff identities, notes, costs, contacts and unselected lines. Proposal pages retain their exact revision and label superseded revisions historical. Owner/admin verify the email recipient and record explicit customer permission before one durable send claim; that claim permits no automatic retry. The advisor can opt in to EST-003 signing in the same email when the report covers every line of one current, undecided, person-approved estimate for a non-fleet repair and the recipient matches the repair’s customer email. A provider handoff or development outbox record enables a same-origin decision form under that report link, valid for at most seven days while its parent link and exact estimate are current and the recipient has stayed the same. Choosing approve or decline on every line, typing a name and consenting records the standard signed receipt on the repair order. Revoking the report link or revising the estimate blocks a pending form. Signed Resend delivery events are accepted only with the configured installation webhook key, exact retained provider message ID and reviewed recipient; bounded original bytes, timestamp verification and durable event identity checks reject forged, stale, foreign and conflicting events. Deferred, delivered, bounced, suppressed and complaint facts remain separate from submission handoff; older nonterminal events cannot regress a terminal fact. Receipt handling sends nothing and changes no approval; private owner/admin pages show the provider state and last report-view time, and archives preserve the receipts while excluding verification keys. Report views are counted and timestamped without changing any repair, inspection, estimate or approval. MSG-001 inherits these reviewed-report and explicit-send boundaries for SMS; GOV-006 inherits report/media retention without automatic deletion before its policy ships. The governing recorded decision is RL-3. Technical formats and custody parameters are in [contract mechanisms](docs/contract-mechanisms.md#dvi-003).
 
 **Acceptance.**
 1. Send an inspection report to a customer phone, play its video and open a proposed repair; a viewed report leaves all approval decisions unchanged.
+2. From the report on a phone, approve the brakes, decline the cabin filter and sign. Verify both decisions in the repair order’s signed receipt. Revoke the report, revise the estimate or change its recipient before submitting an open form and verify no decision is recorded. Changing the recipient back does not reactivate an old signing link.
 
-**Evidence.** `tests/mallet.test.mjs`
+**Evidence.** `tests/mallet.test.mjs` covers read-only review, delivery and viewing. `tests/inspection-report-browser.mjs` proves phone signing, the repair-order receipt, and refusal after revocation, revision or a recipient change.
 **Gap.** ct 22 Oct 12:58Z APPROVED AS LANDED. Email leg only: SMS stays MSG-001's and report/media retention stays GOV-006's as named Gaps; DVI-003 stays PARTIAL. Resend downstream email delivery is proved at the controlled network edge; SendGrid events whose message ID differs from its submission receipt remain unconfirmed, and Cloudflare queue delivery is not wired.
 
 #### DVI-004 — Inspection history comparison
@@ -374,15 +376,16 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001, BASE-DATA-0
 
 #### DIAG-003 — OEM service information and recall context
 
-Core · target · **missing** · Rules D-1, D-2, D-3 · Register R-6
+Core · target · **partial** · Rules D-1, D-2, D-3 · Register R-6
 
-**Requirement.** Open licensed OEM repair procedures, fluid specifications, technical service bulletins, recall references and maintenance schedules matched to VIN/engine through MOTOR, ALLDATA and ProDemand; show provenance and licensing restrictions. Recall completion requires an authorized repair record.
+**Requirement.** Open licensed OEM repair procedures, fluid specifications, technical service bulletins, recall references and maintenance schedules matched to VIN/engine through MOTOR, ALLDATA and ProDemand; show provenance and licensing restrictions. Recall completion requires an authorized repair record. On a vehicle repair order, staff can search the public NHTSA recall feed by model year, make and model. Label results as model-level matches and retain the selected campaign and source on the repair order.
 
 **Acceptance.**
 1. Look up the same VIN in each licensed connector, attach a cited procedure/TSB and recall reference to a job, and refuse a mismatched engine or expired entitlement.
+2. Look up possible recalls on a vehicle repair order and attach one selected NHTSA campaign. Reload the order and verify the campaign and its source. A successful search with zero results is distinguishable from a failed lookup.
 
-**Evidence.** None.
-**Gap.** No automotive technical-data, TSB, recall or maintenance-schedule integration.
+**Evidence.** `tests/mallet.test.mjs` — DIAG-003; `tests/support/recall-journey.mjs`
+**Gap.** The public NHTSA search and saved model-level campaign references are fixture-tested. Licensed VIN/engine matching, technical data and recall completion remain open.
 
 ### Estimates and customer authorization
 
@@ -634,15 +637,15 @@ Core · target · **partial** · From FLEET-001 · Cites BASE-ROLE-001, BASE-MAI
 
 #### FLEET-002 — Fleet billing and statement reconciliation
 
-Core · target · **missing** · From FLEET-001, FLEET-002 · Rules D-1, D-2, D-3
+Core · target · **done** · From FLEET-001, FLEET-002 · Rules D-1, D-2, D-3
 
 **Requirement.** Keep consolidated fleet statements, billing reconciliation and per-vehicle cost and downtime drill-through, distinguishing retained invoice charges and booked-to-completed intervals from verified vehicle downtime (RL-21).
 
 **Acceptance.**
 1. Send the fleet term invoice and reconcile its consolidated statement to each van’s retained charge and downtime interval.
 
-**Evidence.** None.
-**Gap.** Not implemented (ct 25 Oct 20:55Z split from FLEET-001)
+**Evidence.** `tests/mallet.test.mjs` and `tests/support/fleet-statement-journey.mjs` prove the existing term-invoice mail handoff, owner-issued UTC-dated statements for one fleet, reconciled credits, net payments and open balances by vehicle, CSV download, repair and interval drill-through, customer and installation isolation, exact statement recovery after later payment, and refusal of custody evidence from a different repair.
+**Gap.** None.
 
 ### Parts, inventory and purchasing
 
@@ -874,7 +877,7 @@ Core · target · **partial** · Cites BASE-AUDIT-001 · Rules D-1, D-2, D-3 · 
 1. Apply a fleet exemption and capped supplies fee, expire the certificate and refund a taxed line; invoice disclosures and jurisdiction tax report match the recorded rules.
 
 **Evidence.** `tests/sales-tax.test.mjs`; `tests/support/tax-custody-journey.mjs`; `tests/invoice-documents-browser.mjs`; `tests/mallet.test.mjs`; `tests/support/refunds-journey.mjs`; `tests/support/filing-tax-journey.mjs`; `tests/receivables-browser.mjs`
-**Gap.** Explicit fleet exemption, configurable discount rules and capped supplies, disposal, environmental and owner-declared permitted surcharge rules are implemented. Cumulative collected-tax reporting now separates recorded cash and captured Stripe receipts from invoice tax, with proportional half-up allocation for partial receipts and exact completed-refund tax reversals. A dedicated inclusive-UTC filing-period preview now attributes cash deposit allocations to their invoice, separately discloses original receipt dates, records owner-observed check and other-tender bank clearance, allocates partial receipt tax with cumulative half-up cents and reverses completed original-tender refund tax. Filing preview exclusions retain their recorded UTC date and omit records after the selected period end; unresolved earlier records remain visible for review. Direct original-tender customer credits and failed-refund redirections now support explicit owner-reviewed original receipt mappings, separate source and destination tax credit adjustments, and completed manual-refund tax reversal. Unattributed or nested customer-credit sources remain excluded; PAY-007 returned-tender reversals remain unbuilt. ct approved the PARTIAL filing-treatment slice on 25 Oct 2026 at 19:03Z: current owner only with fresh confirmation, explicit original receipt evidence and owner-reviewed jurisdiction legal basis; source credit tax reverses on the review UTC date and destination tax is recognized on later application or review. The owner records the legal basis. Mallet gives no tax advice and files nothing. No new cash, automatic transfer, bank verification or legal filing claim is made. US sales-tax rules by state remain a named Gap. Approved observed-clearance and allocation-date semantics: current owner only with fresh confirmation, immutable private bank evidence, no provider verification, no automatic refund, transfer or filing. A deposit is attributed on allocation, or on later observed clearance, with original receipt date retained; this preview does not decide a jurisdiction’s legal deposit-tax rule. Fixed shop fees above the saved USD cap are refused, including previously saved rules; percentage fees use discounted pre-tax parts or labor with half-up cent rounding and a cap. Discounts apply to the remaining unit price after any existing unit discount, round half up to cents before quantity extension, then reduce the percentage fee and tax basis. ct approved the extended fee and discount policy on 24 Oct at 16:25Z: owner-only review of the legal basis, recorded customer consent, half-up rounding of each remaining unit price before quantity extension, tax and percentage fees (USD 0.005 rounds up), refusal of a fixed fee above the saved cap, frozen prior amounts, renewed approval and customer authorization, and no outbound action. A declared permitted surcharge records the owner’s legal basis; Mallet never verifies legal permission. The report labels unassigned jurisdictions, retains invoice-basis totals separately, and discloses unresolved collection attribution; it is not a completed tax return or legal filing advice. ct approved mallet-tax-c30 on 23 Oct; its owner-only private custody and immutable jurisdiction declarations remain. ct approved the c31 exemption and capped supplies application on 24 Oct at 14:50Z: owner-only explicit review, a current scoped certificate for the unchanged billing account, recorded customer consent, renewed approval and customer authorization; raw certificates remain private and prior amounts remain frozen, with no automatic repricing or outbound action. TAX-002 remains PARTIAL for the remaining named gaps.
+**Gap.** Explicit fleet exemption, configurable discount rules and capped supplies, disposal, environmental and owner-declared permitted surcharge rules are implemented. Cumulative collected-tax reporting now separates recorded cash and captured Stripe receipts from invoice tax, with proportional half-up allocation for partial receipts and exact completed-refund tax reversals. A dedicated inclusive-UTC filing-period preview now attributes cash deposit allocations to their invoice, separately discloses original receipt dates, records owner-observed check and other-tender bank clearance, allocates partial receipt tax with cumulative half-up cents and reverses completed original-tender refund tax. Filing preview exclusions retain their recorded UTC date and omit records after the selected period end; unresolved earlier records remain visible for review. Direct original-tender customer credits and failed-refund redirections now support explicit owner-reviewed original receipt mappings, separate source and destination tax credit adjustments, and completed manual-refund tax reversal. Unattributed or nested customer-credit sources remain excluded; A returned check with prior observed clearance is flagged for review. Filing-period returned-tender tax reversals remain unbuilt. ct approved the PARTIAL filing-treatment slice on 25 Oct 2026 at 19:03Z: current owner only with fresh confirmation, explicit original receipt evidence and owner-reviewed jurisdiction legal basis; source credit tax reverses on the review UTC date and destination tax is recognized on later application or review. The owner records the legal basis. Mallet gives no tax advice and files nothing. No new cash, automatic transfer, bank verification or legal filing claim is made. US sales-tax rules by state remain a named Gap. Approved observed-clearance and allocation-date semantics: current owner only with fresh confirmation, immutable private bank evidence, no provider verification, no automatic refund, transfer or filing. A deposit is attributed on allocation, or on later observed clearance, with original receipt date retained; this preview does not decide a jurisdiction’s legal deposit-tax rule. Fixed shop fees above the saved USD cap are refused, including previously saved rules; percentage fees use discounted pre-tax parts or labor with half-up cent rounding and a cap. Discounts apply to the remaining unit price after any existing unit discount, round half up to cents before quantity extension, then reduce the percentage fee and tax basis. ct approved the extended fee and discount policy on 24 Oct at 16:25Z: owner-only review of the legal basis, recorded customer consent, half-up rounding of each remaining unit price before quantity extension, tax and percentage fees (USD 0.005 rounds up), refusal of a fixed fee above the saved cap, frozen prior amounts, renewed approval and customer authorization, and no outbound action. A declared permitted surcharge records the owner’s legal basis; Mallet never verifies legal permission. The report labels unassigned jurisdictions, retains invoice-basis totals separately, and discloses unresolved collection attribution; it is not a completed tax return or legal filing advice. ct approved mallet-tax-c30 on 23 Oct; its owner-only private custody and immutable jurisdiction declarations remain. ct approved the c31 exemption and capped supplies application on 24 Oct at 14:50Z: owner-only explicit review, a current scoped certificate for the unchanged billing account, recorded customer consent, renewed approval and customer authorization; raw certificates remain private and prior amounts remain frozen, with no automatic repricing or outbound action. TAX-002 remains PARTIAL for the remaining named gaps.
 
 #### PAY-001 — Stripe card and ACH collection
 
@@ -978,20 +981,20 @@ Core · target · **partial** · Rules D-1, D-2, D-3
 2. Bounce the retail check with a fee: its invoice balance reopens, AR ageing changes and a reversal reaches the QBO sandbox, while the original payment stays unchanged.
 3. The fleet statement, the REPORT-005 close and the deposit batch tie out to the cent.
 
-**Evidence.** `tests/sales-tax.test.mjs`; `tests/support/filing-tax-journey.mjs`; `tests/mallet.test.mjs`; `tests/receivables-browser.mjs`
-**Gap.** Existing recorded check and other-tender payments and deposits now have an immutable owner-observed clearing-evidence journal, privately retained and restored. Structured check number, payer, bank and date capture, named manual-tender configuration, returned-check reversal and fees, drawer and daily-close reconciliation, deposit batches and printable slips, and QBO or Xero posting remain unbuilt. BOOKS-001 requires an authorized QBO sandbox for the named acceptance receipt.
+**Evidence.** `tests/sales-tax.test.mjs`; `tests/support/filing-tax-journey.mjs`; `tests/mallet.test.mjs`; `tests/receivables-browser.mjs`; `tests/return-browser.mjs`; `tests/support/check-return-journey.mjs`
+**Gap.** Recorded check and other-tender payments and deposits have an immutable owner-observed clearing-evidence journal. The native pickup form records check number, payer, bank and date against one invoice revision. With fresh confirmation, the owner records the return date and reason against that original payment. An identical submission reuses the retained return and reopens the original invoice balance and ageing once. Original payment, bank observation and handover evidence survive the return and local recovery. An existing linked refund, reviewed credit or shortfall in backing for issued credit requires reconciliation. The handover accepts replacement tender against the reopened invoice and keeps the earlier receipt. POS-001 supplies structured counter checks, named manual tender settings, cashier close and printable deposit slips. Returns of deposit-backed or multi-invoice checks, returned-check fees, payer flags beyond the statement, shop-wide reconciliation, and QBO or Xero posting remain unbuilt. BOOKS-001 requires an authorized QBO sandbox for the named acceptance receipt.
 
 #### POS-001 — Retail counter and cash drawer
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Sell accessories/parts without a repair, apply barcode scanning, customer credits and tax, issue receipts, and reconcile opening float, cash in/out, checks and each shop-defined tender by count and total (PAY-007), drawer close and variance by cashier/location, ending in a bank deposit batch that separates cash from checks.
 
 **Acceptance.**
 1. Sell a scanned accessory, return one, split tender between cash and a check and close the drawer with a variance; cash movement, check list, deposit batch and daily sales reports reconcile.
 
-**Evidence.** None.
-**Gap.** No retail checkout, cash drawer, cashier tender or closeout workflow.
+**Evidence.** `tests/mallet.test.mjs`; `tests/counter-browser.mjs`; `tests/support/counter-journey.mjs`
+**Gap.** The native counter scans and sells stocked parts without a repair, applies shop tax and existing same-account credit with fresh enrolled owner proof, records split tender, and issues printable sale and return receipts. Lot and serial returns restore the original stock provenance. Opening float, paid-ins, paid-outs, cash variance, counted checks, and received and refunded manual tender totals reconcile by cashier and stock location. Delegated cashiers and managers operate their own drawer within the installation's shop and their refund and paid-out limits. Cash and paper checks have separate deposit totals on a printable batch. Daily counter sales and taxes reconcile to retained receipts, including after installation restore. Delegation across multiple shops, correction of missing checks, and the shop-wide REPORT-005 close remain open.
 
 #### AR-001 — Terms statements and payment follow-up
 
@@ -1019,15 +1022,15 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-MAIL-001, BASE-DATA-0
 
 #### BILL-001 — Recurring service agreements
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Manage maintenance/service agreements with covered assets, recurring approved invoices through merchant processor, visit entitlements, renewal notices and cancellation terms; keep actual repair and extra-work authorization distinct from subscription charges.
 
 **Acceptance.**
 1. Enrol a fleet maintenance agreement, invoice its next period once, consume a covered visit and approve extra work separately; cancel and verify no later charge.
 
-**Evidence.** None.
-**Gap.** No recurring agreements, scheduled invoices, entitlements or renewal/cancellation workflow.
+**Evidence.** `src/mallet/service-agreements.ts`; `tests/mallet.test.mjs`; `tests/support/service-agreements-journey.mjs`
+**Gap.** The owner can enroll fleet vehicles in a fixed monthly fee and visit allowance, prepare one billing draft for each due UTC month in order, redeem a covered visit in the booked UTC month before preparing the repair invoice, and cancel immediately. Repair authorization uses the normal estimate flow. Workshop restore preserves the roster, drafts and redemptions. Customer exports follow the agreement account after a vehicle transfer. Approval and issue of recurring invoices, merchant charges and renewal notices remain gaps.
 
 #### BOOKS-001 — QuickBooks Online two-way sync
 
@@ -1145,7 +1148,7 @@ Core · target · **partial** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3
 5. Each sign-in starts a separate account session that ends after 24 hours, at sign-out, or when the contact, its version, its account membership or the payer changes.
 
 **Evidence.** `tests/mallet.test.mjs`; `tests/customers-browser.mjs`; `tests/support/portal-journey.mjs`
-**Gap.** Customer account sign-in and payer-only approved invoice, balance, statement and payment history ship as the CUS-001 prerequisite. Repair status/promise, inspections, estimates/decisions, warranty, questions, follow-up booking, complete two-visit history and customer payment initiation remain unbuilt. SMS sign-in links (MSG-001) and portal payment initiation are not built. Both clauses stay PARTIAL per ct batch-11 D. The per-address and per-client request limits are disclosed implementation values, not contract policy. Session membership revocation and exact 24-hour server expiry gaps from ct 22 Oct 2026 are now asserted; status remains PARTIAL.
+**Gap.** Household and fleet payers can view current repair stages, the latest approved pickup promise in the current shop timezone, and completed visits for currently linked vehicles. The local sign-in journey checks both account types with two completed visits each, an approved pickup revision, a shop timezone change, cross-account privacy, and vehicle reassignment with the same sessions. Archive recovery retains the underlying records and requires new customer sign-ins. Visits require a booking snapshot for the signed-in account or its reviewed merge alias. Customer account sign-in and payer-only approved invoice, balance, statement and payment history ship as the CUS-001 prerequisite. Inspections, estimates and decisions, warranty, questions, follow-up booking, SMS sign-in links (MSG-001), and customer payment initiation remain unbuilt. Both clauses stay PARTIAL per ct batch-11 D. The per-address and per-client request limits are disclosed implementation values. Session membership revocation and exact 24-hour server expiry are asserted.
 
 #### AUTO-001 — Appointment confirmation and reminders
 
@@ -1173,15 +1176,15 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-MAIL-001, BASE-DATA-0
 
 #### AUTO-003 — Time and mileage service reminders
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Compute due services from licensed maintenance schedules, last performed work, actual odometer/time and customer preferences; send attributable reminders with booking links, stop sold/returned vehicles and surface unknown current mileage for confirmation.
 
 **Acceptance.**
 1. Close a 60,000-mile service, advance time and add a later odometer reading; only genuinely due consented recommendations generate reminders and completed work suppresses them.
 
-**Evidence.** None.
-**Gap.** No maintenance plans, service-due calculation or reminder automation.
+**Evidence.** `src/mallet/mileage.ts`; `src/mallet/service-reminders.ts`; `src/mallet/outreach-door.ts`; `tests/support/service-reminder-journey.mjs`
+**Gap.** Shop-entered UTC dates and observed mileage thresholds independently place a service in the owner’s due queue. The owner records specific customer consent and approves one public booking-link email per interval within allowed hours. Recording a matching completed repair, a sale or return, or a customer opt-out suppresses pending outreach. Sale or return stops service reminders for that asset. Opt-outs follow the linked customer account or the recorded email for an unlinked customer. Approval history restores without local send authority. Licensed schedule integration and automatic next-interval calculation from performed work remain unbuilt.
 
 #### AUTO-004 — Declined-work follow-up
 
@@ -1221,15 +1224,15 @@ Core · target · **partial** · Rules D-1, D-2, D-3
 
 #### MSG-004 — Communication controls and searchable history
 
-Core · target · **missing** · Cites BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007 · Rules D-1, D-2, D-3
+Core · target · **partial** · Cites BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007 · Rules D-1, D-2, D-3
 
 **Requirement.** Version templates, support customer language preferences, show sent/delivered/failed/replied states, search/export transcripts and honour consent, suppression and quiet hours across manual, scheduled and agent sends. No background send is hidden as a draft.
 
 **Acceptance.**
 1. Change an SMS template, opt out through an inbound message and attempt a manual and automated send; transcript shows exact content/policy and both respect the suppression.
 
-**Evidence.** None.
-**Gap.** No repair communication templates, transcript export, language preferences or shared send-policy enforcement.
+**Evidence.** `tests/support/repair-messages-journey.mjs` proves that a template edit preserves the previous approval’s exact subject and wording through provider handoff. It exercises private repair-scoped search, matching JSON export, installation isolation, and withdrawal blocking send-now and scheduled approvals. An archive captured during send restores the exact claim without creating a send or pickup task. The AUTO-002 and AUTO-004 journeys verify that cron preserves restored pending approvals through expiry. AUTO-002 also verifies immediate, attributable suppression on erasure under a hold. `tests/status-notices-browser.mjs` exercises template editing, send now, scheduled email and filtered export at 1440 and 390. `tests/support/declined-outreach-journey.mjs` verifies declined-work history and withdrawal attribution and exercises the redaction of private booking and withdrawal links from both transcript and portable exports.
+**Gap.** The shipped scope is current-owner repair-status email and repair-linked declined-work email history. SMS templates, inbound SMS opt-out, preferred-language templates, provider delivery and reply tracking, broader message sources and agent sending-policy enforcement remain open. Provider acceptance records handoff.
 
 ### Reporting and multi-shop management
 
@@ -1303,27 +1306,27 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-1, D-2, D-3
 
 #### REPORT-005 — Daily financial and inventory close
 
-Core · target · **missing** · Rules D-1, D-2, D-3
+Core · target · **partial** · Rules D-1, D-2, D-3
 
 **Requirement.** Produce sales, tenders by type (including checks and shop-defined tenders), bank deposit batches, deposits, refunds, returned checks, AR ageing, sales tax, parts valuation, slow stock, supplier/core credits and drawer/processor reconciliations; close a period and record later corrections without rewriting its issued snapshot.
 
 **Acceptance.**
 1. Close a day containing split payments, deposit, refund, stock variance and core return; reports tie to item ledgers and the subsequent correction remains separate.
 
-**Evidence.** None.
-**Gap.** No financial/inventory reports, tender reconciliation or period snapshots.
+**Evidence.** `src/mallet/reports/daily-close.ts`; `tests/daily-close.test.mjs`
+**Gap.** The owner can issue a shop-local daily snapshot of recorded invoice tenders, deposits, refunds, approved stock variances and parts credits with source references. The issued snapshot and separate corrections survive restore. Shop-defined tenders, bank deposit batches, returned checks, drawer and processor reconciliation, and close-day sales, AR, tax and stock valuation/ageing are outside this slice.
 
 #### REPORT-006 — Scheduled reports and portable data
 
 Core · target · **partial** · Cites BASE-ROLE-001, BASE-MAIL-001, BASE-OPS-003, BASE-OPS-004 · Rules D-1, D-2, D-3
 
-**Requirement.** Save report filters, schedule permission-scoped email delivery, export CSV/XLSX and documented API datasets, and use migrated history in reports with explicit provenance/coverage rather than silently starting at cutover. Personally saved filters retain fixed inclusive UTC dates and never grant report access. XLSX exports contain data cells without formulas. Current-owner schedules require fresh confirmation and explicit recorded recurring consent, send CSV only to that owner’s unchanged native email, and recheck active owner role, account version and address per occurrence. One durable claim prevents replay; failed or uncertain handoff disables future delivery. Local schedule authority is excluded from archives; restored consent and delivery receipts are evidence only. Delivery receipts retain a content digest hash rather than another copy of private report contents. The governing recorded decision is RL-14. Technical formats and custody parameters are in [contract mechanisms](docs/contract-mechanisms.md#report-006).
+**Requirement.** Save report filters, schedule permission-scoped email delivery, export CSV/XLSX and documented API datasets, and use migrated history in reports with explicit provenance/coverage rather than silently starting at cutover. Personally saved filters retain fixed inclusive UTC dates and never grant report access. XLSX exports contain data cells without formulas. Current-owner schedules require fresh confirmation and explicit recorded recurring consent, send only to that owner’s unchanged native email, and recheck active owner role, account version and address per occurrence. Fixed-date emails attach a CSV. The weekly shop report combines car count, average repair order, sales, pickup-promise performance and technician hours with repair-order links. Its schedule sends a summary and either a CSV attachment or an owner-only CSV link for each completed Monday–Sunday shop-local week, starting with the week of consent. Saving the shop time zone again requires fresh weekly consent. One durable claim prevents replay; failed or uncertain handoff disables future delivery. Local schedule authority is excluded from archives; restored consent and delivery receipts are evidence only. Delivery receipts retain a content digest hash rather than another copy of private report contents. The governing recorded decision is RL-14. Technical formats and custody parameters are in [contract mechanisms](docs/contract-mechanisms.md#report-006).
 
 **Acceptance.**
 1. Schedule a location manager’s report and export the same period; totals include reconciled imported history, and revoked recipients lose report access.
 
-**Evidence.** `tests/mallet.test.mjs`; `tests/support/report-journey.mjs`; `tests/support/report-xlsx.mjs`; `tests/support/flow-journey.mjs`; `tests/report-browser.mjs`
-**Gap.** Native personally saved filters, JSON, formula-safe CSV and XLSX exports and explicit owner-to-self scheduled CSV Base mail handoffs now ship. ct 25 Oct 20:55Z: REPORT-006 approved PARTIAL as adopted (fresh-confirmed owner-to-self recurring mail, role, version and email rechecked per send, one claim, no retry, uncertain handoff disables). Rider: the owner sees last-sent time, outcome and an off switch on the same screen. Personal filters confer no authority and restored schedules confer none. The existing report API and native journeys prove actual attempt time, outcome and a working off switch on the same screen. Location-manager scheduling remains GOV-001 and SHOP-001; reconciled imported-history provenance and completeness remain MOVE-009 through MOVE-013 and require authorized source evidence. No delivery or migrated-history completeness claim is made. REPORT-006 remains PARTIAL.
+**Evidence.** `tests/mallet.test.mjs`; `tests/support/report-journey.mjs`; `tests/support/report-xlsx.mjs`; `tests/support/flow-journey.mjs`; `tests/report-browser.mjs`; `tests/support/weekly-report-journey.mjs`
+**Gap.** Native personally saved filters, JSON, formula-safe CSV and XLSX exports and explicit owner-to-self scheduled CSV Base mail handoffs now ship. ct 25 Oct 20:55Z: REPORT-006 approved PARTIAL as adopted (fresh-confirmed owner-to-self recurring mail, role, version and email rechecked per send, one claim, no retry, uncertain handoff disables). Rider: the owner sees last-sent time, outcome and an off switch on the same screen. Personal filters confer no authority and restored schedules confer none. The existing report API and native journeys prove actual attempt time, outcome and a working off switch on the same screen. The owner’s weekly shop report and email now sum the native sales, turnaround and technician records for a completed shop-local week. The seeded journey verifies totals, repair links and a single handoff in the test outbox for each of two consecutive weeks across daylight saving. Location-manager scheduling remains GOV-001 and SHOP-001; reconciled imported-history provenance and completeness remain MOVE-009 through MOVE-013 and require authorized source evidence. No delivery or migrated-history completeness claim is made. REPORT-006 remains PARTIAL.
 
 #### SHOP-001 — Multiple shops and location controls
 
@@ -1341,15 +1344,15 @@ Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-1, D-2, D-3
 
 #### HARDWARE-001 — Labels receipts and scanners
 
-Core · target · **missing** · Rules D-1, D-2, D-3 · Register R-5
+Core · target · **partial** · Rules D-1, D-2, D-3 · Register R-5
 
 **Requirement.** Print repair/part/barcode labels on supported DYMO and Zebra devices and customer receipts on Star printers, with declared US paper/label sizes; USB barcode scanners select the intended asset/SKU and reprints are marked without duplicating stock.
 
 **Acceptance.**
 1. Through the declared printer and scanner transport fixture print and scan a repair label on DYMO and Zebra, print a Star receipt, disconnect a printer and recover the pending print without new receiving events.
 
-**Evidence.** None.
-**Gap.** No printer/scanner adapters, job queue, hardware setup or receipt/label formats.
+**Evidence.** `tests/counter-print-browser.mjs`; `tests/mallet.test.mjs`. Browser printer and keyboard scanner fixtures cover DYMO 2⅛ × 1 in and Zebra 2 × 1 in Code 128 labels, a Star 80 mm handover receipt layout, exact repair and SKU lookup, and a failed attempt retained through a marked reprint and backup restore without stock movement.
+**Gap.** Printing uses the operating system’s printer dialog and staff record the observed outcome. Direct device status and the physical DYMO, Zebra and Star counter pass under R-5 remain unverified.
 
 #### CAL-001 — Google Calendar scheduling
 
@@ -1487,39 +1490,39 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-003 · Rules D-
 
 #### MOVE-001 — Tekmetric move-in
 
-Core · target · **missing** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-1, D-2, D-3 · Register R-9
+Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-1, D-2, D-3 · Register R-9
 
 **Requirement.** Read Tekmetric Customers Download CSV for the register, exported financial/parts reports and an authorized API JSON capture for available vehicles/ROs/decisions. Move the shop setup and stock under MOVE-013: canned jobs (Smart Jobs) with their labor, parts and fee lines, the parts pricing matrix, labor rates, shop fees (supplies, EPA/disposal), inspection templates, vendors with account numbers and inventory on hand with bins, quantities and cost, taken from authorized API capture where the shop’s API access exposes them, Tekmetric report exports otherwise. Obtain a vendor-assisted history/media archive for records neither route covers; the documented self-service export covers only the customer list. Retain exact source fields/IDs, report filters and snapshot time; a customer CSV alone never passes history acceptance.
 
 **Acceptance.**
 1. Import a real owner-authorized source capture spanning paid/open ROs, declined work, deposits and inspection media; reconcile customer populations beyond filtered customer reports, counts, dollars and attachment access; reproduce three Smart Jobs and one matrix-priced part with the source totals and reconcile inventory per SKU and bin as MOVE-013 requires.
 
-**Evidence.** None.
-**Gap.** Only RepairShopr register snapshots supported; no Tekmetric CSV/API/history/media importer or reconciled capture.
+**Evidence.** `src/mallet/imports/tekmetric.ts`; `src/mallet/imports/tekmetric-history.ts`; `src/mallet/read-model/search.ts`; `tests/support/tekmetric-import-journey.mjs`; `tests/support/tekmetric-history-journey.mjs`
+**Gap.** Reviewed customer CSV imports create accounts and contacts. Posted repair order JSON imports retain original totals and link searchable history by VIN. Synthetic fixtures cover replay, isolation, custody, undo where applicable, erasure and restore. Production extraction and reconciliation, API capture, open orders, decisions, deposits, media, setup, stock and cutover remain unproved.
 
 #### MOVE-002 — Shopmonkey move-in
 
-Core · target · **missing** · Cites BASE-INPUT-003, BASE-DATA-001, BASE-DATA-003, BASE-DATA-006 · Rules D-1, D-2, D-3 · Register R-9
+Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001, BASE-DATA-003, BASE-DATA-006 · Rules D-1, D-2, D-3 · Register R-9
 
 **Requirement.** Read list exports and XLSX templates for customers/fleets, vehicles, vendors, parts and canned fees, plus canned services, labor rates, pricing matrices, inspection templates and inventory with bins, quantities and cost into MOVE-013 setup; ingest All Time XLS reports including Line Item Detail, All Invoices and All Payments plus authorized API JSON orders. Capture inspection/media/signature originals separately when API coverage is incomplete; blank cells never silently erase existing data.
 
 **Acceptance.**
 1. Import a Shopmonkey archive with fleets, line items, payments and media, review All Time/filter coverage and duplicate mappings, then reproduce a historical RO and opening AR with exact consent artifacts.
 
-**Evidence.** None.
-**Gap.** No Shopmonkey XLS/XLSX/API importer or inspection/history capture.
+**Evidence.** `src/mallet/imports/shopmonkey.ts`; `tests/support/shopmonkey-import-journey.mjs`; `docs/move-in.md`
+**Gap.** The Paid Invoices workbook seeds the vehicle register through reviewed preview and apply. Preview shows skipped rows and columns kept in the downloadable original. Synthetic XLS and XLSX cover overlap, replay, workshop isolation, custody, restore and undo. A live export, customer accounts, other list and API exports, inspection and repair history, and opening receivables remain unqualified.
 
 #### MOVE-003 — Mitchell 1 Manager SE move-in
 
-Core · target · **missing** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-1, D-2, D-3 · Register R-9
+Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-1, D-2, D-3 · Register R-9
 
 **Requirement.** Process an owner-supplied native Manager SE database backup with an explicit database/schema adapter and associated media files; use MM Create Data Export File Followup.csv for contact/follow-up data and PDF invoices as labeled source evidence. The database adapter also extracts canned jobs, labor rates, parts pricing/markup tables, shop supply and hazardous-waste fees, inspection checklists where present, vendors with account numbers and inventory with locations, quantities and cost into MOVE-013 setup. The filtered CSV/PDF route is not a substitute for structured repair, recommendation, setup, inventory and balance migration.
 
 **Acceptance.**
 1. Restore an authorized database copy into an isolated extraction tool, preview source counts and map customer/vehicle/RO IDs, invoices, recommendations, balances, canned jobs and inventory; open matching PDF/media evidence and reconcile an open RO at cutover.
 
-**Evidence.** None.
-**Gap.** No Manager SE database extractor, Followup.csv/PDF importer or schema/media mapping.
+**Evidence.** `src/mallet/imports/mitchell1.ts`; `tests/mitchell1-import.test.mjs`
+**Gap.** Reviewed Followup.csv import adds vehicles with their customer name and email. Tests cover bounded apply, rollback, exact original restore and withdrawal on eligible personal erasure. Owner-authorized source proof, native database, PDF/media and full migration acceptance remain pending.
 
 #### MOVE-004 — Shop-Ware move-in
 
@@ -1602,8 +1605,8 @@ Core · target · **partial** · Cites BASE-INPUT-003, BASE-OPS-003, BASE-OPS-00
 **Acceptance.**
 1. Preview a multi-batch source with duplicate VINs and broken media, change a mapping after review and require refusal, then apply/resume/replay and selectively undo untouched records.
 
-**Evidence.** `src/mallet/imports/service.ts`; `src/mallet/imports/context.ts`; `tests/mallet.test.mjs`
-**Gap.** RepairShopr register fingerprint/journal/resume/undo exist with small bounds; no full-category schemas, mappings, volume or media coverage.
+**Evidence.** `src/mallet/imports/service.ts`; `tests/mallet.test.mjs`; `tests/support/tekmetric-import-journey.mjs`
+**Gap.** RepairShopr and Tekmetric register imports have reviewed fingerprints, retained originals, bounded continuation and guarded undo. Full-category schemas, full-volume exports and media remain unproved.
 
 #### MOVE-011 — Historical reports and opening balances
 
@@ -1646,15 +1649,15 @@ Core · target · **missing** · Cites BASE-DATA-001 · Rules D-1, D-2, D-3
 
 #### TIRE-001 — Tire fitment pricing and sourcing
 
-Core · target · **missing** · Rules D-1, D-2, D-3 · Register R-6
+Core · target · **partial** · Rules D-1, D-2, D-3 · Register R-6
 
 **Requirement.** Manage tire size, load/speed rating, vehicle fitment, sets, installation/balance/alignment packages, disposal fees, stock and supplier quotes/orders through PartsTech, TireHub and NAPA ProLink where authorized; preserve substitutions for advisor/customer review.
 
 **Acceptance.**
 1. Quote a correctly rated set using each supported authorized supplier connection, reject incompatible fitment, order/receive tires and reconcile fees and installed stock.
 
-**Evidence.** None.
-**Gap.** No tire fitment/catalogs, TireHub/NAPA ProLink adapters or tire package/order workflow.
+**Evidence.** `tests/tire-quote-browser.mjs`, registered in `tests/mallet.test.mjs`. Native catalog and delegated advisor forms reject incompatible size, load and speed ratings and stock shortages. An advisor can revise a four-tire quote within the existing discount limit. The saved SKU, fitment, installation, disposal and exact tax survive revision and restore. Delegated estimate access follows the repair’s location.
+**Gap.** Local quotes cover individually stocked tires with metric size and a single load index. Supplier quote, order, receipt and substitution workflows, alignment packages and installed-stock reconciliation remain open.
 
 #### TIRE-002 — DOT tire registration and traceability
 
@@ -1840,20 +1843,20 @@ Core · push-further · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BAS
 **Acceptance.**
 1. Under the held company policy, give a real inspection with a contradictory DTC and two part choices to the agent; inspect citations, fitment, labor overlap and totals, reject a proposal and prove no customer message/order/work occurs.
 
-**Evidence.** `src/mallet/estimates.ts`; `src/mallet/model.ts`; `tests/mallet.test.mjs`
-**Gap.** Scoped agents can prepare estimate revisions; no evidence interpretation, guide/supplier data, compatible stock pricing or integrated review packet.
+**Evidence.** `src/mallet/inspections.ts`; `src/mallet/pricing.ts`; `src/mallet/agent-door/tools.ts`; `tests/support/finding-estimate-journey.mjs`
+**Gap.** Advisors and policy-scoped agents can price selected current findings in one draft with measurement and photo citations, service packages, matrix pricing and review flags for unmapped findings and possible labor overlap. Licensed guide and supplier data, compatible stock alternatives and diagnostic contradiction review remain open.
 
 #### ADV-002 — Policy-directed customer conversations
 
-Core · push-further · **missing** · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-005 · Rules D-1, D-2, D-3
+Core · push-further · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-005 · Rules D-1, D-2, D-3
 
 **Requirement.** Under the company’s policy for standard drafts and external sends, the agent drafts or sends inspection/estimate messages and answers questions using only shared repair evidence, prices, consent and current provider facts. It identifies itself, preserves transcript and escalates ambiguity, safety, disputes, discounts and new scope. Customer replies never become consent unless captured through EST-003.
 
 **Acceptance.**
 1. Under the held company policy, approve an exact estimate message, ask a factual question and then demand a discount/safety assurance; send only authorized facts, escalate the exceptions and keep line decisions unchanged until the customer signs.
 
-**Evidence.** None.
-**Gap.** No repair conversational agent, delivered customer messages, approved reply policy or escalation handoff.
+**Evidence.** `src/mallet/inspection-questions.ts`; `tests/support/inspection-questions-journey.mjs`; `tests/inspection-report-browser.mjs`
+**Gap.** Private report links retain questions and publish only advisor-approved replies. Factual drafts cite the exact shared finding or quote revision; discounts, safety, disputes, scope changes and ambiguity go to the advisor without recording consent. Workshop backups and customer exports retain the transcript. Restored links have no publishing authority, and eligible personal-data erasure removes the transcript. Broader agent conversation policy and delivery over other channels remain open.
 
 #### ADV-003 — Resolve the next repair blocker
 
@@ -1869,15 +1872,15 @@ Core · push-further · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BAS
 
 #### ADV-004 — Source parts and keep promise times current
 
-Core · push-further · **missing** · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-005 · Rules D-1, D-2, D-3
+Core · push-further · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-005 · Rules D-1, D-2, D-3
 
 **Requirement.** Read fitment, warranty/quality constraints, supplier stock/cost/cutoffs, open POs and work capacity; compare approved alternatives, draft exact orders and chase acknowledged ETA changes. Supplier orders and substitutions carry money and external, changed promises carry commitment and external, and the company’s policy decides agent calls. Customer consent to extra charges and receiving evidence remain distinct records.
 
 **Acceptance.**
 1. Under the held company policy, delay a required part and offer an incompatible cheaper alternative; reject bad fitment, approve a valid substitution and revised customer promise, then verify ETA clears only on actual receipt.
 
-**Evidence.** None.
-**Gap.** No sourcing/ETA agent, supplier connections, arrival confirmation or promise-update follow-through.
+**Evidence.** `tests/mallet.test.mjs`; `tests/support/part-alternatives-journey.mjs`; `agent-surface.json`
+**Gap.** Staff-recorded fitment, stock, landed cost and booked-slot pickup projections support agent drafts. Customer consent, a person’s pickup decision, supplier acknowledgment and physical PO receiving are separate. Short-closed substitutes retain partial goods receipts and require physical receipt of the outstanding quantity on a linked PO. Native recovery preserves sourcing and receiving records. Automated supplier discovery, ETA chasing, and money or external agent execution remain open.
 
 #### ADV-005 — Bring declined work back at the right mileage
 
@@ -1887,9 +1890,10 @@ Core · push-further · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BAS
 
 **Acceptance.**
 1. Under the held company policy, decline a service, import a later odometer reading and a replacement inspection, approve eligible outreach and book it; stale findings and opt-outs produce no sends and the old consent is never reused.
+2. For one declined service, accept an odometer reply through a private link and show it to the advisor next to the shop-set due mileage and current quote. After advisor review, qualify the separately approved follow-up once at the recorded threshold. Refuse the link after a vehicle transfer and preserve the original decision.
 
-**Evidence.** `tests/support/declined-work-review-journey.mjs` — declinedReviewJourney, registered in `tests/mallet.test.mjs` as “ADV-005: cited declined-work review preserves decisions, refuses stale or unsafe preparation and recovers erased history”; `tests/declined-work-review-browser.mjs` — declinedReviewBrowser, registered as “ADV-005: owner reviews later mileage, replacement inspection and advisory history at 1440 and 390”. Native review captures exact customer decisions, active corrected readings, current inspection observations, repriced quote revisions, recorded account and vehicle revisions and booking-capacity citations. Refresh appends history; stale preparation is refused. Recorded customer reminder withdrawals and resumptions are exact cited source revisions: either change invalidates the packet, an active withdrawal suppresses preparation, and resumption leaves item-specific outreach consent unknown. The same journeys preserve all previous decisions and exclude unrelated customer preference citations. A quote whose current work no longer matches the retained native declined-item association stays unknown and cannot prepare an advisory; a current price revision for the same work remains usable. A later green observation of the same checklist point, including a replacement checklist, suppresses the older selected finding; completed work and explicit inapplicability also suppress advisory preparation. Media erasure removes eligible photo metadata from every retained packet revision while respecting holds. Personal erasure removes mutable packets; archives retain exact remaining history without sending authority and reject stale erasure replay.
-**Gap.** Advisory preparation only. A shop-authorized licensed maintenance-source entitlement and matching schedule evidence were not supplied, so the schedule-qualified outreach-to-booking journey cannot be proven here. Licensed service-schedule evidence, independently verified ownership, affirmative item-specific communication consent, current availability qualification, approved outreach, reply handling and booking follow-through remain unbuilt or unproved; unknown eligibility is never inferred from a mileage or time threshold. The delivered native owner or admin advisory review grants no send, reservation or customer-decision authority; the planned agent call carries its computed classes under the company’s policy. Expanded native authority still awaits ct approval. AGENT-001 currently implements four preparation commands; expanded grants, customer sending and promise changes are not delivered by this native advisory slice. The planned tools remain subject to the company’s policy. ADV-008 retains its ct, conversation, channel and standalone-intake erasure gaps.
+**Evidence.** `tests/support/declined-work-review-journey.mjs` — declinedReviewJourney, registered in `tests/mallet.test.mjs` as “ADV-005: cited declined-work review preserves decisions, refuses stale or unsafe preparation and recovers erased history”; `tests/declined-work-review-browser.mjs` — declinedReviewBrowser, registered as “ADV-005: owner reviews later mileage, replacement inspection and advisory history at 1440 and 390”. Native review captures exact customer decisions, active corrected readings, current inspection observations, repriced quote revisions, recorded account and vehicle revisions and booking-capacity citations. Refresh appends history; stale preparation is refused. Recorded customer reminder withdrawals and resumptions are exact cited source revisions: either change invalidates the packet, an active withdrawal suppresses preparation, and resumption leaves item-specific outreach consent unknown. The same journeys preserve all previous decisions and exclude unrelated customer preference citations. A quote whose current work no longer matches the retained native declined-item association stays unknown and cannot prepare an advisory; a current price revision for the same work remains usable. A later green observation of the same checklist point, including a replacement checklist, suppresses the older selected finding; completed work and explicit inapplicability also suppress advisory preparation. Media erasure removes eligible photo metadata from every retained packet revision while respecting holds. Personal erasure removes mutable packets; archives retain exact remaining history without sending authority and reject stale erasure replay. `tests/support/declined-mileage-journey.mjs` — “ADV-005: private mileage reply reaches the follow-up queue once after advisor review” exercises the native advisor form, one-use customer submission, live due mileage and current quote, approval before an already authorized queue item can run, item isolation, ownership transfer, inert links after restore, and the original decision and quote readback.
+**Gap.** Advisory preparation and native customer mileage replies are delivered. A shop-authorized licensed maintenance-source entitlement and matching schedule evidence were not supplied, so the schedule-qualified outreach-to-booking journey cannot be proven here. Licensed service-schedule evidence, independently verified ownership, affirmative item-specific communication consent, current availability qualification, complete approved outreach-to-booking and other reply handling remain unbuilt or unproved; unknown eligibility is never inferred from a mileage or time threshold. The delivered native owner or admin advisory review grants no send, reservation or customer-decision authority; the planned agent call carries its computed classes under the company’s policy. Expanded native authority still awaits ct approval. AGENT-001 currently implements four preparation commands; expanded grants, customer sending and promise changes are not delivered by this native advisory slice. The planned tools remain subject to the company’s policy. ADV-008 retains its ct, conversation, channel and standalone-intake erasure gaps.
 
 #### ADV-006 — Detect comeback and supplier quality patterns
 
@@ -1919,8 +1923,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007, BAS
 **Acceptance.**
 1. Under the held company policy, provide a completed repair with a missing cost and short settlement; review proposed correction and margin effect, approve it and verify actual provider/ledger outcome before the case closes.
 
-**Evidence.** `src/mallet/invoices.ts`; `tests/mallet.test.mjs`
-**Gap.** Invoice preparation from authorized actuals is asserted under the held company policy. Pickup, actual-cost and processor/books comparison and correction follow-through remain unbuilt or unproved.
+**Evidence.** `src/mallet/invoices.ts`; `src/mallet/ui/job.ts`; `tests/mallet.test.mjs`; `tests/support/pickup-review-journey.mjs`; `tests/return-browser.mjs`
+**Gap.** Invoice preparation from authorized actuals is asserted under the held company policy. After pickup the native owner repair page flags missing actual costs and unpaid balances, links the handover, invoice, tender and cost evidence, and previews pretax profit and margin from a proposed total cost. The synthetic journey asserts exact balance and margin and preserves all records. It also restores a historical collection and invoice that stores the estimate and revision in its header, then verifies the original amounts and records under fresh owner authority. The native form previews the same margin at 1440 and 390 pixels. Correction approval, provider and books reconciliation, and outcome-based case closure remain unproved.
 
 #### ADV-008 — Bounded agent authority and receptionist handoff
 

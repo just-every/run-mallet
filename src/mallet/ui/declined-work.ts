@@ -1,6 +1,7 @@
 import {outreachPanel} from './outreach'
 import {e,box,field,area,select,form,rows,money,when} from './common'
 import {readings} from '../mileage'
+import {declinedMileageObservation} from '../declined-work-review'
 import {human,type Actor} from '../auth'
 import {jobEstimates} from '../supplement-scope'
 export function declinedPanel(state:any,job:any,actor:Actor,people:any[]=[]) {
@@ -8,7 +9,7 @@ export function declinedPanel(state:any,job:any,actor:Actor,people:any[]=[]) {
  const observed=readings(state,job.assetId).filter(r=>r.jobId===job.id)
 
  const register=all.map(r=>{
-  const latest=readings(state,job.assetId).filter(x=>x.unit===r.unit).at(-1),due=(r.dueValue!==null&&latest&&latest.value>=r.dueValue)||(r.dueDate&&new Date().toISOString().slice(0,10)>=r.dueDate)
+  const latest=declinedMileageObservation(state,r),due=(r.dueValue!==null&&latest&&latest.value>=r.dueValue)||(r.dueDate&&new Date().toISOString().slice(0,10)>=r.dueDate)
   const proposals=r.proposals.map((p:any)=>{const q=rows(state,'estimate').find(q=>q.id===p.estimateId),accepted=q?.authorisation?.lineIds.includes(p.lineId);return `<li>Repriced ${when(p.at)} · <a href="/app/jobs/${e(p.jobId)}">${accepted?'Fresh customer authorization recorded':q?.authorisation?'Declined again':'Awaiting fresh customer decision'}</a> · ${e(p.reason)}</li>`}).join('')
   const reprice=human(actor)&&r.jobId!==job.id&&!job.estimateId&&!['completed','invoiced'].includes(job.status)?form('decline.reprice',`${field('New unit price (USD before tax)','unitCents','number','','required min="0" step="0.01"')}${field('New quantity','quantity','number',r.line.quantity,'required min="0.001" step="0.001"')}${area('Why this work is still needed','reason','','required')}`,'Prepare repriced estimate',{declinedWorkId:r.id,itemVersion:r.version,jobId:job.id,version:job.version}):''
   return `<li class="plain"><strong>${e(r.line.description)} · ${e(r.disposition)}</strong><p>${due?'Follow-up due':'Follow-up not due from recorded observations'}</p><p>Original revision ${e(r.revision)}: ${money(r.line.totalCents)} including tax, ${e(r.line.quantity)} × ${money(r.line.unitCents-(r.line.unitDiscountCents??0))} before tax. Declined work is not sold.</p><p>${when(r.at)} · Owner: ${e(r.owner.name)} · Observed ${e(r.reading.value.toLocaleString('en-US'))} ${e(r.unit)} on ${when(r.reading.observedAt)}</p><p>Reason: ${e(r.reason)}<br>Evidence: ${e(r.evidence)}</p><p><a href="/app/jobs/${e(r.jobId)}/media">Inspection evidence from original visit</a></p><p>Follow up ${r.dueValue!==null?`at ${e(r.dueValue.toLocaleString('en-US'))} ${e(r.unit)}`:''}${r.dueDate?` ${r.dueValue!==null?'or ':''}on ${e(r.dueDate)} (UTC)`:''}.</p>${proposals?`<ul>${proposals}</ul>`:''}${reprice}${actor.role==='owner'?outreachPanel({...state,nativeOutreachStaff:people},'declined',r,{returnTo:'declined',jobId:job.id}):''}</li>`

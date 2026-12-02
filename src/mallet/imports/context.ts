@@ -1,10 +1,9 @@
 import type { D1Database, D1ImportContext, D1Sql } from '../../modules/import-kit/src/d1/index.ts'
-import { assetTargets } from './targets.ts'
+import { assetTargets, customerTargets } from './targets.ts'
+import { repairshopr, tekmetric } from './sources.ts'
 import { reject, type ImportActor, type ImportAuthority } from './types.ts'
 
-export const destination = 'mallet:asset-register'
-export const namespace = 'repairshopr:customer-asset-snapshots'
-export const mappingVersion = 'repairshopr-customer-assets-v1'
+export const { destination, namespace, mappingVersion } = repairshopr
 // Custody survives archive restore, where operator IDs are deliberately replaced.
 export const principalId = 'role:owner'
 
@@ -19,7 +18,7 @@ export function importPredicate(actor: ImportActor, authority: ImportAuthority):
   }
 }
 
-export function importContext(db: D1Database, actor: ImportActor, authority: ImportAuthority): D1ImportContext {
+export function importContext(db: D1Database, actor: ImportActor, authority: ImportAuthority, source?: 'tekmetric'): D1ImportContext {
   importPredicate(actor, authority)
   // The context exists only within each D1 transaction; concurrent imports cannot borrow an actor.
   const database=new Proxy(db,{get(target,key){
@@ -29,11 +28,12 @@ export function importContext(db: D1Database, actor: ImportActor, authority: Imp
     }
     const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value
   }})
+  const binding = source === 'tekmetric' ? tekmetric : repairshopr
   return {
-    destination, namespace, mappingVersion,
+    destination: binding.destination, namespace: binding.namespace, mappingVersion: binding.mappingVersion,
     // Each invocation publishes one bounded batch. Applying the same review resumes.
     batchSize: 10, maxBatches: 1,
-    storage: { database, targets: assetTargets },
+    storage: { database, targets: source === 'tekmetric' ? customerTargets : assetTargets },
     authorization: { principalId, predicate: () => importPredicate(actor, authority) },
   }
 }

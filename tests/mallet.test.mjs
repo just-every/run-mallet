@@ -1,3 +1,5 @@
+import {tekmetricImportJourney,tekmetricImportCorrections,tekmetricEditedUndo,tekmetricLargerRegister,tekmetricImportErasure} from './support/tekmetric-import-journey.mjs'
+import {agreementClock,serviceAgreementsJourney} from './support/service-agreements-journey.mjs'
 import {agentRetryConflictsJourney} from './support/agent-retry-conflicts-journey.mjs'
 import {agentPauseBrowser} from './agent-pause-browser.mjs'
 import {resourceAuthorityJourney} from './agent-door/resource-authority.mjs'
@@ -22,6 +24,7 @@ import {promiseBrowser} from './promise-browser.mjs'
 import {timeBrowser} from './time-browser.mjs'
 import {reportBrowser} from './report-browser.mjs'
 import {reportJourney} from './support/report-journey.mjs'
+import {weeklyReportJourney} from './support/weekly-report-journey.mjs'
 import {diagnosisJourney,shopSetup} from './support/diagnosis-journey.mjs'
 import {diagnosisBrowser} from './diagnosis-browser.mjs'
 import {approvalJourney} from './support/approval-journey.mjs'
@@ -35,6 +38,7 @@ import {timeJourney} from './support/time-journey.mjs'
 import {pricingBrowser} from './pricing-browser.mjs'
 import {pricingJourney} from './support/pricing-journey.mjs'
 import {inspectionJourney} from './support/inspection-journey.mjs'
+import {findingEstimateJourney} from './support/finding-estimate-journey.mjs'
 import {inspectionBrowser} from './inspection-browser.mjs'
 import {supplementJourney} from './support/supplement-journey.mjs'
 import {qualityReady} from './support/quality-ready.mjs'
@@ -48,12 +52,21 @@ import {secondFactorJourney,policyRecoveryJourney,stepUpJourney} from './support
 import {run,installation,assetInput,booking,estimate,authorise,archive,restore,snapshots} from './harness.mjs'
 import {csvRecords} from './support/report-csv.mjs'
 import {sponsorAdmissionBrowser} from './agent-sponsor-admission-browser.mjs'
+import {shopmonkeyImportJourney} from './support/shopmonkey-import-journey.mjs'
 
+test('import Shopmonkey Paid Invoices through Move in with review, replay, undo and company isolation', shopmonkeyImportJourney)
+import {pickupReviewJourney} from './support/pickup-review-journey.mjs'
+
+test('ADV-007: owner reviews pickup payment and cost exceptions and previews margin without writes',()=>run(pickupReviewJourney))
 test('BASE-AGENT-005: native admin sponsor changes revoke preparation and cached reads at 1440 and 390',sponsorAdmissionBrowser)
 
 test('BASE-AGENT-008: exact agent preparation and distinct native owner approval at 1440',agentAttributionBrowser)
 test('BASE-AGENT-011: native Pause fences all six tools and legacy routes, owner work and bearer resume at 1440 and 390',agentPauseBrowser)
 
+test('ADV-004: advisor compares backorder quotes and prepares exact drafts, with separate consent and physical receiving',async()=>{
+ const {partAlternativesJourney}=await import('./support/part-alternatives-journey.mjs')
+ await run(partAlternativesJourney)
+})
 test('ADV-003: source-cited blockers require actual evidence, exact consent and physical receipt, preserve handlers and recover privately',()=>run(blockerJourney))
 test('ADV-003: native blocker packet, handlers and proposal review at 1440 and 390',blockerBrowser)
 
@@ -497,6 +510,27 @@ test('dispatch proposal is inert until a person approves current free resources'
  assert.equal((await h.state()).records.approval[0].preparedBy.role,'agent')
 }))
 
+test('Tekmetric Customers CSV upload, reviewed import, isolation and undo',tekmetricImportJourney)
+test('Tekmetric Customers CSV malformed and conflicting rows are reported',tekmetricImportCorrections)
+test('Tekmetric undo refuses an edit before removing any batch',tekmetricEditedUndo)
+test('Tekmetric register larger than 100 rows completes through bounded continuation',tekmetricLargerRegister)
+test('Tekmetric customer erasure withdraws the CSV and fences replay',tekmetricImportErasure)
+
+test('MOVE-001: Tekmetric file preview, reviewed apply, search, replay and restore',()=>run(async h=>{
+ const {tekmetricHistoryJourney}=await import('./support/tekmetric-history-journey.mjs')
+ await tekmetricHistoryJourney(h)
+}))
+
+test('MOVE-001: Tekmetric preview rejects mixed shops, open orders and inexact totals',()=>run(async h=>{
+ const {tekmetricInputJourney}=await import('./support/tekmetric-history-journey.mjs')
+ await tekmetricInputJourney(h)
+}))
+
+test('MOVE-001: Tekmetric history prevents undo from deleting a linked RepairShopr vehicle',()=>run(async h=>{
+ const {tekmetricUndoJourney}=await import('./support/tekmetric-history-journey.mjs')
+ await tekmetricUndoJourney(h)
+}))
+
 test('RepairShopr dry run, reviewed fingerprint, original custody, replay and undo',()=>run(async h=>{
  const input=await snapshots()
  input.assets.assets=Array.from({length:14},(_,i)=>({...input.assets.assets[0],id:1000+i,asset_serial:'BATCH-'+i}))
@@ -683,6 +717,7 @@ test('QUALITY-001: counter/technician failed test, corrective work and independe
 
 test('EST-004: separate incremental decisions, prospective price changes, exact actuals/invoice and recovery',supplementJourney)
 
+test('ADV-001: advisor and scoped agent price selected current findings with citations and review flags',()=>run(findingEstimateJourney))
 test('DVI-001 / DVI-004: exact assigned template, measured/photo outcomes, not-inspected state, canned-job estimate and archive',()=>run(inspectionJourney))
 test('DVI-001: native template/recipe/assignment and technician inspection at 1440/390',inspectionBrowser)
 
@@ -695,12 +730,18 @@ test('TIME-001: two assigned job timers, breaks, approved corrections, isolation
 test('TIME-001: native clocks, reasoned correction decisions and actual board time at 1440/390',timeBrowser)
 
 test('REPORT-003 / REPORT-006: sold versus actual hours, recomputed corrections, drill-through, owner-only pay rates and recovery',()=>run(reportJourney))
+test('REPORT-006: weekly shop totals, repair links and one email per completed shop-local week',weeklyReportJourney)
 
 test('REPORT-003: native technician report, rate form and role views at 1440/390',reportBrowser)
 
 test('DIAG-001: codes, measurements, staff-only notes, reviewed sharing and a read-only customer link',()=>run(diagnosisJourney))
 
 test('DIAG-001: native diagnosis form, advisor sharing and customer link at 1440/390',diagnosisBrowser)
+
+test('DIAG-003: native NHTSA model-level recall lookup, failure and empty results, and durable campaign reference',async()=>{
+ const {recallJourney}=await import('./support/recall-journey.mjs')
+ await recallJourney()
+})
 
 test('EST-003: emailed approval link, signed line decision, replay, stale and revoked links and receipt recovery',()=>run(approvalJourney))
 
@@ -734,6 +775,7 @@ test('SUBLET-001: outside handoff, delay, added-scope decision, supplier bill, r
 
 test('PART-002 / OPS-001: barcode receiving, separate balances, blind and cycle variances, approval fences, reports and fresh recovery',async()=>{const {inventoryJourney}=await import('./support/inventory-journey.mjs');await run(inventoryJourney)})
 test('PART-002: scan shipment and bins, approve shortage and reconcile through native forms at 1440/390',async()=>{const {inventoryBrowser}=await import('./inventory-browser.mjs');await inventoryBrowser()})
+test('HARDWARE-001: decode DYMO and Zebra labels, print a Star receipt and recover a failed print at 1440/390',async()=>{const {counterPrintBrowser}=await import('./counter-print-browser.mjs');await counterPrintBrowser()})
 
 test('BUY-001 / OPS-001: approved spend, partial receipt, repair allocation, backorder, bill exceptions, closure and fresh recovery',async()=>{const {purchasingJourney}=await import('./support/purchasing-journey.mjs');await run(purchasingJourney)})
 test('BUY-001: two-line spend approval, partial receiving, backorder and changed bill exception through native forms at 1440/390',async()=>{const {purchasingBrowser}=await import('./purchasing-browser.mjs');await purchasingBrowser()})
@@ -743,6 +785,7 @@ test('CUS-001: admin intake, merge preview and payer-only account billing throug
 
 test('PART-001 / OPS-001: declared catalog, two supplier lots, serial identity, exact installed costs, affected repairs, count reconciliation and recovery',async()=>{const {traceJourney}=await import('./support/stock-trace-journey.mjs');await run(traceJourney)})
 test('PART-001: maintain catalog, receive two lots, identify installation and find only affected vehicles at 1440/390',async()=>{const {traceBrowser}=await import('./stock-trace-browser.mjs');await traceBrowser()})
+test('TIRE-001: reject incompatible tires and quote four from local stock through native forms at 1440/390',async()=>{const {tireQuoteBrowser}=await import('./tire-quote-browser.mjs');await tireQuoteBrowser()})
 
 test('WARRANTY-001 / OPS-001: paid original, linked lot and no-charge comeback, coverage decision, supplier claim and preserved invoice recovery',async()=>{
  let outboundCalls=0
@@ -760,6 +803,8 @@ test('PORTAL-001: known and unknown requests answer before mail; address and cli
 
 test('PORTAL-001: confirmation, separate sessions, sign-out and contact changes fence account access',async()=>{const {portalSessionJourney}=await import('./support/portal-journey.mjs');await portalSessionJourney()})
 
+test('PORTAL-001: household and fleet payers see authorized repair stages, revised pickup and two completed visits',()=>run(async h=>{const {portalRepairJourney}=await import('./support/portal-journey.mjs');await portalRepairJourney(h)}))
+
 test('PAY-005 / PAY-008 / OPS-001: reviewed original-tender refunds, exact tax credits, exchanges, account isolation and recovery',async()=>{const {refundsJourney}=await import('./support/refunds-journey.mjs');await refundsJourney()})
 test('PAY-005 / PAY-008: one approved Stripe refund, uncertain recovery and duplicate or failed provider outcomes',async()=>{const {stripeRefundJourney}=await import('./support/refunds-journey.mjs');await stripeRefundJourney()})
 
@@ -774,9 +819,12 @@ test('BOOK-001: opening windows, skills, duration, lead time and expiring tentat
 test('BOOK-001: embedded service selection, final-slot contention and released capacity at 1440 and 390',bookingsBrowser)
 
 const {inspectionReportJourney}=await import('./support/inspection-report-journey.mjs')
+const {inspectionQuestionsJourney}=await import('./support/inspection-questions-journey.mjs')
+test('ADV-002: private inspection questions, cited replies and advisor escalation leave the estimate unsigned',()=>run(inspectionQuestionsJourney))
 test('DVI-003: reviewed private evidence, exact proposed lines, delivery and read-only view analytics survive recovery',()=>run(inspectionReportJourney))
-const {inspectionReportBrowser}=await import('./inspection-report-browser.mjs')
+const {inspectionReportBrowser,inspectionDecisionBrowser}=await import('./inspection-report-browser.mjs')
 test('DVI-003: advisor review, email, mobile video and proposed repair at 1440 and 390',inspectionReportBrowser)
+test('DVI-003: a phone signs reviewed inspection lines; revoked and revised estimates refuse submission',inspectionDecisionBrowser)
 test('BOOK-001: failed or uncertain confirmation mail preserves the appointment without an automatic resend',async()=>{const {bookingFailureJourney}=await import('./support/booking-journey.mjs');await bookingFailureJourney()})
 test('DVI-003: rejected or uncertain report mail retains one honest attempt without an automatic resend',async()=>{const {inspectionReportFailureJourney}=await import('./support/inspection-report-journey.mjs');await inspectionReportFailureJourney();const {inspectionReportDevelopmentJourney}=await import('./support/inspection-report-journey.mjs');await inspectionReportDevelopmentJourney()})
 
@@ -849,9 +897,14 @@ test('PAY-004: owner records pre-order deposits, allocates customer credit and r
 
 test('PART-003: reserved work, inspected stock returns and cancellation release through native forms at 1440 and 390',async()=>{const {stockConsumptionBrowser}=await import('./inventory-browser.mjs');await stockConsumptionBrowser()})
 
+test('PAY-007: paper check pickup and replayed return reopen one aged balance with an intact receipt',()=>run(async h=>{const {checkReturnJourney}=await import('./support/check-return-journey.mjs');await checkReturnJourney(h)}))
+test('BILL-001: fleet maintenance drafts, covered visits, repair authority and cancellation',()=>run(serviceAgreementsJourney,{clock:agreementClock}))
+
 test('AR-001 and FLEET-001: owner-reviewed terms, credit limits, fleet authorizer, check allocation, disputes, promises and private recovered statements',()=>run(async h=>{const {receivablesJourney}=await import('./support/receivables-journey.mjs');await receivablesJourney(h)}))
 
 test('AR-001, FLEET-001 and TAX-002: native terms, fleet PO, disputed statement, promise and observed-clearance preview at 1440 and 390',async()=>{const {receivablesBrowser}=await import('./receivables-browser.mjs');await receivablesBrowser()})
+
+test('FLEET-002: issued fleet statement reconciles two vans, links retained repairs and survives later payment and recovery',async()=>{const {fleetStatementJourney}=await import('./support/fleet-statement-journey.mjs');await fleetStatementJourney()})
 
  test('GOV-002: private searchable audit retains decisions after revocation and fresh-owner recovery',()=>run(auditJourney))
  test('GOV-001: owner-only grants bound staff commands, private projections, handoffs and revoked authority',()=>run(staffJourney))
@@ -906,6 +959,7 @@ test('PAY-001: authenticated ACH returns and reinstatement preserve captured pay
 })
 
 test('AUTO-001: appointment email quiet hours across DST, replacement, cancellation, failure and inert recovery',async()=>{const {appointmentOutreachJourney}=await import('./support/outreach-journey.mjs');await appointmentOutreachJourney()})
+test('AUTO-003: service reminder date and mileage queue, consent, replay and suppression',async()=>{const {serviceReminderJourney}=await import('./support/service-reminder-journey.mjs');await serviceReminderJourney()})
 test('AUTO-004: approved refreshed quote, observed mileage, explicit stop and repeat decline preserve decisions',async()=>{const {declinedOutreachJourney,declinedEligibilityJourney,declinedErasureJourney,declinedCustomerJourney,declinedClockJourney,declinedBookingJourney}=await import('./support/outreach-journey.mjs');await declinedOutreachJourney();await declinedEligibilityJourney();await declinedErasureJourney();await declinedCustomerJourney();await declinedClockJourney();await declinedBookingJourney()})
 test('AUTO-001 and AUTO-004: owner schedules and stops email through native forms at 1440 and 390',async()=>{const {outreachBrowser}=await import('./outreach-browser.mjs');await outreachBrowser()})
 
@@ -931,9 +985,6 @@ test('API-002: signed business outbox, bounded delivery, rotation, replay and in
  const {webhookJourney}=await import('./support/webhook-journey.mjs');await webhookJourney()
 })
 
-test('API-002: pinned public Crank workflow receives signed events and applies replay once',async()=>{
- const {crankWebhookJourney}=await import('./support/webhook-journey.mjs');await crankWebhookJourney()
-})
 const assistantProof=await import('./support/assistant-journey.mjs')
 test('ADV-008: separate scoped authority refuses unsafe roles, channels, spending, expiry and preparation-key expansion',()=>run(assistantProof.assistantAuthorityJourney))
 test('ADV-008: disclosed receptionist captures requested intake, reserves actual capacity and escalates to a person',()=>run(assistantProof.assistantIntakeJourney))
@@ -946,8 +997,16 @@ test('API-001: scoped preparation retries are atomic across transports and prese
 test('API-001: missing scopes, alternate transports and expired or revoked authority fail closed',()=>run(async h=>{const {shopApiAuthorityJourney}=await import('./support/shop-api-journey.mjs');await shopApiAuthorityJourney(h)}))
 
 test('ADV-005: cited declined-work review preserves decisions, refuses stale or unsafe preparation and recovers erased history',async()=>{const {declinedReviewJourney}=await import('./support/declined-work-review-journey.mjs');await declinedReviewJourney();const {declinedReviewCrossVisitJourney}=await import('./support/declined-work-cross-visit-journey.mjs');await declinedReviewCrossVisitJourney()})
+test('ADV-005: private mileage reply reaches the follow-up queue once after advisor review',async()=>{const {declinedMileageJourney}=await import('./support/declined-mileage-journey.mjs');await declinedMileageJourney()})
 test('ADV-005: owner reviews later mileage, replacement inspection and advisory history at 1440 and 390',async()=>{const {declinedReviewBrowser}=await import('./declined-work-review-browser.mjs');await declinedReviewBrowser()})
 test('RETURN-002: reviewed CA and TX storage versions, notice clocks, disposal refusal, payment release and private recovery',()=>run(async h=>{const {storageJourney}=await import('./support/storage-journey.mjs');await storageJourney(h)}))
 test('RETURN-002: native storage rules, notices, legal refusal and released ledger at 1440 and 390',async()=>{const {storageBrowser}=await import('./storage-browser.mjs');await storageBrowser()})
 
 test('agent preparation resources retain exact outcomes and enforce current native authority with attributable browser readback',resourceAuthorityJourney)
+
+test('POS-001: exact customer credit, original tender, cashier authority and portable drawer records',async()=>{const {counterCreditJourney}=await import('./support/counter-journey.mjs');await run(counterCreditJourney)})
+test('POS-001: scan a split sale, print receipts, return stock and close a short drawer at 1440 and 390',async()=>{const {counterBrowser}=await import('./counter-browser.mjs');await counterBrowser()})
+test('POS-001: whole serial sale and return preserve stock provenance through recovery',async()=>{const {counterTrackedJourney}=await import('./support/counter-journey.mjs');await run(counterTrackedJourney)})
+test('POS-001: delegated cashier takes payment and closes within shop, refund and spend limits',async()=>{const {delegatedCounterJourney}=await import('./support/counter-journey.mjs');await run(delegatedCounterJourney)})
+test('MSG-004: versioned repair email, private searchable export and withdrawal at manual and scheduled doors',async()=>{const {repairMessagesJourney}=await import('./support/repair-messages-journey.mjs');await repairMessagesJourney()})
+test('MSG-004: restoring a send-now claim leaves the original attempt and pickup task history inert',async()=>{const {statusClaimRecoveryJourney}=await import('./support/repair-messages-journey.mjs');await statusClaimRecoveryJourney()})

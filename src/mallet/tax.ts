@@ -85,6 +85,7 @@ export const tax: Handler = (c, command, p) => {
   }
   if(command==='tax.adjustEstimate'){
    const estimate=find(c.s,'estimate',p.estimateId);expectVersion(estimate,p.version)
+   if(estimate.substituteFor)fail('ALTERNATIVE_ESTIMATE','Prepare a new substitute draft from a staff-recorded quote to change this estimate.')
    if(estimate.status!=='draft'||estimate.authorisation)fail('TAX_FROZEN','Only an unapproved draft can receive an explicit tax adjustment.')
    const old=estimate.revisions.at(-1),job=find(c.s,'job',estimate.jobId)
    if(!['booked','working'].includes(job.status)||old.taxAdjustment)fail('TAX_FROZEN','Use a fresh draft revision for a new tax review.')
@@ -147,7 +148,7 @@ export const tax: Handler = (c, command, p) => {
 }
 
 /** Upgrade restored archives too, without repricing a single historical amount. */
-export function migrateSalesTax(s: State): void {
+export function migrateSalesTax(s: State, { includePendingPolicy = true } = {}): void {
   function visit(value: any): void {
     if (!value || typeof value !== 'object') return
     if (Array.isArray(value)) { for (const item of value) visit(item); return }
@@ -172,5 +173,5 @@ export function migrateSalesTax(s: State): void {
       }
     }
   }
-  if (!rows(s, 'taxSettings').some(row => row.id === settingsId)) rows(s, 'taxSettings').push({ id: settingsId, version: 1, currency: 'USD', ratePercent: null, rateMillionths: null, partsTaxable: true, laborTaxable: false })
+  if (includePendingPolicy && !rows(s, 'taxSettings').some(row => row.id === settingsId)) rows(s, 'taxSettings').push({ id: settingsId, version: 1, currency: 'USD', ratePercent: null, rateMillionths: null, partsTaxable: true, laborTaxable: false })
 }

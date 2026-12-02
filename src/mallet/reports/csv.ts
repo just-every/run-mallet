@@ -1,6 +1,8 @@
 import {fail} from '../model'
 import type {technicianReport} from './technicians'
 import type {turnaroundReport} from './turnaround'
+import type {FleetStatement} from '../receivables'
+import type {WeeklyShopReport} from './weekly'
 
 // CSV is a projection of an already authorized report, never a fresh unscoped read.
 const columns=['Record','TechnicianId','JobId','SourceId','Metric','Value','Unit','At','Stage','From','To','Description','JobURL'] as const
@@ -12,9 +14,59 @@ function cell(value:unknown) {
  const safe=typeof value==='string'&&(/^[\t\r\n]/.test(raw)||/^\s*[=+@-]/.test(raw))?"'"+raw:raw
  return '"'+safe.replaceAll('"','""')+'"'
 }
-function document(schema:string,report:{period:{from:string,to:string},generatedAt:string},entries:Entry[]) {
- const metadata:Entry[]=[{Record:'metadata',Metric:'schema',Value:schema},{Record:'metadata',Metric:'from',Value:report.period.from},{Record:'metadata',Metric:'to',Value:report.period.to},{Record:'metadata',Metric:'timeZone',Value:'UTC'},{Record:'metadata',Metric:'generatedAt',Value:report.generatedAt}]
+export function fleetStatementCsv(statement:FleetStatement,origin:string) {
+ const url=(path:string)=>new URL(path,origin).href
+ const amounts=(row:FleetStatement['totals'])=>[row.invoicedCents,row.creditedCents,row.paidCents,row.excessAppliedCents,row.outstandingCents]
+ const metadata=[statement.id,statement.accountName,statement.issuedAt,statement.currency]
+ const columns=['Row','Statement ID','Fleet','Issued at (UTC)','Currency','Vehicle','Vehicle ID','Invoice','Invoice revision','Due on (UTC)','Purchase order','Invoiced cents','Credits cents','Net payments cents','Excess applied cents','Open balance cents','Repair URL','Invoice URL','Interval basis','From','To','Custody evidence URL']
+ // Keep the download layout of statements issued before identifiers were saved.
+ if(statement.vehicles.some(vehicle=>vehicle.identifier!==undefined))columns.push('Vehicle identifier')
+ const rows:unknown[][]=[columns]
+ for(const vehicle of statement.vehicles){
+  const identity=[...metadata,vehicle.vehicle,vehicle.assetId]
+  for(const repair of vehicle.repairs){
+   const job=jobUrl(repair.jobId),custody=repair.recordedCustody.status==='recorded'
+   const interval=custody?repair.recordedCustody:repair.downtime
+   rows.push(['Repair',...identity,repair.number,repair.invoiceRevision,repair.dueOn,repair.po,...amounts(repair),
+    url(job),url('/app/invoices/'+encodeURIComponent(repair.invoiceId)),interval.label,interval.from,interval.to,
+    custody?url(job+'/return#handover-receipt'):'',vehicle.identifier])
+  }
+  rows.push(['Vehicle total',...identity,'','','','',...amounts(vehicle.totals),'','','','','','',vehicle.identifier])
+ }
+ rows.push(['Fleet total',...metadata,'','','','','','',...amounts(statement.totals)])
+ const width=rows[0].length
+ return rows.map(row=>Array.from({length:width},(_,i)=>cell(row[i])).join(',')).join('\r\n')+'\r\n'
+}
+function document(schema:string,report:{period:{from:string,to:string,timeZone?:string},generatedAt:string},entries:Entry[]) {
+ const metadata:Entry[]=[{Record:'metadata',Metric:'schema',Value:schema},{Record:'metadata',Metric:'from',Value:report.period.from},{Record:'metadata',Metric:'to',Value:report.period.to},{Record:'metadata',Metric:'timeZone',Value:report.period.timeZone??'UTC'},{Record:'metadata',Metric:'generatedAt',Value:report.generatedAt}]
  return [columns.map(cell).join(','),...[...metadata,...entries].map(row=>columns.map(key=>cell(row[key])).join(','))].join('\r\n')+'\r\n'
+}
+
+export function weeklyShopCsv(report:WeeklyShopReport,origin:string):string {
+ const entries:Entry[]=[]
+ const summary=(metric:string,value:unknown,unit:string)=>entries.push({Record:'summary',Metric:metric,Value:value,Unit:unit})
+ for(const [metric,value] of Object.entries(report.sales))summary(metric,value,metric.endsWith('Cents')?'USD cents':'count')
+ summary('onTimePromises',report.promises.onTime,'count')
+ summary('completedWithPromise',report.promises.total,'count')
+ summary('onTimeRateTenths',report.promises.rateTenths,'tenths of a percent')
+ const hourRows=(record:string,hours:WeeklyShopReport['technicianTotals']|Omit<WeeklyShopReport['technicianTotals'],'efficiencyTenths'>,base:Entry={})=>{
+  entries.push({...base,Record:record,Metric:'soldMilliHours',Value:hours.soldMilliHours,Unit:'thousandths of an hour'},
+   {...base,Record:record,Metric:'billableMs',Value:hours.billableMs,Unit:'milliseconds'},
+   {...base,Record:record,Metric:'jobMs',Value:hours.jobMs,Unit:'milliseconds'})
+  if('efficiencyTenths' in hours)entries.push({...base,Record:record,Metric:'efficiencyTenths',Value:hours.efficiencyTenths,Unit:'tenths of a percent'})
+ }
+ hourRows('summary',report.technicianTotals)
+ for(const repair of report.completedRepairs){
+  const base={JobId:repair.jobId,JobURL:new URL(repair.jobUrl,origin).href,Description:repair.title,At:repair.completedAt}
+  entries.push({...base,Record:'completed-repair',Metric:'counted',Value:!repair.excluded})
+  if(repair.invoice)entries.push({...base,Record:'sales-source',SourceId:repair.invoice.id,Metric:'netSalesCents',Value:repair.invoice.subtotalCents,Unit:'USD cents'})
+  if(repair.promise)entries.push({...base,Record:'promise',SourceId:repair.promise.sourceId,Metric:'completionVarianceMs',Value:repair.promise.completionVarianceMs,Unit:'milliseconds',To:repair.promise.pickupAt})
+ }
+ for(const tech of report.technicians){
+  hourRows('technician',tech,{TechnicianId:tech.technicianId,Description:tech.name})
+  for(const repair of tech.repairs)hourRows('technician-repair',repair,{TechnicianId:tech.technicianId,JobId:repair.jobId,JobURL:new URL(repair.jobUrl,origin).href,Description:repair.title})
+ }
+ return document('mallet-weekly-shop-csv/v1',report,entries)
 }
 
 /** Reject unsupported filters rather than silently exporting a broader dataset. */

@@ -26,6 +26,7 @@ body.app{margin:0;min-height:100vh;background:color-mix(in srgb,var(--page-alt) 
 .rail{position:sticky;top:0;align-self:start;height:100vh;display:flex;flex-direction:column;gap:30px;padding:18px 12px 28px;background:transparent}
 .app .brand{display:flex;align-items:center;gap:10px;padding:0 6px;color:var(--ink);text-decoration:none;font:900 22px/1 var(--font-display);letter-spacing:var(--display-tracking);white-space:nowrap}
 .brand img{display:block;width:34px;height:34px;flex:none}
+.brand span{white-space:normal;overflow-wrap:anywhere}
 .navlinks{display:grid;gap:8px}
 .app .navlinks a{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 10px;white-space:nowrap;border-radius:10px;color:var(--steel);text-decoration:none;font-size:14px;font-weight:500}
 .app .navlinks a:hover{background:color-mix(in srgb,var(--cyan-soft) 55%,transparent);color:var(--ink)}
@@ -46,8 +47,8 @@ body.app{margin:0;min-height:100vh;background:color-mix(in srgb,var(--page-alt) 
 /* Buttons: plum primary, white quiet secondary. */
 .app .button,.app button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:40px;padding:0 18px;border:1px solid var(--line-strong);border-radius:10px;background:var(--card);color:var(--ink);font:600 14px/1 var(--font-body);text-decoration:none;cursor:pointer;white-space:nowrap}
 .app .button:hover,.app button:hover{border-color:color-mix(in srgb,var(--steel) 45%,white);background:color-mix(in srgb,var(--cyan-soft) 25%,white)}
-.app .button.primary,.app form>button{background:var(--plum);border-color:var(--plum);color:var(--card)}
-.app .button.primary:hover,.app form>button:hover{background:var(--ink-soft);border-color:var(--ink-soft)}
+.app .button.primary,.app form>button{background:var(--app-accent,var(--plum));border-color:var(--app-accent,var(--plum));color:var(--app-accent-text,var(--card))}
+.app .button.primary:hover,.app form>button:hover{background:var(--app-accent,var(--ink-soft));border-color:var(--app-accent,var(--ink-soft));text-decoration:underline}
 .app .button.new{min-height:38px;padding:0 18px;font-size:14px}
 .app .button.new .icon{width:18px;height:18px;stroke-width:2.2}
 
@@ -65,7 +66,7 @@ body.app{margin:0;min-height:100vh;background:color-mix(in srgb,var(--page-alt) 
 .card-head h2{margin:0}
 .card>p+p,.card>p+form,.card>p+ul{margin-top:10px}
 .card-foot{margin-top:14px!important}
-.step{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-right:10px;border-radius:50%;background:var(--plum);color:var(--card);font-size:12px;vertical-align:2px}
+.step{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-right:10px;border-radius:50%;background:var(--plum);color:var(--app-accent-ink,var(--card));font-size:12px;vertical-align:2px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
 .grid.wide-left{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
 .narrow{max-width:640px}
@@ -127,7 +128,7 @@ body.app{margin:0;min-height:100vh;background:color-mix(in srgb,var(--page-alt) 
 }
 @media print{
  body.app{background:var(--card)}
- .rail,.topbar,.app form,.app details{display:none}
+ .rail,.topbar,.app form,.app details,.counter-print-hide{display:none}
  .shell{display:block;background:none}
  .card{box-shadow:none}
 }

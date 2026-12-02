@@ -7,6 +7,7 @@ import {chromium} from '@playwright/test'
 import {mkdir,readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {csvRecords} from './support/report-csv.mjs'
+import {totpCode} from './support/second-factor.mjs'
 
 const counterAsset={customerName:'Northside Cycles',customerEmail:['synthetic-mallet-1','example.test'].join('@'),label:'2019 Trek FX 3',identifier:'TREK-FX3-2019'}
 async function counterRegistration(page,click) {
@@ -141,20 +142,30 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   await page.goto(openUrl)
   await page.waitForURL(url=>['/setup','/app'].includes(url.pathname))
   if(fresh){assert.equal(new URL(page.url()).pathname,'/setup','OPEN-001: published install starts at first-run setup');for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await page.screenshot({path:join(directory,`00-setup-${width}.png`),fullPage:true})}}
-  // A fresh install finishes setup with its tax policy pending, so the empty-shop check sees no owner change; the owner then sets tax in Shop tax.
-  if(new URL(page.url()).pathname==='/setup') {if(!fresh){await page.getByLabel('Sales tax rate (%)').fill('10');await page.getByLabel('Labor is taxable').check()}await page.getByRole('checkbox',{name:'I confirm this owner account is ready to use.'}).check();await page.getByRole('button',{name:'Finish setup'}).click()}
+  if(new URL(page.url()).pathname==='/setup') {
+   if(!fresh) {
+    await page.getByLabel('Sales tax rate (%)').fill('10')
+    await page.getByLabel('Labor is taxable').check()
+   }
+   await page.getByRole('checkbox',{name:'I confirm this owner account is ready to use.'}).check()
+   await page.getByRole('button',{name:'Finish setup'}).click()
+  }
   await page.waitForURL('**/app')
   const origin=new URL(page.url()).origin
-  if(fresh){
-   const state=await (await page.request.get(origin+'/api/mallet/state')).json()
-   for(const [kind,records] of Object.entries(state.records))if(kind!=='taxSettings')assert.equal(records.length,0,`OPEN-001: installed shop starts empty (${kind})`)
-   assert.deepEqual(state.records.taxSettings.map(row=>[row.id,row.ratePercent??null]),[['shop-tax',null]],'OPEN-001: installed shop starts with its tax policy pending')
+  if(fresh) {
+   const response=await page.request.get(origin+'/api/mallet/state')
+   assert.equal(response.status(),200)
+   const state=await response.json(),{taxSettings,...shopRecords}=state.records
+   for(const [kind,records] of Object.entries(shopRecords))assert.equal(records.length,0,`OPEN-001: installed shop starts empty (${kind})`)
+   assert.deepEqual(taxSettings,[{id:'shop-tax',version:1,currency:'USD',ratePercent:null,rateMillionths:null,partsTaxable:true,laborTaxable:false}],'OPEN-001: the shop has no configured tax policy')
    assert.equal(state.actor.role,'owner','OPEN-001: local buyer owns the installation')
+   stage='configure shop tax'
    await page.goto(origin+'/app/tax')
-   await page.getByLabel('Sales tax rate (%)',{exact:true}).fill('10');await page.getByLabel('Parts are taxable',{exact:true}).check();await page.getByLabel('Labor is taxable',{exact:true}).check()
-   await page.getByRole('button',{name:'Save sales tax settings',exact:true}).click();await page.waitForLoadState('domcontentloaded')
-   const policy=(await (await page.request.get(origin+'/api/mallet/state')).json()).records.taxSettings.find(row=>row.id==='shop-tax')
-   assert.deepEqual([policy.ratePercent,policy.partsTaxable,policy.laborTaxable],[10,true,true],'TAX: owner saves the shop tax policy after setup')
+   await page.getByLabel('Sales tax rate (%)',{exact:true}).fill('10')
+   await page.getByRole('checkbox',{name:'Parts are taxable',exact:true}).check()
+   await page.getByRole('checkbox',{name:'Labor is taxable',exact:true}).check()
+   await page.getByRole('button',{name:'Save sales tax settings',exact:true}).click()
+   await page.getByText('Sales tax settings saved.',{exact:true}).waitFor()
    await page.goto(origin+'/app')
   }
   const shot=async(name,target)=>{
@@ -270,15 +281,37 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   const secondVisit=await counterVisit(page,click,{title:'Follow-up wheel alignment',bayId:'Bay 1',technicianId,startAt:'2026-11-02T09:00:00-05:00',endAt:'2026-11-02T10:00:00-05:00'})
   await counterHistory(page,assetUrl,[firstVisit,secondVisit],directory);await shot('15-repeat-visit')
   const state=await (await page.request.get(origin+'/api/mallet/state')).json(),followup=state.records.job.find(j=>j.title==='Follow-up wheel alignment')
-  const send=async(command,input,headers={})=>{const response=await page.request.post(origin+'/api/mallet/commands',{headers:{Origin:origin,...headers},data:{command,input}});assert.equal(response.status(),200);return response.json()}
-  // A fresh install refuses agent work (policy_unset) until the owner answers the agent policy at /agents.
+  if(fresh) {
+   stage='confirm owner for privileged actions'
+   const begin=await page.request.post(origin+'/api/mallet/security/totp/begin',{headers:{Origin:origin},data:{}})
+   assert.equal(begin.status(),200,'Start native authenticator enrollment')
+   const {secret}=await begin.json()
+   const confirm=await page.request.post(origin+'/api/mallet/security/totp/confirm',{headers:{Origin:origin},data:{code:totpCode(secret)}})
+   assert.equal(confirm.status(),200,'Confirm the authenticator on the current owner session')
+  }
+  // A fresh install refuses agent work (policy_unset) until the owner answers the agent policy; the dispatch step below sets it.
   if(fresh){
    assert.equal((await (await page.request.get(origin+'/agents/api/state')).json()).policy.complete,false,'AGENT: fresh install waits for the owner agent policy')
-   const policy=await page.request.put(origin+'/agents/api/policy',{headers:{Origin:origin},data:{document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',rules:[{id:'all',class:'*',do:'autonomous'}],spend:{none:true}}}})
-   assert.equal(policy.status(),200,'AGENT: owner saves the agent policy')
   }
+  const send=async(command,input,headers={},status=200)=>{
+   const response=await page.request.post(origin+'/api/mallet/commands',{headers:{Origin:origin,...headers},data:{command,input}})
+   assert.equal(response.status(),status,command)
+   return response.json()
+  }
+  stage='15-dispatch-proposed'
   const preparation=await send('agent.create',{label:'Dispatch assistant'})
-  await send('dispatch.prepare',{jobId:followup.id,version:followup.version,bayId:'Bay 3',technicianId:'Jordan Lee',startAt:'2026-11-03T09:00:00-05:00',endAt:'2026-11-03T10:00:00-05:00',reason:'Use the alignment stand after the wheel arrives'},{Authorization:'Bearer '+preparation.token})
+  const dispatch={jobId:followup.id,version:followup.version,bayId:'Bay 3',technicianId:'Jordan Lee',startAt:'2026-11-03T09:00:00-05:00',endAt:'2026-11-03T10:00:00-05:00',reason:'Use the alignment stand after the wheel arrives'}
+  const bearer={Authorization:'Bearer '+preparation.token}
+  if(fresh) {
+   const refused=await send('dispatch.prepare',dispatch,bearer,403)
+   assert.equal(refused.code,'policy_unset','Preparation waits for the owner to set an agent policy')
+   const policy=await page.request.put(origin+'/agents/api/policy',{headers:{Origin:origin},data:{document:{
+    schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',spend:{none:true},
+    rules:[{id:'default',class:'*',do:'blocked'},{id:'mallet-preparation',class:'standard',seed:'mallet',do:'autonomous'}],
+   }}})
+   assert.equal(policy.status(),200,'The owner can enable standard Mallet preparation')
+  }
+  await send('dispatch.prepare',dispatch,bearer)
   await page.goto(origin+'/app/jobs/'+followup.id);await shot('15-dispatch-proposed')
   await click('Approve dispatch plan');await shot('15-dispatch-approved')
   await send('agent.revoke',{id:preparation.id})

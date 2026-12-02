@@ -45,9 +45,9 @@
       "pages": [
         {
           "slug": "move-in",
-          "title": "Move in from RepairShopr",
+          "title": "Move into Mallet",
           "file": "move-in.md",
-          "summary": "Preview your RepairShopr customers and assets, apply exactly the plan you reviewed, and undo it if you need to."
+          "summary": "Preview customer and vehicle imports, then apply or undo the reviewed plan."
         },
         {
           "slug": "backup-and-restore",

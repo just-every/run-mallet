@@ -16,10 +16,12 @@ The foundation edition owns:
   migration, start, health, owner, sign-in, deployment and portability behavior;
 - `scripts/installer/ui/seed.mjs` and its background artwork, which describe
   the product presentation for setup surfaces;
-- `src/branding.json`, which stores the app's actual name and color.
+- `src/branding.json`, which stores the app's actual name and color. See
+  [Adapting Mallet](docs/adapting-mallet.md) for installed branding coverage
+  and business profile settings.
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET`, `INTAKE_VAULT_KEY` and `SETUP_TOKEN`. The owner email is required; the local CLI
+The manifest collects branding, owner identity, managed local credentials and
+optional mail and identity provider settings. The owner email is required; the local CLI
 may prompt for it or accept the documented owner-email flag. Managed secrets
 are kept private. The branding hook writes application values before the real
 build; the owner-claim step uses the declared owner and setup-token fields.

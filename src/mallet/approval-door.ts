@@ -2,11 +2,16 @@ import {runReminderJobs} from './jobs/reminders'
 import {runtimeBindings,type Bindings} from '../auth.server'
 import {operatorMail} from '../mail.server.mjs'
 import {digest,HttpError,type Actor,type Authority} from './auth'
-import {execute,load,MalletError,rows} from './model'
+import {execute,load,MalletError,rows,type Row,type State} from './model'
 import {linkState} from './approval-links'
 import {sharedDiagnoses} from './diagnostics'
 import {approvalPage,receiptPage} from './ui/approval'
 import {page} from './ui/shell'
+import {profile} from './profile'
+import {e} from './ui/common'
+import branding from '../branding.json'
+
+const estimateTitle=profile.customerEstimate?.title??'Review your estimate'
 
 const newToken=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
 const STOP_NOTE='To stop reminders about estimates, open the link and choose Stop reminders.'
@@ -18,8 +23,10 @@ export async function sendApprovalLink(env:any,actor:Actor,authority:Authority,i
  const link=await execute(env.DB,actor as any,'approvalLink.create',{estimateId:input.estimateId,version:input.version,revision:input.revision,days:input.days},authority)
  await env.DB.prepare('INSERT INTO mallet_approval_links(id,token_hash,estimate_id,created_at) VALUES(?,?,?,?)').bind(link.id,await digest(token),link.estimateId,link.createdAt).run()
  const url=`${env.AUTH_ORIGIN}/approve/${token}`,state=await load(env.DB),job=rows(state,'job').find(j=>j.id===link.jobId)
+ const subject=profile.customerEstimate?`${branding.name} · ${estimateTitle}: ${job?.title??'service'}`:`Review your repair estimate: ${job?.title??'repair'}`
+ const introduction=profile.customerEstimate?.introduction??'Your repair shop sent an estimate for you to approve or decline line by line.'
  let outcome:any
- try{outcome=await mail.send({deliveryId:link.id,from:env.MAIL_FROM,to:[link.to],subject:`Review your repair estimate: ${job?.title??'repair'}`,text:`Your repair shop sent an estimate for you to approve or decline line by line.\n\n${url}\n\nThis link expires ${link.expiresAt} (UTC). ${STOP_NOTE}`,html:`<p>Your repair shop sent an estimate for you to approve or decline line by line.</p><p><a href="${url}">Review the estimate</a></p><p>This link expires ${link.expiresAt} (UTC). ${STOP_NOTE}</p>`,headers:{}})}
+ try{outcome=await mail.send({deliveryId:link.id,from:env.MAIL_FROM,to:[link.to],subject,text:`${introduction}\n\n${url}\n\nThis link expires ${link.expiresAt} (UTC). ${STOP_NOTE}`,html:`<p>${e(introduction)}</p><p><a href="${url}">Review the estimate</a></p><p>This link expires ${link.expiresAt} (UTC). ${STOP_NOTE}</p>`,headers:{}})}
  catch{outcome={status:'uncertain',provider:String(env.MAIL_PROVIDER??'mail'),providerMessageId:null}}
  const recorded=await execute(env.DB,actor as any,'approvalLink.delivery',{linkId:link.id,version:link.version,status:outcome.status,provider:outcome.provider,providerMessageId:outcome.providerMessageId},authority)
  return {...recorded,url}
@@ -41,28 +48,35 @@ export async function approvalResponse(request:Request,original:Bindings):Promis
  const found=await env.DB.prepare('SELECT id FROM mallet_approval_links WHERE token_hash=?1 UNION ALL SELECT link_id AS id FROM mallet_approval_reminder_tokens WHERE token_hash=?1').bind(await digest(match[1])).first<{id:string}>()
  if(!found)return unavailable()
  const s=await load(env.DB),link=rows(s,'approvalLink').find(l=>l.id===found.id)
- if(!link)return unavailable()
- const state=linkState(s,link,new Date().toISOString()),estimate=rows(s,'estimate').find(q=>q.id===link.estimateId)!,job=rows(s,'job').find(j=>j.id===link.jobId)!,asset=rows(s,'asset').find(a=>a.id===job.assetId)
- if(request.method!=='POST') {
-  if(state==='decided')return noStore(await page('Decision recorded',receiptPage(link.decision)))
-  if(state!=='active')return unavailable()
-  return noStore(await page('Review your estimate',approvalPage(link,estimate,job,asset,sharedDiagnoses(s,job.id))))
- }
- if(request.headers.get('origin')!==env.AUTH_ORIGIN)return unavailable(403)
- // An expired, revoked or superseded link answers a post as it answers a read: nothing of the estimate is shown.
- if(state!=='active'&&state!=='decided')return unavailable()
- const form=new URLSearchParams(await request.text()),revision=estimate.revisions.find((r:any)=>r.n===link.revision)
- if(form.get('action')==='stop-reminders'){await execute(env.DB,{id:'approval-link:'+link.id,name:'Customer',role:'customer'} as any,'chaseOptOut.customer',{linkId:link.id});return noStore(await stopped())}
- for(const line of revision.lines)if(!['approve','decline'].includes(form.get('line-'+line.id)??''))return noStore(await page('Review your estimate',approvalPage(link,estimate,job,asset,sharedDiagnoses(s,job.id),'Choose approve or decline for every line.'),undefined,400))
+ if(!link||link.inspectionLinkId)return unavailable()
+ return approvalDecisionResponse(request,env,s,link)
+}
+export async function approvalDecisionResponse(request:Request,env:Bindings,s:State,link:Row,inspection?:{path:string;vehicle:string;repair:string}){
+ if(request.method==='POST'&&request.headers.get('origin')!==env.AUTH_ORIGIN)return unavailable(403)
+ const state=linkState(s,link,new Date().toISOString())
+ if(state==='unavailable')return unavailable()
+ const receipt=(decision:any)=>page('Decision recorded',receiptPage(decision,!inspection))
+ if(request.method!=='POST'&&state==='decided')return noStore(await receipt(link.decision))
+ const estimate=rows(s,'estimate').find(q=>q.id===link.estimateId),job=rows(s,'job').find(j=>j.id===link.jobId)
+ const revision=estimate?.revisions.find((r:any)=>r.n===link.revision)
+ if(!job||!revision)return unavailable()
+ const asset=inspection?{label:inspection.vehicle}:rows(s,'asset').find(a=>a.id===job.assetId)
+ const repair=inspection?{title:inspection.repair}:job
+ const review=(error='',status=200)=>page(estimateTitle,approvalPage(link,estimate,repair,asset,inspection?[]:sharedDiagnoses(s,job.id),error,inspection?.path),undefined,status)
+ if(request.method!=='POST')return noStore(await review())
+ const form=new URLSearchParams(await request.text())
+ if(!inspection&&form.get('action')==='stop-reminders'){await execute(env.DB,{id:'approval-link:'+link.id,name:'Customer',role:'customer'} as any,'chaseOptOut.customer',{linkId:link.id});return noStore(await stopped())}
+ for(const line of revision.lines)if(!['approve','decline'].includes(form.get('line-'+line.id)??''))return noStore(await review('Choose approve or decline for every line.',400))
  const input={linkId:link.id,approvedLineIds:revision.lines.filter((l:any)=>form.get('line-'+l.id)==='approve').map((l:any)=>l.id),typedName:form.get('typedName')??'',consent:form.get('consent')==='yes'}
  try {
   const decided=await execute(env.DB,{id:'approval-link:'+link.id,name:String(input.typedName).trim().slice(0,200)||'Customer',role:'customer'} as any,'estimate.customerDecide',input)
-  return noStore(await page('Decision recorded',receiptPage(decided.decision)))
+  return noStore(await receipt(decided.decision))
  } catch(error) {
   if(error instanceof MalletError&&error.status===404)return unavailable()
   if(error instanceof MalletError&&error.status===403)return noStore(await page('Staff review required','<section class="card"><p>The current owner must record approval from the fleet’s allowed authorizer and its purchase order. Contact your repair shop.</p></section>',undefined,403))
   if(error instanceof MalletError&&error.status===409&&error.code==='LINK_USED')return noStore(await page('Decision already recorded','<section class="card"><p>This link already recorded a different decision. Contact your repair shop to change it.</p></section>',undefined,409))
-  if(error instanceof MalletError&&error.status===400)return noStore(await page('Review your estimate',approvalPage(link,estimate,job,asset,sharedDiagnoses(s,job.id),error.message),undefined,400))
+  if(error instanceof MalletError&&error.status===400)return noStore(await review(error.message,400))
+  if(error instanceof MalletError&&error.code==='CONCURRENT_CHANGE')return noStore(await page('Decision could not be saved','<section class="card"><p>The repair changed while you were submitting. Reopen the link to see whether this estimate can still be signed.</p></section>',undefined,409))
   throw error
  }
 }

@@ -17,6 +17,12 @@ export function jobEstimates(s: State, job: Row): Row[] {
   return [root, ...estimateRows(s).filter(e => e.id !== root.id && e.jobId === job.id && e.supplementOf === root.id).sort((a, b) => a.sequence - b.sequence || a.id.localeCompare(b.id))]
 }
 
+export function supersededSubstitute(s: State, estimate: Row): boolean {
+  if (!estimate.substituteFor || estimate.authorisation?.lineIds.length) return false
+  const part = (s.records.specialPart ?? []).find(row => row.id === estimate.substituteFor)
+  return !part || !!part.receipt || part.alternative?.estimateId !== estimate.id
+}
+
 export function estimateForWork(s: State, job: Row, p: any) {
   const id = p.estimateId === undefined ? job.estimateId : text(p.estimateId, 'estimateId')
   const estimate = jobEstimates(s, job).find(e => e.id === id)
@@ -62,6 +68,12 @@ function replacementTarget(c: Context, job: Row, line: ScopedLine, excludeEstima
   if (revision !== rev.n) fail('REVISION', 'A replacement must name the exact authorized source revision.', { estimateId, current: rev.n })
   const original = (rev.lines as ScopedLine[]).find(l => l.id === lineId)
   if (!original || !estimate.authorisation.lineIds.includes(lineId)) fail('REPLACEMENT_SCOPE', 'The customer must have authorized the line being replaced.')
+  if ((c.s.records.specialPart??[]).some(part=>part.jobId===job.id&&!part.receipt&&(
+    part.alternative?.estimateId===estimate.id&&part.alternative.lineId===lineId||
+    part.estimateId===estimate.id&&part.lineId===lineId&&(c.s.records.purchaseOrder??[]).some(po=>
+      po.specialPartId===part.id&&po.approval&&(!po.shortClose||(c.s.records.purchaseReceipt??[]).some(receipt=>receipt.purchaseId===po.id))
+    )
+  ))) fail('ALTERNATIVE_ORDERED','Review the substitute purchase and receiving records before replacing this line.')
   if (original.kind !== line.kind) fail('REPLACEMENT_SCOPE', 'A replacement must keep the original part or labor kind.')
   if (quantityMilli !== line.quantityMilli) fail('REPLACEMENT_QUANTITY', 'The replacement quantity must equal the new line quantity.')
   return { estimate, original, ref: { estimateId, revision, lineId, quantityMilli } }

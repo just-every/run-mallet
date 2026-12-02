@@ -13,7 +13,7 @@ export function rmasPage(s:any){
  if(r.disposition)content+=`<p>Disposition ${e(r.disposition.outcome)} · ${e(r.disposition.reason)} · ${e(r.disposition.evidence)}</p>`
  if(r.shipment)content+=`<p>Shipped ${e(r.shipment.carrier)} · ${e(r.shipment.tracking)} · ${e(r.shipment.evidence)}</p>`+form('stock.rmaCredit',field('Supplier credit reference','reference','text','','required')+field('Supplier credit (USD cents)','amountCents','number',0,'required min="0" step="1"')+area('Credit reconciliation reason','reason','','required')+note(),'Reconcile RMA supplier credit',refs)
  content+='<ul>'+r.credits.map((x:any)=>`<li>${e(x.reference)} · ${money(x.amountCents)} · ${e(x.reason)} · ${e(x.evidence)}</li>`).join('')+'</ul>'
- body+=box(r.reference,content)
+ body+=box(r.reference,content,{id:'rma-'+r.id})
  }
  const receipts=rows(s,'purchaseReceipt')
  if(receipts.length)body+=box('Identify a received PO lot',`<p>Identify existing goods receipt quantities without receiving stock again. Part, bin, supplier and unit cost must match the original receipt and approved PO.</p>`+form('stock.lot',select('Original goods receipt','purchaseReceiptId',receipts.map(r=>[r.id,r.reference]))+field('Part barcode','itemBarcode','text','','required')+field('Bin barcode','binBarcode','text','','required')+field('Physical lot quantity','quantity','number',1,'required min="0.001" step="0.001"')+field('Supplier','supplier','text','','required')+field('Supplier lot','supplierLot','text','','required')+field('Serial (one whole unit only)','serial')+field('Unique lot identification reference','reference','text','','required')+field('Received unit cost (USD)','costUsd','number',0,'required min="0" step="0.01"')+note(),'Identify PO lot',{returnTo:'supplier-returns'}))

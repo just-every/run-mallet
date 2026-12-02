@@ -28,6 +28,16 @@ export async function returnBrowser(){
   const asset=await h.command('asset.create',{customerName:'Second Customer',label:'Second vehicle',identifier:'synthetic-mallet-99'}),second=await readyInvoice(h,{asset,reviewer}),unpaid=await handoverInput(h,second.job.id,'Second Customer')
   await h.stepUp();await p.goto(h.origin+'/app/jobs/'+second.job.id+'/return');assert.ok((await p.locator('main').innerText()).includes('possessory lien'));await fill(form('return.override'),{reason:'Owner explicitly releases this vehicle pending payment after reviewing the customer agreement'},'Permit unpaid release');const exception=(await h.state()).records.returnOverride.find(o=>o.jobId===second.job.id&&o.reason==='Owner explicitly releases this vehicle pending payment after reviewing the customer agreement')
   await fill(form('flow.collect'),{collectorName:unpaid.collectorName,comparisonId:unpaid.comparisonId,readingId:unpaid.readingId,identityEvidence:unpaid.identityEvidence,warrantyAdvice:unpaid.warrantyAdvice,overrideId:exception.id},'Record documented handover');assert.ok((await p.locator('main').innerText()).includes(exception.reason));assert.ok((await p.locator('main').innerText()).includes('settlement is not verified'));await shot('return-07-explicit-owner-exception')
+  const pickupReview=p.locator('#pickup-review')
+  for(const width of [1440,390]){
+   await p.setViewportSize({width,height:1000})
+   await p.goto(h.origin+'/app/jobs/'+second.job.id)
+   assert.match(await pickupReview.innerText(),/Unpaid balance after pickup[\s\S]*Missing actual costs/)
+   await fill(pickupReview.locator('form'),{pickupCost:'12.34'},'Preview margin')
+   assert.match(await pickupReview.innerText(),/Projected margin\s+50\.64%/)
+   assert.ok(await pickupReview.evaluate(card=>card.scrollWidth<=card.clientWidth),'Pickup review fits '+width)
+  }
+  await p.setViewportSize({width:1440,height:1000})
   for(const [n,method]of ['cash','check','other'].entries()){
    const asset=await h.command('asset.create',{customerName:'Counter '+method,label:'Counter pickup',identifier:'synthetic-mallet-'+(110+n)}),manual=await readyInvoice(h,{asset,reviewer,failedQuality:method==='cash',onFailed:async({job,failed})=>{
     await p.goto(h.origin+'/app/jobs/'+job.id)
@@ -48,9 +58,32 @@ export async function returnBrowser(){
     pickup.delegateId=savedDelegate.id;pickup.identityEvidence='Counter staff checked this collector against the signed cash pickup authority; no identity document retained'
     await p.reload();assert.ok((await p.locator('main').innerText()).includes(authorization.evidence));await shot('return-11-cash-delegate-authority')
    }
-   await p.goto(h.origin+'/app/jobs/'+manual.job.id+'/return');await fill(form('payment.record'),{method,reference:'synthetic-mallet-'+(113+n),evidence:'Counter staff recorded '+method+' tender for the exact revision'},'Record tender evidence');assert.ok(p.url().endsWith('/return'));await shot('return-09-'+method+'-tender')
+   await p.goto(h.origin+'/app/jobs/'+manual.job.id+'/return')
+   const tenderFields={reference:'synthetic-mallet-'+(113+n),evidence:'Counter staff recorded '+method+' tender for the exact revision'}
+   if(method==='check'){
+    const check={number:'0042',payer:'Counter check',bank:'Example Bank',date:new Date().toISOString().slice(0,10)}
+    await fill(form('payment.record').filter({has:p.getByRole('button',{name:'Record paper check',exact:true})}),{...tenderFields,checkNumber:check.number,checkPayer:check.payer,checkBank:check.bank,checkDate:check.date},'Record paper check')
+    assert.deepEqual((await h.state()).records.payment.find(r=>r.invoiceId===manual.invoice.id).check,check)
+   }else await fill(form('payment.record').filter({has:p.getByRole('button',{name:'Record tender evidence',exact:true})}),{...tenderFields,method},'Record tender evidence')
+   assert.ok(p.url().endsWith('/return'));await shot('return-09-'+method+'-tender')
    const handoverBefore=new Date().toISOString()
    await fill(form('flow.collect'),{collectorName:pickup.collectorName,delegateId:pickup.delegateId,comparisonId:pickup.comparisonId,readingId:pickup.readingId,identityEvidence:pickup.identityEvidence,warrantyAdvice:pickup.warrantyAdvice},'Record documented handover');const handoverAfter=new Date().toISOString(),copy=await p.locator('main').innerText();assert.ok(copy.includes('Tender recorded by staff; Mallet did not verify funds'));assert.equal(copy.includes('not cleared'),method==='check');await shot('return-10-'+method+'-handover')
+   if(method==='check'){
+    const receipt=await p.locator('#handover-receipt').innerHTML()
+    const payment=(await h.state()).records.payment.find(r=>r.invoiceId===manual.invoice.id)
+    await fill(form('tender.returnCheck'),{returnedOn:new Date().toISOString().slice(0,10),reason:'Bank declined the paper check'},'Record returned check')
+    assert.equal(new URL(p.url()).pathname,'/app/jobs/'+manual.job.id+'/return')
+    assert.equal(await p.locator('#handover-receipt').innerHTML(),receipt)
+    assert.match(await p.locator('main').innerText(),/Returned check.*Bank declined the paper check/)
+    assert.equal((await h.state()).records.checkReturn.find(r=>r.paymentId===payment.id).amountCents,payment.amountCents)
+    assert.equal(await form('flow.collect').count(),0)
+    await shot('return-15-returned-check')
+    const replacement=form('payment.record').filter({has:p.getByRole('button',{name:'Record tender evidence',exact:true})})
+    await fill(replacement,{method:'cash',reference:'replacement-check-cash',evidence:'Cash received for the reopened balance'},'Record tender evidence')
+    assert.match(await p.locator('main').innerText(),/Balance due \$0\.00/)
+    assert.equal(await p.locator('#handover-receipt').innerHTML(),receipt)
+    assert.equal(await form('payment.record').count(),0)
+   }
    if(method==='cash'){
     const state=await h.state(),saved=state.records.handover.find(r=>r.jobId===manual.job.id)
     assert.equal(saved.jobId,manual.job.id);assert.equal(saved.assetId,asset.id);assert.equal(saved.invoiceId,manual.invoice.id);assert.equal(saved.collectorName,'Cash pickup delegate')

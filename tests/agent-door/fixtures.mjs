@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { preparePrompts } from './prompts.mjs'
+import { seedBackorder } from '../support/part-alternatives-journey.mjs'
 import { randomUUID } from 'node:crypto'
+import { authorise } from '../harness.mjs'
+import { seedFindingEstimate } from '../support/finding-estimate-journey.mjs'
+import { nativeReviewer } from './owner.mjs'
+import { nativeDoor, seedRepair } from './preparation-fixtures.mjs'
 
 export function personDoor({ request, origin, cookie }) {
  return async (path, body) => {
@@ -40,7 +45,43 @@ export async function revisionFixtures(context) {
 export default async function prepare(context) {
  const { phase, request, origin, cookie } = context
  try { if (phase === 'autonomous') await preparePrompts(context) } catch (error) { console.error('Prompt preparation assertion:', error.message); throw error }
- if (phase !== 'replay') return { values: {} }
+ const values = {}
+ if (['autonomous','held','blocked:sensitive'].includes(phase)) {
+  const json=personDoor(context)
+  if(phase==='blocked:sensitive'){
+   const door=nativeDoor(context),reviewer=nativeReviewer(origin)
+   await seedRepair(door,0,reviewer,{identifier:'ADV-001-BLOCK-ESTIMATE',day:'2029-01-15'})
+   await seedRepair(door,2,reviewer,{identifier:'ADV-001-BLOCK-INVOICE',day:'2029-01-16'})
+  }
+  const h={
+   api:async(path,body,{method='POST'}={})=>{
+    const response=await request(origin+path,{method,redirect:'manual',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(body)})
+    assert.equal(response.status,200,'Native inspection evidence fixture')
+    return response.json()
+   },
+   command:(command,input)=>json('/api/mallet/commands',{command,input}),
+   state:()=>json('/api/mallet/state'),
+  }
+  const technician={id:(await json('/auth/session')).operator.id,cookie}
+  const asset=await h.command('asset.create',{customerName:'Synthetic brake customer',label:'Passenger vehicle',identifier:randomUUID()})
+  const day={autonomous:'12',held:'13','blocked:sensitive':'14'}[phase]
+  let job=await h.command('job.book',{assetId:asset.id,version:asset.version,title:'Inspection estimate proof',technicianId:technician.id,bayId:'Inspection proof bay',startAt:`2029-01-${day}T09:00:00Z`,endAt:`2029-01-${day}T10:00:00Z`})
+  const original=await h.command('estimate.prepare',{jobId:job.id,version:job.version,lines:[{kind:'labor',description:'Brake inspection',quantity:1,unitCents:1700}]})
+  await authorise(h,original)
+  job=(await h.state()).records.job.find(row=>row.id===job.id)
+  await seedFindingEstimate(h,job,technician)
+  values.findingRepair = {id:job.id}
+ }
+ const backorderOffset = {autonomous:48,held:72,'blocked:sensitive':96}[phase]
+ if (backorderOffset !== undefined) {
+  const json = personDoor(context)
+  const { refs, reference, shipTo } = await seedBackorder({
+   command: (command,input) => json('/api/mallet/commands',{command,input}),
+   state: () => json('/api/mallet/state'),
+  },backorderOffset)
+  values.backorder = { ...refs, reference, shipTo }
+ }
+ if (phase !== 'replay') return { values }
  const json = async (path, body) => {
   const response = await request(origin + path, { method: body === undefined ? 'GET' : 'POST', redirect: 'manual',
    headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })

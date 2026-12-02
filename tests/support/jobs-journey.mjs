@@ -64,6 +64,9 @@ export async function reminderConcurrency(h,edge,inspect=async()=>{}){
   assert.equal(edge.active,4,'Four controlled responses are still outstanding')
   assert.equal(edge.maximum,4,'Overlapping schedulers share the installation-wide bound')
   assert.equal(edge.requests.length,4,'The fifth reminder has not reached the provider')
+  const packets=(await h.state()).records.repairBlockerPacket??[]
+  const repairIds=sources.map(source=>source.job.id)
+  assert.deepEqual(packets.map(packet=>packet.jobId).filter(id=>repairIds.includes(id)).sort(),repairIds.sort(),'Overlapping sweeps reconcile one blocker packet per repair')
   const held=selected(await h.api('/api/mallet/jobs'));checkSources(held)
   assert.equal(held.filter(j=>j.status==='dispatching').length,4)
   assert.equal(held.filter(j=>j.status==='pending').length,1,'The fifth due event stays pending while four dispatch')

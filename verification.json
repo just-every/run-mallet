@@ -6,7 +6,8 @@
       "hosted": false,
       "commands": [
         "pnpm run check --profile first-party",
-        "node scripts/contract-docs.mjs check"
+        "node scripts/contract-docs.mjs check",
+        "node --test tests/profile.test.mjs"
       ]
     },
     {
@@ -14,7 +15,8 @@
       "browser": false,
       "hosted": false,
       "commands": [
-        "pnpm run typecheck"
+        "pnpm run typecheck",
+        "node --test tests/mitchell1-import.test.mjs"
       ]
     },
     {
@@ -52,11 +54,20 @@
       ]
     },
     {
-      "name": "pier",
+      "name": "fernleaf",
+      "browser": true,
+      "hosted": false,
+      "commands": [
+        "node --test examples/fernleaf-field-services/journey.mjs"
+      ]
+    },
+    {
+      "name": "external-integrations",
       "browser": false,
       "hosted": false,
       "commands": [
-        "node --test --test-concurrency=1 tests/pier-journey.mjs"
+        "node --test --test-concurrency=1 tests/pier-journey.mjs",
+        "node --test --test-concurrency=1 tests/crank-journey.mjs"
       ]
     },
     {
@@ -80,7 +91,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "node --test --test-concurrency=1 tests/sales-report.test.mjs"
+        "node --test --test-concurrency=1 tests/sales-report.test.mjs tests/daily-close.test.mjs"
       ]
     },
     {

@@ -16,12 +16,12 @@ export function period(from:unknown,to:unknown,now:string):Period {
 const clipped=(entry:Row,p:Period,now:string)=>{const r=timeRange(entry);return Math.max(0,Math.min(Date.parse(r.endAt??now),p.endMs)-Math.max(Date.parse(r.startAt),p.startMs))}
 const category=(entry:Row)=>entry.category??(entry.billable?'billable':'nonbillable')
 
-/** Sold labor credited to a technician: customer-authorized labor on jobs currently assigned to them, dated by the customer decision's UTC date. */
+/** Sold labor credited to a technician: customer-authorized labor on jobs currently assigned to them, by customer decision time. */
 function soldLines(s:State,technicianId:string,p:Period) {
  const lines:any[]=[]
  for(const job of rows(s,'job').filter(j=>j.technicianId===technicianId))for(const q of jobEstimates(s,job)) {
-  const day=q.authorisation?.at?.slice(0,10)
-  if(!day||day<p.from||day>p.to)continue
+  const at=Date.parse(q.authorisation?.at)
+  if(!(at>=p.startMs&&at<p.endMs))continue
   for(const line of q.revisions.at(-1).lines)if(line.kind==='labor'&&q.authorisation.lineIds.includes(line.id))lines.push({jobId:job.id,title:job.title,estimateId:q.id,lineId:line.id,description:line.description,milliHours:authorizedCap(s,q,line),decidedAt:q.authorisation.at})
  }
  return lines

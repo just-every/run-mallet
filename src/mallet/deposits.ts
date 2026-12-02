@@ -1,9 +1,9 @@
 import {creditAccount} from './credits'
-import {invoiceBalance,depositReferenceUsed} from './payments'
+import {invoiceBalance,depositReferenceUsed,counterCreditUsed,manualTenderMethods} from './payments'
 import {bump,choice,event,expectVersion,fail,find,integer,put,rows,text,who,type Handler,type Row,type State} from './model'
 export const depositCommands=['deposit.record','deposit.allocate','deposit.refund']
 export function depositBalance(s:State,d:Row){
- const allocatedCents=rows(s,'payment').filter(p=>p.depositId===d.id).reduce((n,p)=>n+p.amountCents,0),refundedCents=(d.refunds??[]).reduce((n:number,r:any)=>n+r.amountCents,0)
+ const allocatedCents=rows(s,'payment').filter(p=>p.depositId===d.id).reduce((n,p)=>n+p.amountCents,0)+counterCreditUsed(s,'deposit',d.id),refundedCents=(d.refunds??[]).reduce((n:number,r:any)=>n+r.amountCents,0)
  return {receivedCents:d.amountCents,allocatedCents,refundedCents,unallocatedCents:d.amountCents-allocatedCents-refundedCents}
 }
 /** Deposits are recorded tender, never a claim of bank clearance or an outbound payment. */
@@ -12,7 +12,7 @@ export const deposits:Handler=(c,command,p)=>{
  if(c.actor.role!=='owner')fail('FORBIDDEN','Only the current owner records, allocates or refunds deposits until delegated finance authority ships.',null,403)
  const reference=text(p.reference,'unique deposit operation reference'),evidence=text(p.evidence,'customer instruction and observed tender evidence',2000)
  if(command==='deposit.record'){
-  const accountId=creditAccount(c.s,text(p.accountId,'customer account')),amountCents=integer(p.amountCents,'received USD cents',1),method=choice(p.method,['cash','check','other'],'recorded tender'),jobId=p.jobId?text(p.jobId,'repair'):null
+  const accountId=creditAccount(c.s,text(p.accountId,'customer account')),amountCents=integer(p.amountCents,'received USD cents',1),method=choice(p.method,manualTenderMethods,'recorded tender'),jobId=p.jobId?text(p.jobId,'repair'):null
   if(jobId){const job=find(c.s,'job',jobId),billing=rows(c.s,'customerBilling').find(b=>b.jobId===job.id);if(!['booked','working'].includes(job.status)||creditAccount(c.s,billing?.snapshot.accountId)!==accountId)fail('DEPOSIT_ACCOUNT','A pre-order deposit requires an open repair with the same explicitly recorded payer account.')}
   const request={accountId,jobId,amountCents,method,reference,evidence},prior=rows(c.s,'deposit').find(d=>d.reference===reference)
   if(prior){if(JSON.stringify(prior.request)===JSON.stringify(request))return {...prior,balance:depositBalance(c.s,prior)};fail('DEPOSIT_REPLAY','This reference already has different deposit facts.')}

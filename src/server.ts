@@ -8,10 +8,9 @@ import { Hono } from 'hono'
 import { dispatch } from './base/dispatch'
 import { staticAssetResponse } from './base/static-assets'
 import { deploymentHealth } from './base/deployment-health'
-import { lobbyResponse } from './base/lobby'
+import { lobbyResponse } from './mallet/lobby'
 import { setupStateResponse } from './base/setup-state'
 import { authResponse, runtimeBindings, type Bindings } from './auth.server'
-import { identity } from './identity'
 import { malletResponse } from './mallet/http'
 import { agentResponse } from './mallet/agent-door/index.ts'
 import { businessSettings } from './mallet/business.ts'
@@ -49,7 +48,7 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return state
-    const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
+    const lobby = await lobbyResponse(request, runtimeBindings(env))
     if (lobby) return lobby
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
   },

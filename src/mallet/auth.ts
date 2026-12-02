@@ -34,10 +34,12 @@ export async function identity(request: Request, original: Bindings, options:{pe
  const actor:Actor={id:o.id,name:o.displayName,role:o.role,...(o.role==='member'?{staff:await staffGrant(env.DB,o.id)??undefined}:{})};staffRoute(request,actor)
  return {actor,bearer:false,session:{id:session.id,kind:session.kind},gate,authority:await enterpriseAuthority(env,o.id,session.id,staffAuthority(actor,gate.required||gate.enrolled?proofAuthority(base,session.id):base))}
 }
-export function originGuard(request:Request, env:Bindings, bearer=false) {
+export function originGuard(request:Request, env:Bindings, bearer=false, allowDocumentNavigation=false) {
  const url=new URL(request.url), origin=runtimeBindings(env).AUTH_ORIGIN
  if(url.origin!==origin || (request.headers.has('host') && request.headers.get('host')?.toLowerCase()!==url.host.toLowerCase())) throw new HttpError(403,'invalid_host')
- if(request.headers.get('sec-fetch-site')==='cross-site' || (!['GET','HEAD'].includes(request.method) && !bearer && request.headers.get('origin')!==origin)) throw new HttpError(403,'invalid_origin')
+ // Email links can open private, read-only pages in a top-level tab using the native session.
+ const navigation=allowDocumentNavigation&&request.method==='GET'&&request.headers.get('sec-fetch-mode')==='navigate'&&request.headers.get('sec-fetch-dest')==='document'
+ if((request.headers.get('sec-fetch-site')==='cross-site'&&!navigation) || (!['GET','HEAD'].includes(request.method) && !bearer && request.headers.get('origin')!==origin)) throw new HttpError(403,'invalid_origin')
 }
 export async function agentKey(db:D1Database, actor:Actor, authority:Authority, command:string, input:any) {
  if(!human(actor)) throw new HttpError(403,'manager_required')
@@ -47,11 +49,12 @@ export async function agentKey(db:D1Database, actor:Actor, authority:Authority, 
  }
  if(command!=='agent.create'&&command!=='agent.rotate') throw new HttpError(404,'unknown_command')
  // Rotation keeps the label and authority shape: the new key is created and the old one revoked in one transaction.
- const previous=command==='agent.rotate'?await db.prepare('SELECT label FROM mallet_agent_keys WHERE id=? AND revoked_at IS NULL AND expires_at>?').bind(String(input.id??''),Date.now()).first<{label:string}>():null
+ const previous=command==='agent.rotate'?await db.prepare('SELECT label,parts_sourcing FROM mallet_agent_keys WHERE id=? AND revoked_at IS NULL AND expires_at>?').bind(String(input.id??''),Date.now()).first<{label:string;parts_sourcing:number}>():null
  if(command==='agent.rotate'&&!previous) throw new HttpError(404,'not_found')
  const label=String((previous?.label??input.label)??'').trim();if(!label || label.length>100) throw new HttpError(400,'agent_label_required')
+ const partsSourcing=previous?previous.parts_sourcing===1:input.partsSourcing===true
  const token=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
  const id=crypto.randomUUID(),now=Date.now(),expiresAt=now+30*86400000
- await db.batch([guard,...(previous?[db.prepare('INSERT INTO mallet_assert(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM mallet_agent_keys WHERE id=? AND revoked_at IS NULL) THEN 1 ELSE 0 END').bind(String(input.id))]:[]),db.prepare('INSERT INTO mallet_agent_keys SELECT ?,?,?,id,version,?,NULL,? FROM oa_operators WHERE id=?').bind(id,await digest(token),label,expiresAt,now,actor.id),db.prepare('INSERT INTO oa_auth_audit(id,actor_id,action,value,created_at) VALUES(?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,'mallet:agent.created',JSON.stringify({id}),now),...(previous?[db.prepare('UPDATE mallet_agent_keys SET revoked_at=? WHERE id=? AND revoked_at IS NULL').bind(now,String(input.id)),db.prepare('INSERT INTO oa_auth_audit(id,actor_id,action,value,created_at) VALUES(?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,'mallet:agent.rotated',JSON.stringify({replaced:String(input.id),id}),now)]:[]),db.prepare('DELETE FROM mallet_assert')])
- return {id,label,token,expiresAt,...(previous?{replaced:String(input.id)}:{})}
+ await db.batch([guard,...(previous?[db.prepare('INSERT INTO mallet_assert(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM mallet_agent_keys WHERE id=? AND revoked_at IS NULL) THEN 1 ELSE 0 END').bind(String(input.id))]:[]),db.prepare('INSERT INTO mallet_agent_keys(id,token_hash,label,created_by,creator_version,expires_at,revoked_at,created_at,parts_sourcing) SELECT ?,?,?,id,version,?,NULL,?,? FROM oa_operators WHERE id=?').bind(id,await digest(token),label,expiresAt,now,Number(partsSourcing),actor.id),db.prepare('INSERT INTO oa_auth_audit(id,actor_id,action,value,created_at) VALUES(?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,'mallet:agent.created',JSON.stringify({id,partsSourcing}),now),...(previous?[db.prepare('UPDATE mallet_agent_keys SET revoked_at=? WHERE id=? AND revoked_at IS NULL').bind(now,String(input.id)),db.prepare('INSERT INTO oa_auth_audit(id,actor_id,action,value,created_at) VALUES(?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,'mallet:agent.rotated',JSON.stringify({replaced:String(input.id),id}),now)]:[]),db.prepare('DELETE FROM mallet_assert')])
+ return {id,label,token,expiresAt,...(partsSourcing?{partsSourcing}:{}),...(previous?{replaced:String(input.id)}:{})}
 }

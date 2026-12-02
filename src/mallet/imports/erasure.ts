@@ -2,6 +2,7 @@ import { retireD1ImportCustody, type D1Database, type Json } from '../../modules
 import { guard } from '../../modules/import-kit/src/d1/database.ts'
 import { authorize, destination, importContext } from './context.ts'
 import { assetTargets } from './targets.ts'
+import { hasTekmetricHistory } from './tekmetric-history.ts'
 import { reject, type EraseIntegration, type ImportActor, type ImportAuthority } from './types.ts'
 
 /** Server-only: parent supplies native cleanup and portability's redaction
@@ -22,7 +23,7 @@ export async function erase(db: D1Database, actor: ImportActor, assetId: string,
   const row = await assetTargets.read(db, destination, 'asset', assetId)
   if (!row) reject('NOT_FOUND', 'That vehicle does not exist.', 404)
   const visits = (row.value as Record<string, Json>).visits
-  if (!Array.isArray(visits) || visits.length) reject('ASSET_IN_USE', 'Vehicles with visits retain their service and financial history and cannot be erased.')
+  if (!Array.isArray(visits) || visits.length || await hasTekmetricHistory(db, assetId)) reject('ASSET_IN_USE', 'Vehicles with visits retain their service and financial history and cannot be erased.')
   const imported = await db.prepare("SELECT id FROM mallet_import_revisions WHERE kind='asset' AND id=?").bind(assetId).first()
   if (!imported) {
     // An ordinary native asset has no kit custody to rewrite. Its deletion still

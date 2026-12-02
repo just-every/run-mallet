@@ -10,12 +10,12 @@ const findings: { tone: 'red' | 'amber'; item: string; reading: string; photo: R
   { tone: 'amber', item: 'Battery', reading: '68% health', photo: evidence.battery },
 ]
 
-/** 04: Luis's tablet inspection, every red and yellow item with its reading and evidence, and Dana's 9:12 text. */
+/** 04: Luis's tablet inspection, every red and yellow item with its reading and evidence, and Dana's 9:12 email. */
 export function Inspect() {
   return (
     <section className="band alt" aria-labelledby="inspect-title">
       <div className="site-wrap split inspect">
-        <SectionHead id="inspect-title" eyebrow="Inspect · 8:40 – 9:12 am" title={<>Measured, <br className="wide" />photographed, <br className="wide" />texted.</>}
+        <SectionHead id="inspect-title" eyebrow="Inspect · 8:40 – 9:12 am" title={<>Measured, <br className="wide" />photographed, <br className="wide" />emailed.</>}
           lead="Luis inspects 39 points on a tablet. Every red and yellow item carries a measurement and a photo." />
         <div className="inspect-stage">
           <Tablet className="dvi">
@@ -28,7 +28,7 @@ export function Inspect() {
               ))}
             </ul>
           </Tablet>
-          <article className="bubble" aria-label="The text Dana received at 9:12 am">
+          <article className="bubble" aria-label="The inspection email Dana received at 9:12 am">
             <p className="bubble-from">Buckeye Auto Repair · 9:12 am</p>
             <div className="bubble-body">
               <p>Hi Dana, your CR-V inspection is ready. 2 items need attention now and 3 to watch. Photos and prices here:</p>

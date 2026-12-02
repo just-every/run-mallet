@@ -78,6 +78,14 @@ nightly journeys. Stop managed dev and preview servers first, as described in
 `RUN-LOCALLY.md`. Moving work to `nightly` changes push CI scheduling; it does
 not remove it from full local or release verification.
 
+`SEED_VERIFY_SHARD=local rer verify` runs the source, typecheck and emitted
+Worker checks, with RER's build-output checks. This target uses the
+current repository and is available outside the CI matrix.
+
+Use `SEED_VERIFY_SHARD=core rer verify` for local build, runtime and browser
+checks that use this checkout. The Pier and Crank tests live in the
+`journeys-4` shard, which fetches pinned sources from those repositories.
+
 ## Keep coverage while splitting work
 
 The reference seed's push shards cover typechecking, local setup, the emitted

@@ -1,6 +1,7 @@
 import {assertSupplierCart,supplierSubmission} from './supplier-orders'
+import {assertAlternativePurchase,receiveAlternative} from './part-alternatives'
 import {assertReplenishment} from './stock-replenishment'
-import {bump,event,expectVersion,fail,find,integer,object,put,rows,text,who,type Handler,type Row,type State} from './model'
+import {bump,event,expectVersion,fail,find,integer,object,put,rows,text,who,type Context,type Handler,type Row,type State} from './model'
 import {amount,moveStock,receiptExists,reserveStock,scan} from './inventory'
 import {instant} from './workshop'
 export const purchasingCommands=['purchase.create','purchase.approve','purchase.receive','purchase.bill','purchase.shortClose','purchase.close']
@@ -19,10 +20,7 @@ export function purchaseStatus(s:State,po:Row){
  })
  return {lines,receipts,bills,currentBill:bills.at(-1)??null,fullyReceived:lines.every((l:any)=>l.receivedMilli===l.quantityMilli),fullyResolved:lines.every((l:any)=>l.backorderMilli===0)}
 }
-export const purchasing:Handler=(c,command,p)=>{
- if(!purchasingCommands.includes(command))return
- if(!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only owner and admin operators manage purchase orders.',null,403)
- if(command==='purchase.create'){
+export function preparePurchase(c:Context,p:any):Row {
   if(!Array.isArray(p.lines)||!p.lines.length||p.lines.length>50)fail('INPUT','A purchase order needs 1–50 lines.',null,400)
   const lines=p.lines.map((v:any)=>{
    object(v,'PO line');const item=find(c.s,'stockItem',v.itemId),jobId=v.jobId?text(v.jobId,'waiting repair'):null
@@ -34,14 +32,19 @@ export const purchasing:Handler=(c,command,p)=>{
   const taxCents=cents(p.taxCents,'supplier tax'),freightCents=cents(p.freightCents,'freight'),subtotalCents=lines.reduce((n:number,l:any)=>n+lineCost(l),0),totalCents=integer(subtotalCents+taxCents+freightCents,'total spend',0,1_000_000_000)
   const binId=p.binId?find(c.s,'stockBin',p.binId).id:null
   const po=put(c.s,'purchaseOrder',{reference,binId,supplier:text(p.supplier,'supplier'),shipTo:text(p.shipTo,'ship-to address',2000),expectedAt:instant(p.expectedAt,'expected date'),lines,subtotalCents,taxCents,freightCents,totalCents,status:'draft',approval:null,closed:null,by:who(c),at:c.now})
-  event(c,command,null,po.id,{totalCents});return po
- }
+  event(c,'purchase.create',null,po.id,{totalCents});return po
+}
+export const purchasing:Handler=(c,command,p)=>{
+ if(!purchasingCommands.includes(command))return
+ if(!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only owner and admin operators manage purchase orders.',null,403)
+ if(command==='purchase.create')return preparePurchase(c,p)
  const po=find(c.s,'purchaseOrder',p.purchaseId);expectVersion(po,p.version)
  if(po.closed)fail('PO_CLOSED','This purchase order is closed; its evidence is immutable.')
  if(command==='purchase.approve'){
   if(po.status!=='draft')fail('ALREADY_APPROVED','This spend is already approved.')
   assertSupplierCart(c.s,po,c.now)
   assertReplenishment(c.s,po)
+  assertAlternativePurchase(c,po)
   const reason=text(p.reason,'spend approval reason',2000),saved=bump(c.s,'purchaseOrder',po,{status:'approved',approval:{supplier:po.supplier,...(po.supplierQuote?{supplierQuote:structuredClone(po.supplierQuote)}:{}),by:who(c),at:c.now,totalCents:po.totalCents,lines:structuredClone(po.lines),taxCents:po.taxCents,freightCents:po.freightCents,shipTo:po.shipTo,expectedAt:po.expectedAt,reason}})
   event(c,command,null,po.id,{totalCents:po.totalCents,reason});return saved
  }
@@ -65,7 +68,9 @@ export const purchasing:Handler=(c,command,p)=>{
   const receipt=put(c.s,'purchaseReceipt',{purchaseId:po.id,lineId:line.id,itemId:line.itemId,binId:bin.id,quantityMilli,reference,by:who(c),at:c.now})
   moveStock(c,line.itemId,bin.id,quantityMilli,{kind:'purchaseReceipt',id:receipt.id,purchaseId:po.id},reference)
   if(line.jobId)reserveStock(c,line.itemId,bin.id,line.jobId,quantityMilli,{kind:'purchaseReceipt',id:receipt.id,purchaseId:po.id})
-  bump(c.s,'purchaseOrder',po,{status:'receiving'});event(c,command,line.jobId,po.id,{receiptId:receipt.id,quantityMilli});return receipt
+  bump(c.s,'purchaseOrder',po,{status:'receiving'})
+  if(quantityMilli===line.backorderMilli&&!line.shortClosedMilli)receiveAlternative(c,po,receipt)
+  event(c,command,line.jobId,po.id,{receiptId:receipt.id,quantityMilli});return receipt
  }
  if(command==='purchase.bill'){
   if(!Array.isArray(p.lines)||p.lines.length!==po.lines.length)fail('INPUT','Record every supplier bill line, including zero quantity for omitted goods.',null,400)
