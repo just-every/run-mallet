@@ -5568,7 +5568,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "d76a4d9ab11211023657689d6737ae680de1afdd8f1aaa1414a23fbc829d6b9e",
+      "sha256": "3914e4a1ec0231eca5ac67ac424b9fb80c3e7c6c295b464d7602e553da2a4f9f",
       "executable": false
     },
     "tests/calendar-browser.mjs": {
