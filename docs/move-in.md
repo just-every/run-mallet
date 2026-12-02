@@ -39,6 +39,41 @@ Keep the import job ID the journal shows. **Read the journal or undo** on the **
 
 The journal's **Undo this import** removes the assets the move-in added. It refuses to remove an asset that has been changed or booked into a repair since the move-in, so work you have done in Mallet is never lost. The journal and the original files are kept.
 
+### Recover a RepairShopr move-in undone by mistake
+
+Use this procedure when the journal shows a completed undo and the affected
+vehicles are missing. Keep subsequent workshop records in the working
+installation. Hold normal writes and download a fresh workshop backup before
+attempting the repair.
+
+1. Restore the last good workshop backup into a separate empty installation.
+   Supply the latest trusted archive as the erasure journal. Stop if the
+   restore reports a later erasure. Open the original move-in journal in the
+   restored shop and recover its retained Customers and Vehicles JSON.
+2. Compare the original journal's source links and the vehicles in the good
+   backup with the current register. Identify the original Mallet IDs missing
+   because of this undo. A move-in may have reused vehicles from another job
+   that are still in the register.
+3. Keep both original files unchanged. Make working JSON objects with just
+   the `assets` rows for the missing vehicles and the `customers` rows those
+   vehicles reference. Copy each selected row unchanged, including its source
+   ID. Leave old wrapper metadata in the original files. In the working
+   Vehicles object, add a top-level `recovery` object alongside `assets` with the
+   old job ID, the good backup file's SHA-256 and the reason for recovery.
+   This is retained as unmapped metadata and gives the repair a fresh
+   fingerprint. Reapplying the unchanged snapshots addresses the reversed job
+   and returns `IMPORT_ALREADY_REVERSING`. If the working files exceed the
+   documented limits, split the vehicles into smaller batches and include the
+   referenced customer rows in each batch.
+4. Rehearse each batch on a copy restored from the fresh backup of the
+   current workshop. Check the preview's **Full source and plan** against the
+   expected vehicle count, original Mallet IDs and customer links. Stop on
+   any overlap or conflict. Approve and continue each reviewed import until
+   its journal says **completed**. Repeat the rehearsed imports in the working
+   installation. Verify the recovered vehicles, later work and current access
+   before resuming writes. Keep the original undo journal and the repair
+   receipts.
+
 ### Mapping and review
 
 Every source ID and asset `customer_id` must be a positive safe integer. Asset

@@ -9,7 +9,7 @@ import {blockerJourney} from './support/blocker-journey.mjs'
 import {blockerBrowser} from './blocker-browser.mjs'
 import {enterpriseBrowser} from './enterprise-browser.mjs'
 import {enterpriseJourney} from './support/enterprise-journey.mjs'
-import {randomBytes} from 'node:crypto'
+import {createHash,randomBytes} from 'node:crypto'
 import {stripeReturnsEdge,stripeReturnsJourney} from './support/stripe-returns-journey.mjs'
 import {terminalEdge,terminalJourney,terminalStoppedJourney} from './support/terminal-journey.mjs'
 import {stripeJourney,stripeStoppedJourney,collectionEdge} from './support/stripe-journey.mjs'
@@ -587,6 +587,111 @@ test('RepairShopr dry run, reviewed fingerprint, original custody, replay and un
  let undone=await h.api('/api/mallet/imports/undo',{id:job.id})
  while(undone.state!=='undone')undone=await h.api('/api/mallet/imports/undo',{id:job.id})
  assert.equal((await h.state()).records.asset,undefined)
+}))
+
+test('RepairShopr reviewed recovery after undo restores original IDs and preserves later vehicles',()=>run(async h=>{
+ const input=await snapshots()
+ const plan=await h.api('/api/mallet/imports/preview',input)
+ const imported=await h.api('/api/mallet/imports/apply',{...input,fingerprint:plan.fingerprint})
+ assert.equal(imported.state,'completed')
+ const original=(await h.state()).records.asset
+ const good=await archive(h)
+ const admin=await h.person('recovery-advisor@example.test','admin')
+ const undone=await h.api('/api/mallet/imports/undo',{id:imported.id},{as:admin.cookie})
+ assert.equal(undone.state,'undone')
+ const later=await h.command('asset.create',assetInput('after-move-in-undo'))
+ const damaged=await archive(h)
+
+ const unchanged=await h.api('/api/mallet/imports/preview',input)
+ const refused=await h.api('/api/mallet/imports/apply',{...input,fingerprint:unchanged.fingerprint},{status:409})
+ assert.equal(refused.error,'IMPORT_ALREADY_REVERSING')
+ assert.deepEqual((await h.state()).records.asset,[later])
+
+ const recovery=await installation()
+ try {
+  const {sourceIdentity,epoch,journal}=damaged[0]
+  await restore(recovery,good,{laterJournal:{sourceIdentity,epoch,journal}})
+  const saved=await recovery.api('/api/mallet/imports/journal?id='+imported.id)
+  const restoredInput=Object.fromEntries(['customers','assets'].map(kind=>{
+   const {original}=saved.originals.find(item=>item.name===`repairshopr-${kind}.json`)
+   return [kind,JSON.parse(Buffer.from(original.base64,'base64').toString('utf8'))]
+  }))
+  assert.deepEqual(restoredInput,input)
+  const archiveSha256=createHash('sha256').update(good.map(row=>JSON.stringify(row)+'\n').join('')).digest('hex')
+  const repair={
+   customers:{customers:restoredInput.customers.customers},
+   assets:{assets:restoredInput.assets.assets,recovery:{moveIn:imported.id,archiveSha256,reason:'Accidental staff undo'}},
+  }
+  const applyRecovery=async shop=>{
+   assert.deepEqual((await shop.state()).records.asset,[later])
+   const reviewed=await shop.api('/api/mallet/imports/preview',repair)
+   assert.notEqual(reviewed.fingerprint,plan.fingerprint)
+   assert.deepEqual(reviewed.links,plan.links)
+   const approved={...repair,fingerprint:reviewed.fingerprint}
+   const repaired=await shop.api('/api/mallet/imports/apply',approved)
+   assert.equal(repaired.state,'completed')
+   assert.notEqual(repaired.id,imported.id)
+   assert.deepEqual(await shop.api('/api/mallet/imports/apply',approved),repaired)
+   assert.deepEqual((await shop.api('/api/mallet/imports/journal?id='+imported.id)).job,undone)
+   const restoredAssets=(await shop.state()).records.asset
+   assert.equal(restoredAssets.length,original.length+1)
+   for(const asset of [...original,later])assert.deepEqual(restoredAssets.find(row=>row.id===asset.id),asset)
+   return reviewed.fingerprint
+  }
+  const rehearsed=await run(async scratch=>{
+   await restore(scratch,damaged,{laterJournal:{sourceIdentity,epoch,journal}})
+   return applyRecovery(scratch)
+  })
+  assert.equal(await applyRecovery(h),rehearsed)
+ }finally{await recovery.close()}
+}))
+
+test('RepairShopr recovery fits an original at the import size limit',()=>run(async h=>{
+ const input=await snapshots()
+ input.assets.meta={batchNote:''}
+ const size=()=>Buffer.byteLength(JSON.stringify(input.customers))+Buffer.byteLength(JSON.stringify(input.assets))
+ input.assets.meta.batchNote='x'.repeat(128*1024-size())
+ assert.equal(size(),128*1024)
+ const plan=await h.api('/api/mallet/imports/preview',input)
+ const imported=await h.api('/api/mallet/imports/apply',{...input,fingerprint:plan.fingerprint})
+ assert.equal(imported.state,'completed')
+ const original=(await h.state()).records.asset
+ assert.equal((await h.api('/api/mallet/imports/undo',{id:imported.id})).state,'undone')
+ assert.equal((await h.state()).records.asset,undefined)
+
+ const recovery={moveIn:imported.id,archiveSha256:'a'.repeat(64),reason:'Accidental undo'}
+ const repair={customers:{customers:input.customers.customers},assets:{assets:input.assets.assets,recovery}}
+ const reviewed=await h.api('/api/mallet/imports/preview',repair)
+ assert.deepEqual(reviewed.links,plan.links)
+ const repaired=await h.api('/api/mallet/imports/apply',{...repair,fingerprint:reviewed.fingerprint})
+ assert.equal(repaired.state,'completed')
+ assert.deepEqual((await h.state()).records.asset,original)
+}))
+
+test('RepairShopr recovery reviews only the vehicles that the undo removed',()=>run(async h=>{
+ const input=await snapshots()
+ const first={customers:input.customers,assets:{assets:input.assets.assets.slice(0,1)}}
+ const firstPlan=await h.api('/api/mallet/imports/preview',first)
+ assert.equal((await h.api('/api/mallet/imports/apply',{...first,fingerprint:firstPlan.fingerprint})).state,'completed')
+ const [kept]=(await h.state()).records.asset
+
+ const plan=await h.api('/api/mallet/imports/preview',input)
+ const imported=await h.api('/api/mallet/imports/apply',{...input,fingerprint:plan.fingerprint})
+ assert.equal(imported.state,'completed')
+ const original=(await h.state()).records.asset
+ assert.equal((await h.api('/api/mallet/imports/undo',{id:imported.id})).state,'undone')
+ assert.deepEqual((await h.state()).records.asset,[kept])
+
+ const recovery={moveIn:imported.id,archiveSha256:'b'.repeat(64),reason:'Accidental undo'}
+ const missing=plan.links.filter(link=>link.targetId!==kept.id)
+ const assets=input.assets.assets.filter(asset=>missing.some(link=>link.assetSourceId===String(asset.id)))
+ const customers=input.customers.customers.filter(customer=>assets.some(asset=>asset.customer_id===customer.id))
+ const repair={customers:{customers},assets:{assets,recovery}}
+ const reviewed=await h.api('/api/mallet/imports/preview',repair)
+ assert.deepEqual(reviewed.links,missing)
+ const repaired=await h.api('/api/mallet/imports/apply',{...repair,fingerprint:reviewed.fingerprint})
+ assert.equal(repaired.state,'completed')
+ assert.deepEqual((await h.state()).records.asset,original)
 }))
 
 test('import undo preserves an asset once it has a native repair visit',()=>run(async h=>{
