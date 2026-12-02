@@ -156,3 +156,57 @@ Files are included in the workshop backup. Eligible customer erasure withdraws
 whole affected files, including shared files and captures that list the vehicle
 by VIN without one of its orders. Permitted service and financial history stay
 available. Import holds protect those shared files.
+
+## Agent move-in from Tekmetric API files
+
+Use this route when your shop already has authorized read-only Tekmetric API
+captures. Save each endpoint response as its own unedited UTF-8 JSON file with
+the original `content`, `number`, `numberOfElements`, `totalPages` and
+`totalElements`. Keep the selected shop ID and source query filters in your
+cutover receipt. Check the saved page numbers and the summed row counts against
+each capture's `totalElements`. Mallet never connects to Tekmetric. The customer
+CSV route above remains available for shops with the customer-list download.
+[Developer portal](https://api.tekmetric.com/)
+[Customer CSV instructions](https://support.tekmetric.com/hc/en-us/articles/360041832613-Export-Submit-Customer-List)
+
+1. Use a native owner session at this installation's origin. Send its session
+   cookie and the matching `Origin` on each POST. The staff apply requires the
+   owner's normal fresh sign-in proof. Preparation keys lack import authority.
+2. Call `POST /api/mallet/imports/tekmetric-page-preview` with JSON containing
+   `entity`, `shopId` and `raw`. Set `raw` to the file's UTF-8 text. Send
+   the employee role mapping as `roles`, an object keyed by Tekmetric
+   employee ID containing `owner`, `admin` or `member`. Review the proposed
+   counts and `notCarried` and `notes` arrays before approving.
+3. Call `POST /api/mallet/imports/tekmetric-page-apply` with the same data
+   and the returned `fingerprint`. An apply counts completed records in
+   `counts.carried` and lists their IDs in `carriedIds`. Register pages can
+   have `counts.pending`. Resubmit the exact approved request until the job
+   reaches `completed`. The existing `/api/mallet/imports/resume` and
+   `/api/mallet/imports/journal?id=…` can also continue or inspect a known
+   register job. Keep receipts and reconcile unique source IDs across pages.
+4. Apply `customers` before `vehicles`, then apply `repair-orders`. Use one
+   register capture per shop. CSV customer rows carry a separate source
+   identity from API customers. Review the crosswalk before using both
+   register formats at the same destination.
+
+Each file may contain up to 100 rows and 128 KiB. Source row numbers in
+receipts start at 1. Duplicate rows, discarded records and fields kept only
+in custody are identified by row and source ID. Exact register and posted
+order files that produced native records are available through their journal
+or history original-download route. For files with no imported rows, retain
+your source alongside the receipt. Keep all originals private.
+
+| Entity | Mallet mapping and receipt |
+| --- | --- |
+| `customers` | Account and contact with source ID, name, business classification, contact name, email, primary phone and notes. Extra phones, addresses, source dates, A/R settings and marketing flags stay in the original. Contact is initialized with no outbound permission. Review any consent or separate payer/authorizer evidence in its own workflow. |
+| `vehicles` | Vehicle and source customer account link. Year, make, model, trim, engine and drivetrain carry into the register. The identifier uses VIN, plate or unit number in that order. The original keeps alternate identifiers and other fields not listed above. Missing customers and conflicting identifiers are reported. |
+| `employees` | Source status comes from `deletedDate`. An existing owner must match the captured owner, and the role for each other employee requires the reviewed mapping. Active people start as active and deleted people arrive inactive. Their normal sign-in works without an invitation. The receipt reports employee fields that have no native equivalent. Mail, credential bindings, invitations and sessions are never created by import. |
+| `repair-orders` | Posted orders and posted-to-A/R orders appear in repair history with source IDs, posting timestamp, status and original integer cents. A prior API vehicle import lets the order link by Tekmetric ID. A current payer can see the order number and posting time for its own identified vehicle and source customer. Other history stays private to the shop. Open, saved and deleted orders appear as exceptions. Source jobs, amounts and external links stay in custody as supplied. |
+| `appointments` | Each row is reported. A live reservation requires reviewed service and resource mapping. |
+| `jobs` | Each row and supplied parts, labor, fees and discounts are reported. Binding an imported job requires exact approval revisions and work evidence. |
+
+The owner can inspect native results at **Customer accounts**, **Customers**,
+**Imported repair history** and **Operator access**. Imported monetary figures
+are historical reference. Keep the source available for live repair orders,
+source documents and attachment downloads, invoices, deposits and customer
+consent requiring separate migration.

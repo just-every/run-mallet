@@ -1010,3 +1010,8 @@ test('POS-001: whole serial sale and return preserve stock provenance through re
 test('POS-001: delegated cashier takes payment and closes within shop, refund and spend limits',async()=>{const {delegatedCounterJourney}=await import('./support/counter-journey.mjs');await run(delegatedCounterJourney)})
 test('MSG-004: versioned repair email, private searchable export and withdrawal at manual and scheduled doors',async()=>{const {repairMessagesJourney}=await import('./support/repair-messages-journey.mjs');await repairMessagesJourney()})
 test('MSG-004: restoring a send-now claim leaves the original attempt and pickup task history inert',async()=>{const {statusClaimRecoveryJourney}=await import('./support/repair-messages-journey.mjs');await statusClaimRecoveryJourney()})
+
+test('MOVE-001 Tekmetric API pages carry a shop register, staff and posted repair history with a reconciled receipt', async () => {
+ const {tekmetricMoveProof}=await import('./support/tekmetric-move-proof.mjs')
+ await tekmetricMoveProof()
+})

@@ -184,6 +184,7 @@ import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
 import {shopmonkeyImportForm,shopmonkeyImportReview} from './ui/shopmonkey-import'
 import {shopmonkey} from './imports/shopmonkey'
 import {previewTekmetric,applyTekmetric,hasTekmetricHistory,readTekmetricOriginal} from './imports/tekmetric-history'
+import {moveTekmetricPage} from './imports/tekmetric-move'
 import {decodeTekmetricFile,tekmetricLimits} from './imports/tekmetric-source'
 import {repairHistoryPage,tekmetricReview,tekmetricApplied} from './ui/tekmetric'
 import * as imports from './imports/index'
@@ -474,6 +475,13 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(!isApi&&data.confirm!=='yes')throw new HttpError(400,'confirmation_required')
    const result=await imports.apply(env.DB,actor,{shopmonkeyWorkbook:data.shopmonkeyWorkbook,fingerprint:data.fingerprint},auth.authority)
    return isApi?json(result):redirect(`/app/move-in/journal?id=${encodeURIComponent(result.id)}`)
+  }
+  if(path==='/api/mallet/imports/tekmetric-page-preview'||path==='/api/mallet/imports/tekmetric-page-apply') {
+   if(actor.role!=='owner')throw new HttpError(403,'owner_required')
+   if(request.method!=='POST')throw new HttpError(405,'post_required')
+   const input=await body(request),apply=path.endsWith('-apply')
+   const authority=apply&&input.entity==='employees'?requireStepUp(auth):auth.authority
+   return json(await moveTekmetricPage(env.DB,actor,authority,input,apply))
   }
   const importPath=path.match(/^\/(?:api\/mallet\/imports|app\/move-in)\/(preview|apply|journal|resume|undo|rollback|tekmetric-preview|tekmetric-apply|tekmetric-original)$/)
   const mitchellPreview=path==='/app/move-in/mitchell1/preview'

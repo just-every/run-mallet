@@ -1496,9 +1496,10 @@ Core · target · **partial** · Cites BASE-INPUT-003, BASE-DATA-001 · Rules D-
 
 **Acceptance.**
 1. Import a real owner-authorized source capture spanning paid/open ROs, declined work, deposits and inspection media; reconcile customer populations beyond filtered customer reports, counts, dollars and attachment access; reproduce three Smart Jobs and one matrix-priced part with the source totals and reconcile inventory per SKU and bin as MOVE-013 requires.
+2. Run a synthetic shop's saved API pages through the native owner preview and apply. Reconcile each page and the destination counts, preserve active and inactive roster status without invitations, compare owner history and payer-visible scope, and replay without writes. Report source rows and fields that lack a proven native mapping.
 
-**Evidence.** `src/mallet/imports/tekmetric.ts`; `src/mallet/imports/tekmetric-history.ts`; `src/mallet/read-model/search.ts`; `tests/support/tekmetric-import-journey.mjs`; `tests/support/tekmetric-history-journey.mjs`
-**Gap.** Reviewed customer CSV imports create accounts and contacts. Posted repair order JSON imports retain original totals and link searchable history by VIN. Synthetic fixtures cover replay, isolation, custody, undo where applicable, erasure and restore. Production extraction and reconciliation, API capture, open orders, decisions, deposits, media, setup, stock and cutover remain unproved.
+**Evidence.** `src/mallet/imports/tekmetric.ts`; `src/mallet/imports/tekmetric-history.ts`; `src/mallet/read-model/search.ts`; `tests/support/tekmetric-import-journey.mjs`; `tests/support/tekmetric-history-journey.mjs`; `src/mallet/imports/tekmetric-move.ts`; `tests/support/tekmetric-move-proof.mjs`
+**Gap.** Reviewed CSV creates accounts and contacts. Saved API pages create accounts, contacts and linked vehicles, provision an explicitly mapped roster without invitations, and retain posted repair history with source IDs and original cents. The synthetic Northline journey reconciles counts, records unsupported rows, checks five owner and payer views, and replays without writes. Owner-authorized source extraction, live appointments and repairs, exact decisions, deposits, media, setup, stock and the production cutover remain unproved.
 
 #### MOVE-002 — Shopmonkey move-in
 

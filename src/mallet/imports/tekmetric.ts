@@ -109,16 +109,11 @@ export function tekmetricSource(input: TekmetricInput) {
     }
 
     keys.filter(key => !used.has(key) && payload[key].trim()).forEach(key => unmapped.add(key))
-    const suffix = sha256(canonicalJson([tekmetric.namespace, sourceId])).slice(0, 32)
-    const contactId = `tm-contact-${suffix}`, accountId = `tm-account-${suffix}`
     const contact = { name: person || name, email, phone }
+    const effects = customerEffects(tekmetric.namespace, sourceId, { name, kind, notes }, contact)
     records.push({ ...base, kind: 'customer-contact', payload: contact, payloadHash: sha256(canonicalJson(contact)) }, account)
-    const fields = { version: 1, by: sourceActor, at: null, history: [] }
-    results.set(`customer-contact:${sourceId}`, { effects: [{ targetKind: 'contact', targetId: contactId,
-      value: { ...fields, id: contactId, ...contact, communication: 'none', notes: '' } }] })
-    results.set(`customer:${sourceId}`, { effects: [{ targetKind: 'customerAccount', targetId: accountId,
-      value: { ...fields, id: accountId, name, kind, notes, contactIds: [contactId], payerId: contactId,
-        billingContactId: contactId, driverId: null, authorizerId: null, taxStatus: 'unknown', payerRevision: 1, mergedInto: null } }] })
+    results.set(`customer-contact:${sourceId}`, { effects: [effects[0]] })
+    results.set(`customer:${sourceId}`, { effects: [effects[1]] })
   }
 
   if (!records.length) reject('IMPORT_EMPTY', 'The Tekmetric CSV contains no customer rows.', 400)
@@ -131,4 +126,22 @@ export function tekmetricSource(input: TekmetricInput) {
     mapping: { version: tekmetric.mappingVersion, map: record => results.get(`${record.kind}:${record.sourceId}`)! } satisfies ImportMapping,
     reviewNotes,
   }
+}
+
+
+export function customerTargetIds(namespace: string, sourceId: string) {
+  const suffix = sha256(canonicalJson([namespace, sourceId])).slice(0, 32)
+  return { contactId: `tm-contact-${suffix}`, accountId: `tm-account-${suffix}` }
+}
+
+export function customerEffects(namespace: string, sourceId: string, account: { name: string; kind: string; notes: string },
+  contact: { name: string; email: string; phone: string }, at: string | null = null) {
+  const { contactId, accountId } = customerTargetIds(namespace, sourceId)
+  const fields = { version: 1, by: sourceActor, at, history: [] }
+  return [
+    { targetKind: 'contact', targetId: contactId, value: { ...fields, id: contactId, ...contact, communication: 'none', notes: '' } },
+    { targetKind: 'customerAccount', targetId: accountId,
+      value: { ...fields, id: accountId, ...account, contactIds: [contactId], payerId: contactId,
+        billingContactId: contactId, driverId: null, authorizerId: null, taxStatus: 'unknown', payerRevision: 1, mergedInto: null } },
+  ]
 }

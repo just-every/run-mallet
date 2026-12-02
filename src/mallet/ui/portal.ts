@@ -11,7 +11,8 @@ export function portalRepairs(view:PortalRepairView){
  const cards=view.vehicles.map(vehicle=>{
   const current=vehicle.currentRepairs.map(repair=>`<li><strong>${e(repair.title)}</strong> · ${repairStage[repair.stage]}<br>${repair.pickup?`Pickup promise ${shopTimestamp(repair.pickup.at,repair.pickup.timeZone)}`:'No pickup promise recorded'}</li>`)
   const completed=vehicle.completedVisits.map(visit=>`<li><strong>${e(visit.title)}</strong> · ${repairStage[visit.stage]}<br>${visit.completedAt?`Completed ${shopTimestamp(visit.completedAt,view.timeZone)}`:`Visit booked for ${shopTimestamp(visit.startAt,view.timeZone)}`}${visit.pickup?`<br>Pickup promise ${shopTimestamp(visit.pickup.at,visit.pickup.timeZone)}`:''}</li>`)
-  return box(vehicle.label,`<p>${e(vehicle.identifier)}</p><h3>Current repairs</h3>${current.length?`<ul>${current.join('')}</ul>`:'<p>No repairs in progress.</p>'}<h3>Completed visits</h3>${completed.length?`<ul>${completed.join('')}</ul>`:'<p>No completed visits.</p>'}`)
+  const imports=vehicle.importedHistory.map(row=>`<li>Tekmetric RO ${e(row.number)} · Posted ${shopTimestamp(row.postedAt,view.timeZone)}</li>`)
+  return box(vehicle.label,`<p>${e(vehicle.identifier)}</p><h3>Current repairs</h3>${current.length?`<ul>${current.join('')}</ul>`:'<p>No repairs in progress.</p>'}<h3>Completed visits</h3>${completed.length?`<ul>${completed.join('')}</ul>`:'<p>No completed visits.</p>'}${imports.length?`<h3>Imported service history</h3><ul>${imports.join('')}</ul>`:''}`)
  })
  return box(view.account.name,'<p><a href="/portal/billing">Account billing</a></p>')+(cards.length?cards.join(''):box('Vehicles','<p>No vehicles are linked to this account.</p>'))+signOut
 }

@@ -1,0 +1,13 @@
+{
+  "totalPages": 6,
+  "totalElements": 301,
+  "first": false,
+  "last": true,
+  "size": 60,
+  "number": 5,
+  "numberOfElements": 1,
+  "empty": false,
+  "content": [
+    {"id":1300,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":"2026-11-01T01:10:00-05:00","firstName":"Elías","lastName":"Reyes","email":"customer-300@example.com","phone":[{"number":"(413) 555-0199","type":"Mobile","primary":true}],"customerType":{"id":1,"code":"PERSON","name":"Customer"},"contactFirstName":null,"contactLastName":null,"address":{"address1":"14 River Street","address2":"","city":"Greenfield","state":"MA","zip":"01301"},"eligibleForAccountsReceivable":false,"creditLimit":0,"okForMarketing":false,"notes":"Prefers mornings."}
+  ]
+}

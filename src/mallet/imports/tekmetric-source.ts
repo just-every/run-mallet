@@ -2,7 +2,8 @@ import { Buffer } from 'node:buffer'
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/provenance/identity'
 import { liveCredentialRemoved, removeCredentials } from '../../modules/import-kit/src/provenance/credentials'
 import { parseApiJson } from '../../modules/import-kit/src/readers/numeric-lexemes'
-import { reject } from './types'
+import { ImportError, reject } from './types'
+import { issue, numericId, type Issue, type Page } from './tekmetric-page'
 
 export const tekmetricLimits = { bytes: 128 * 1024, orders: 100 } as const
 export const historyKind = 'tekmetricOrder'
@@ -20,6 +21,7 @@ export type TekmetricOrder = {
   sourceId: number
   repairOrderNumber: number
   vehicleId: number
+  customerId?: number
   statusId: 5 | 6
   postedDate: string
   totals: HistoryMoney
@@ -81,7 +83,7 @@ export function decodeTekmetricFile(bytes: Uint8Array): string {
   }
 }
 
-export function tekmetricSource(raw: unknown) {
+export function tekmetricSource(raw: unknown, page?: Page) {
   if (typeof raw !== 'string' || !raw || Buffer.byteLength(raw, 'utf8') > tekmetricLimits.bytes)
     reject('TEKMETRIC_LIMIT', 'Choose a nonempty Tekmetric JSON file up to 128 KiB.', 400)
   if (Buffer.from(raw, 'utf8').toString('utf8') !== raw)
@@ -103,7 +105,7 @@ export function tekmetricSource(raw: unknown) {
     if (removeCredentials(parsed).removed.some(liveCredentialRemoved)) throw new Error('credential')
   }
   catch { reject('TEKMETRIC_SOURCE', 'Upload response data without credentials or request headers.', 400) }
-  if (!Array.isArray(capture.content) || !capture.content.length || capture.content.length > tekmetricLimits.orders)
+  if (!Array.isArray(capture.content) || (!page && !capture.content.length) || capture.content.length > tekmetricLimits.orders)
     reject('TEKMETRIC_LIMIT', 'Include 1 to 100 closed repair orders in the content array.', 400)
   if (capture.vehicles !== undefined && (!Array.isArray(capture.vehicles) || capture.vehicles.length > tekmetricLimits.orders))
     reject('TEKMETRIC_SHAPE', 'Include up to 100 vehicle objects in the optional vehicles array.', 400)
@@ -118,30 +120,51 @@ export function tekmetricSource(raw: unknown) {
     vehicles.set(id, { vin: vin(vehicle.vin), shopId: vehicle.shopId === undefined ? undefined : positiveId(vehicle.shopId, 'Vehicle shop ID') })
   }
 
-  const ids = new Set<number>()
-  const orders = capture.content.map((value, index): SourceOrder => {
-    const label = `Repair order ${index + 1}`, row = object(value, label)
-    const sourceId = positiveId(row.id, label + ' ID')
-    if (ids.has(sourceId)) reject('TEKMETRIC_DUPLICATE', 'The file contains a duplicate repair order ID.', 400)
-    ids.add(sourceId)
-    const shopId = positiveId(row.shopId, label + ' shop ID')
-    const statusId = row.repairOrderStatus === undefined ? row.repairOrderStatusId : object(row.repairOrderStatus, label + ' status').id
-    if ((statusId !== 5 && statusId !== 6) || (row.repairOrderStatusId !== undefined && row.repairOrderStatusId !== statusId) || row.deletedDate != null)
-      reject('TEKMETRIC_STATUS', `${label} must be posted or posted to accounts receivable and still present in Tekmetric.`, 400)
-    const vehicleId = positiveId(row.vehicleId, label + ' vehicle ID'), vehicle = vehicles.get(vehicleId)
-    if (vehicle?.shopId !== undefined && vehicle.shopId !== shopId)
-      reject('TEKMETRIC_SHOP', 'The vehicle and repair order must come from the same Tekmetric shop.', 400)
-    return {
-      id: `tekmetric:${shopId}:${sourceId}`, shopId, sourceId, vehicleId, statusId,
-      repairOrderNumber: positiveId(row.repairOrderNumber, label + ' number'),
-      postedDate: timestamp(row.postedDate, label + ' postedDate'), totals: totals(row, label, index, numericLexemes),
-      vin: vehicle?.vin ?? null, sourceDigest, capturedAt,
+  const ids = new Set<number>(), rejected: Issue[] = [], notes: Issue[] = []
+  const selected = new Map(page?.rows.map(row => [row.row - 1, row]))
+  const orders = capture.content.flatMap((value, index): SourceOrder[] => {
+    const entry = selected.get(index)
+    if (page && !entry) return []
+    try {
+      const label = `Repair order ${index + 1}`, row = object(value, label)
+      const sourceId = positiveId(row.id, label + ' ID')
+      if (ids.has(sourceId)) reject('TEKMETRIC_DUPLICATE', 'The file contains a duplicate repair order ID.', 400)
+      ids.add(sourceId)
+      const shopId = positiveId(row.shopId, label + ' shop ID')
+      const statusId = row.repairOrderStatus === undefined ? row.repairOrderStatusId : object(row.repairOrderStatus, label + ' status').id
+      if ((statusId !== 5 && statusId !== 6) || (row.repairOrderStatusId !== undefined && row.repairOrderStatusId !== statusId) || row.deletedDate != null)
+        reject('TEKMETRIC_STATUS', `${label} must be posted or posted to accounts receivable and still present in Tekmetric.`, 400)
+      const vehicleId = positiveId(row.vehicleId, label + ' vehicle ID'), vehicle = vehicles.get(vehicleId)
+      if (vehicle?.shopId !== undefined && vehicle.shopId !== shopId)
+        reject('TEKMETRIC_SHOP', 'The vehicle and repair order must come from the same Tekmetric shop.', 400)
+      const repairOrderNumber = positiveId(row.repairOrderNumber, label + ' number')
+      const postedDate = timestamp(row.postedDate, label + ' postedDate')
+      const money = totals(row, label, index, numericLexemes)
+      if (entry) {
+        const stored = ['id','shopId','vehicleId','customerId','repairOrderNumber','repairOrderStatus','repairOrderStatusId', 'postedDate','deletedDate', ...moneyFields]
+        const fields = Object.keys(row).filter(key => !stored.includes(key) && row[key] != null && row[key] !== '')
+        if (fields.length) notes.push(issue(entry, 'fields_retained_in_original', fields.sort()))
+        for (const field of fields) {
+          if (/https?:\/\//i.test(JSON.stringify(row[field]))) notes.push(issue(entry, 'external_links_in_original_only', [field]))
+        }
+      }
+      return [{
+        id: `tekmetric:${shopId}:${sourceId}`, shopId, sourceId, vehicleId, statusId,
+        ...(page && numericId(row.customerId) ? { customerId: row.customerId } : {}),
+        repairOrderNumber, postedDate, totals: money,
+        vin: vehicle?.vin ?? null, sourceDigest, capturedAt,
+      }]
+    } catch (error) {
+      if (!entry || !(error instanceof ImportError)) throw error
+      rejected.push(issue(entry, entry.payload.deletedDate != null ? 'deleted_in_source' :
+        error.code === 'TEKMETRIC_STATUS' ? 'order_is_not_posted' : error.code.toLowerCase()))
+      return []
     }
   })
-  const shopId = orders[0].shopId
+  const shopId = page?.shopId ?? orders[0].shopId
   if (orders.some(order => order.shopId !== shopId) || [...vehicles.values()].some(vehicle => vehicle.shopId !== undefined && vehicle.shopId !== shopId))
     reject('TEKMETRIC_SHOP', 'Use a capture from one Tekmetric shop per file.', 400)
-  return { orders, vehicles, shopId, sourceDigest, capturedAt, original: raw, morePages: typeof capture.totalPages === 'number' && capture.totalPages > 1 }
+  return { orders, vehicles, shopId, sourceDigest, capturedAt, rejected, notes, original: raw, morePages: typeof capture.totalPages === 'number' && capture.totalPages > 1 }
 }
 
 /** Same source order across pages or files, independent of VIN enrichment and capture metadata. */

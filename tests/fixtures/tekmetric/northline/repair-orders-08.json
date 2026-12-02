@@ -1,0 +1,13 @@
+{
+  "totalPages": 9,
+  "totalElements": 481,
+  "first": false,
+  "last": true,
+  "size": 60,
+  "number": 8,
+  "numberOfElements": 1,
+  "empty": false,
+  "content": [
+    {"id":4480,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":"2026-11-01T01:10:00-05:00","repairOrderNumber":6579,"vehicleId":2143,"customerId":1143,"repairOrderStatus":{"id":7,"code":"DELETED","name":"Deleted"},"technicianId":3006,"serviceWriterId":3002,"milesIn":39046,"milesOut":39051,"postedDate":null,"completedDate":"2026-11-01T01:30:00-05:00","totalSales":76558,"laborSales":74623,"partsSales":1400,"subletSales":0,"taxes":535,"discountTotal":0,"feeTotal":0,"amountPaid":76558}
+  ]
+}

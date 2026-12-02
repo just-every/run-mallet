@@ -89,7 +89,11 @@ export async function validateRecords({ table, rejectIf, index }) {
   OR julianday(${j('postedDate')}) IS NULL OR (${j('capturedAt')} IS NOT NULL AND julianday(${j('capturedAt')}) IS NULL)
   OR ${type('sourceDigest')} IS NOT 'text' OR length(${j('sourceDigest')})<>64 OR ${j('sourceDigest')} GLOB '*[^0-9a-f]*'
   OR (${j('vin')} IS NOT NULL AND (${type('vin')} IS NOT 'text' OR length(${j('vin')})<>17 OR ${j('vin')} GLOB '*[^A-HJ-NPR-Z0-9]*'))
-  OR (${j('assetId')} IS NOT NULL AND ${j('vin')} IS NULL)
+  OR (${j('assetId')} IS NOT NULL AND ${j('vin')} IS NULL AND
+    ${j('assetId')} IS NOT ('tm-vehicle-'||${j('shopId')}||'-'||${j('vehicleId')}))
+  OR (${j('customerId')} IS NOT NULL AND (${type('customerId')} IS NOT 'integer' OR
+    ${j('customerId')} NOT BETWEEN 1 AND 9007199254740991 OR
+    ${j('assetId')} IS NOT ('tm-vehicle-'||${j('shopId')}||'-'||${j('vehicleId')})))
   OR ${type('totals')} IS NOT 'object' OR ${type('totals.totalSales')} IS NOT 'integer'
   OR EXISTS(SELECT 1 FROM json_each(r.value,'$.totals') cents
      WHERE cents.key NOT IN ('totalSales','taxes','amountPaid','laborSales','partsSales','subletSales','feeTotal','discountTotal')

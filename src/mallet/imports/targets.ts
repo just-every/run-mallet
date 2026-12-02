@@ -47,6 +47,11 @@ function nativeTargets(destination: string, kinds: readonly string[]): D1TargetA
       const value = row.value as Record<string, Json>, version = nativeVersion(row)
       const guards: D1Sql[] = []
       if (kind === 'asset') guards.push(guard(sql("NOT EXISTS(SELECT 1 FROM mallet_records WHERE kind='asset' AND id<>? AND lower(json_extract(value,'$.identifier'))=lower(?))", id,value.identifier)))
+      if (kind === 'asset' && typeof value.customerAccountId === 'string') guards.push(guard(sql(`EXISTS(
+        SELECT 1 FROM mallet_records a JOIN mallet_records c ON c.kind='contact' AND c.id=json_extract(a.value,'$.billingContactId')
+        WHERE a.kind='customerAccount' AND a.id=? AND json_extract(a.value,'$.mergedInto') IS NULL
+          AND json_extract(a.value,'$.privacyErasedAt') IS NULL AND json_extract(c.value,'$.privacyErasedAt') IS NULL
+          AND json_extract(a.value,'$.name')=? AND json_extract(c.value,'$.email')=?)`, value.customerAccountId,value.customerName,value.customerEmail)))
       if (kind === 'customerAccount') guards.push(guard(sql("EXISTS(SELECT 1 FROM mallet_records WHERE kind='contact' AND id=?)", value.billingContactId)))
       return [
         ...guards,

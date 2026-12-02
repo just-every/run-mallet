@@ -1,0 +1,23 @@
+{
+  "totalPages": 1,
+  "totalElements": 11,
+  "first": true,
+  "last": true,
+  "size": 60,
+  "number": 0,
+  "numberOfElements": 11,
+  "empty": false,
+  "content": [
+    {"id":3001,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":null,"firstName":"Morgan","lastName":"Workshop","email":"owner@example.com","employeeRole":{"id":1,"code":"OWNER","name":"Owner"},"canPerformWork":false,"certificationNumber":""},
+    {"id":3002,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":null,"firstName":"Bình","lastName":"Nguyễn","email":"staff-01@example.com","employeeRole":{"id":2,"code":"SERVICE_WRITER","name":"Service Writer"},"canPerformWork":false,"certificationNumber":""},
+    {"id":3003,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":null,"firstName":"María","lastName":"del Valle","email":"staff-02@example.com","employeeRole":{"id":3,"code":"TECHNICIAN","name":"Technician"},"canPerformWork":true,"certificationNumber":""},
+    {"id":3004,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":null,"firstName":"Jun","lastName":"李","email":"staff-03@example.com","employeeRole":{"id":3,"code":"TECHNICIAN","name":"Technician"},"canPerformWork":true,"certificationNumber":"SYN-018"},
+    {"id":3005,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":null,"firstName":"Siobhán","lastName":"O’Neill","email":"staff-04@example.com","employeeRole":{"id":3,"code":"TECHNICIAN","name":"Technician"},"canPerformWork":true,"certificationNumber":""},
+    {"id":3006,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":null,"firstName":"Amir","lastName":"Haddad","email":"staff-05@example.com","employeeRole":{"id":3,"code":"TECHNICIAN","name":"Technician"},"canPerformWork":true,"certificationNumber":""},
+    {"id":3007,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":null,"firstName":"Ana","lastName":"Ríos","email":"staff-06@example.com","employeeRole":{"id":3,"code":"TECHNICIAN","name":"Technician"},"canPerformWork":true,"certificationNumber":""},
+    {"id":3008,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":null,"firstName":"Remy","lastName":"Beaulieu","email":"staff-07@example.com","employeeRole":{"id":3,"code":"TECHNICIAN","name":"Technician"},"canPerformWork":true,"certificationNumber":""},
+    {"id":3009,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":null,"firstName":"Camille","lastName":"Bernard","email":"staff-08@example.com","employeeRole":{"id":3,"code":"TECHNICIAN","name":"Technician"},"canPerformWork":true,"certificationNumber":""},
+    {"id":3010,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":"2026-11-01T01:10:00-05:00","firstName":"Priya","lastName":"Patel","email":"staff-09@example.com","employeeRole":{"id":3,"code":"TECHNICIAN","name":"Technician"},"canPerformWork":true,"certificationNumber":""},
+    {"id":3003,"shopId":46,"createdDate":"2024-03-12T09:15:00-04:00","updatedDate":"2026-11-01T01:10:00-05:00","deletedDate":null,"firstName":"María","lastName":"del Valle","email":"staff-02@example.com","employeeRole":{"id":3,"code":"TECHNICIAN","name":"Technician"},"canPerformWork":true,"certificationNumber":""}
+  ]
+}

@@ -16,6 +16,9 @@ export async function validateTekmetricSources({db,table,rejectIf,index}) {
    OR EXISTS(SELECT 1 FROM json_each(s.order_ids) j WHERE j.type<>'text'
      OR NOT EXISTS(SELECT 1 FROM ${records} o WHERE o.kind='tekmetricOrder' AND o.id=j.value))
    OR (SELECT count(DISTINCT value) FROM json_each(s.order_ids))<>json_array_length(s.order_ids)`)
+ await rejectIf('tekmetric_source_links',`SELECT 1 FROM ${records} o JOIN ${sources} s
+  ON s.digest=json_extract(o.value,'$.sourceDigest') WHERE o.kind='tekmetricOrder'
+  AND NOT EXISTS(SELECT 1 FROM json_each(s.order_ids) WHERE value=o.id)`)
  let cursor=''
  for(;;){
   const batch=await db.prepare(`SELECT digest,order_ids,original FROM ${sources}
@@ -23,11 +26,17 @@ export async function validateTekmetricSources({db,table,rejectIf,index}) {
   if(!batch.results.length)return
   for(const {digest,order_ids,original} of batch.results){
    if(createHash('sha256').update(original).digest('hex')!==digest)refuse('tekmetric_source_digest')
-   let ids
-   try{
-    ids=JSON.parse(original.replace(/^\uFEFF/,'')).content.map(row=>`tekmetric:${row.shopId}:${row.id}`)
-   }catch{refuse('tekmetric_source_json')}
-   if(JSON.stringify(ids)!==order_ids)refuse('tekmetric_source_links')
+   let capture
+   try{capture=JSON.parse(original.replace(/^\uFEFF/,''))}catch{refuse('tekmetric_source_json')}
+   if(!Array.isArray(capture?.content))refuse('tekmetric_source_json')
+   const ids=capture.content.map(row=>row && `tekmetric:${row.shopId}:${row.id}`)
+   if(JSON.stringify(ids)!==order_ids){
+    if(capture.numberOfElements!==ids.length)refuse('tekmetric_source_links')
+    const linked=JSON.parse(order_ids)
+    let next=0
+    for(const id of ids)if(id===linked[next])next++
+    if(next!==linked.length)refuse('tekmetric_source_links')
+   }
    cursor=digest
   }
  }

@@ -5,7 +5,9 @@ import { guardErasedSources } from '../../modules/import-kit/src/d1/erasure-clai
 import { canonicalJson, d1RequestContext, sha256, type ImportPlan, type Json, type TargetRow } from '../../modules/import-kit/src/d1/index.ts'
 import { assetTargets } from './targets.ts'
 import { authorize, importContext, principalId } from './context.ts'
-import { tekmetric } from './sources.ts'
+import { tekmetric, tekmetricCustomers, tekmetricVehicles } from './sources.ts'
+import { registerSource } from './tekmetric-register'
+import { pageReceipt, type Page } from './tekmetric-page'
 import { tekmetricSource } from './tekmetric.ts'
 import { kitName, snapshotSource, sourceLinks } from './snapshots.ts'
 import { shopmonkey, shopmonkeySource } from './shopmonkey.ts'
@@ -60,7 +62,8 @@ async function reviewTekmetric(db: D1Database, plan: ImportPlan): Promise<Import
   const entries = plan.entries.flatMap(entry => entry.effects.map(effect => ({
     identity: entry.identity, kind: effect.targetKind, id: effect.targetId,
   })))
-  const { results } = await db.prepare(`SELECT json_extract(x.value,'$.identity') AS identity, s.source_hash,
+  const { results } = await db.prepare(`SELECT json_extract(x.value,'$.identity') AS identity, json_extract(x.value,'$.kind') AS kind,
+    json_extract(x.value,'$.id') AS id, s.source_hash,
     r.value, m.import_revision, json_extract(p.record_json,'$.appliedRevision') AS applied_revision
     FROM json_each(?) x
     LEFT JOIN ik_sources s ON s.identity=json_extract(x.value,'$.identity')
@@ -69,23 +72,33 @@ async function reviewTekmetric(db: D1Database, plan: ImportPlan): Promise<Import
     LEFT JOIN ik_provenance p ON p.source_identity=s.identity AND p.destination=?
       AND p.target_kind=r.kind AND p.target_id=r.id AND p.reversed=0`)
     .bind(JSON.stringify(entries),plan.destination)
-    .all<{ identity: string; source_hash: string | null; value: string | null; import_revision: string | null; applied_revision: string | null }>()
-  const native = new Map(results.map(row => [row.identity,row]))
+    .all<{ identity: string; kind: string; id: string; source_hash: string | null; value: string | null; import_revision: string | null; applied_revision: string | null }>()
+  const observations = new Map<string, typeof results>()
+  for (const row of results) {
+    const list = observations.get(row.identity) ?? []
+    list.push(row)
+    observations.set(row.identity, list)
+  }
   let reused = 0
   for (const entry of plan.entries) {
-    const row = native.get(entry.identity)
-    if (!row) continue
+    const rows = observations.get(entry.identity) ?? []
     const line = entry.source.location.row
-    if (row.source_hash !== null && row.source_hash !== entry.source.payloadHash)
-      reject('IMPORT_CSV_EXISTING', `CSV line ${line} differs from a previously imported customer ID. Review the customer in Mallet before importing again.`)
-    if (row.source_hash !== null) {
-      if (row.value === null || row.import_revision === null || row.import_revision !== row.applied_revision
-        || canonicalJson(JSON.parse(row.value)) !== canonicalJson(entry.effects[0].value))
-        reject('IMPORT_CSV_NATIVE_CONFLICT', `The customer or contact from CSV line ${line} has changed in Mallet. Leave that row out of this new import and review the record in Mallet.`)
-      if (entry.source.kind === 'customer') reused++
-    } else if (row.value !== null) {
-      reject('IMPORT_CSV_NATIVE_CONFLICT', `CSV line ${line} conflicts with a customer or contact already in Mallet.`)
+    const csv = plan.namespace === tekmetric.namespace
+    const label = csv ? `CSV line ${line}` : `Source row ${line}`
+    const conflict = csv ? 'IMPORT_CSV_NATIVE_CONFLICT' : 'TEKMETRIC_NATIVE_CONFLICT'
+    for (const row of rows) {
+      if (row.source_hash !== null && row.source_hash !== entry.source.payloadHash)
+        reject(csv ? 'IMPORT_CSV_EXISTING' : 'TEKMETRIC_SOURCE_CHANGED', `${label} differs from a previously imported source ID. Review that record in Mallet.`)
+      if (row.source_hash !== null) {
+        if (row.value === null || row.import_revision === null || row.import_revision !== row.applied_revision ||
+            !entry.effects.some(effect => effect.targetKind === row.kind && effect.targetId === row.id &&
+              canonicalJson(JSON.parse(row.value!)) === canonicalJson(effect.value)))
+          reject(conflict, `The record from ${label} changed in Mallet. Review it before importing again.`)
+      } else if (row.value !== null) {
+        reject(conflict, `${label} conflicts with a record already in Mallet.`)
+      }
     }
+    if (['customer','customers'].includes(entry.source.kind) && rows.some(row => row.source_hash !== null)) reused++
   }
   const notes: ImportPreview['diagnostics'] = []
   if (reused) notes.push({
@@ -199,6 +212,34 @@ export async function apply(db: D1Database, actor: ImportActor, input: ApplyInpu
   return applyD1ImportBatches(job.id, context)
 }
 
+export async function importTekmetricRegister(db: globalThis.D1Database, actor: ImportActor, authority: ImportAuthority, page: Page, approval?: {fingerprint: unknown}) {
+  await authorize(db, actor, authority)
+  const { binding, source, mapping, rejected, notes } = await registerSource(db, page)
+  const result = pageReceipt(page, source.records.length, rejected, notes)
+  const settings = importContext(db, actor, authority, page.kind === 'customers' ? 'tekmetric' : undefined)
+  const context = d1RequestContext(Object.assign(settings, binding))
+  const plan = source.records.length ? await planD1Import(source, mapping, context) : null
+  const diagnostics = plan ? [...plan.diagnostics, ...await reviewTekmetric(db, plan)] : []
+  const fingerprint = sha256(canonicalJson({ ...result, plan: plan?.fingerprint ?? null }))
+  await authorize(db, actor, authority)
+  const mappedIds = plan?.entries.map(entry => Number(entry.source.sourceId.split(':')[1])) ?? []
+  if (!approval) return { ...result, fingerprint, diagnostics, mappedIds, job: null }
+  if (approval.fingerprint !== fingerprint)
+    reject('TEKMETRIC_REVIEW_CHANGED', 'The file or native mappings changed. Preview it again before applying.')
+  if (!plan) return { ...result, fingerprint, diagnostics, carriedIds: [], job: null }
+  if (diagnostics.some(item => item.severity === 'error'))
+    reject('IMPORT_DIAGNOSTICS', 'Resolve the preview errors before applying.')
+  context.reviewedFingerprint = plan.fingerprint
+  context.operationKey = operationKey(plan.fingerprint)
+  const started = await createD1ImportJob(plan, context)
+  const job = await applyD1ImportBatches(started.id, context)
+  if (!['queued','applying','completed'].includes(job.state))
+    reject('TEKMETRIC_JOB_INCOMPLETE', `Import job ${job.id} is ${job.state}. Inspect its journal before retrying.`)
+  const carriedIds = mappedIds.slice(0, job.checkpoint)
+  return { ...result, counts: { ...result.counts, carried: carriedIds.length, pending: mappedIds.length - carriedIds.length },
+    fingerprint, diagnostics, carriedIds, job }
+}
+
 function jobId(id: unknown): asserts id is string {
   if (typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,100}$/.test(id)) reject('IMPORT_JOB_ID', 'Supply a valid import job ID.', 400)
 }
@@ -209,13 +250,17 @@ async function jobContext(db: D1Database, actor: ImportActor, id: string, author
   // Bind a known importer from the local job. Kit independently checks the
   // exact destination, mapping and role principal before returning custody.
   const isTekmetric = row?.destination === tekmetric.destination
-    && row.namespace === tekmetric.namespace && row.mapping_version === tekmetric.mappingVersion
+    && [tekmetric, tekmetricCustomers].some(binding => row.namespace === binding.namespace && row.mapping_version === binding.mappingVersion)
   const context = importContext(db, actor, authority, isTekmetric ? tekmetric.source : undefined)
   if (row?.destination === context.destination && row.namespace === shopmonkey.namespace && row.mapping_version === shopmonkey.mappingVersion) {
     context.namespace = shopmonkey.namespace
     context.mappingVersion = shopmonkey.mappingVersion
   }
   if (row?.destination === context.destination && row.namespace === mitchellBinding.namespace && row.mapping_version === mitchellBinding.mappingVersion) Object.assign(context, mitchellBinding)
+  for (const binding of [tekmetricCustomers, tekmetricVehicles]) {
+    if (row?.destination === context.destination && row.namespace === binding.namespace && row.mapping_version === binding.mappingVersion)
+      Object.assign(context, binding)
+  }
   return context
 }
 

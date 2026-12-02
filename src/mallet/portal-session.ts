@@ -5,6 +5,7 @@ import {flowStage} from './flow'
 import {rows,type Row,type State} from './model'
 import {currentPromise} from './promises'
 import {shopTimeZone} from './promise-zone'
+import {tekmetricAccountId} from './imports/tekmetric-register'
 export const portalToken=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
 export const portalCookieName=(request:Request)=>{const u=new URL(request.url);return ['localhost','127.0.0.1','[::1]'].includes(u.hostname)?'mallet_portal_'+(u.port||(u.protocol==='https:'?'443':'80')):'mallet_portal'}
 export const portalCookie=(request:Request)=>{const name=portalCookieName(request)+'=',entries=(request.headers.get('cookie')??'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(name));return entries.length===1?entries[0].slice(name.length):''}
@@ -36,18 +37,21 @@ export async function portalRepairRecords(env:Bindings,request:Request){
  if(!/^[A-Za-z0-9_-]{43}$/.test(token))return null
  // Check the live payer and vehicle link in the same read as the booking snapshot.
  // Merged accounts represent the same customer. Ordinary vehicle transfers do not.
- const result=await env.DB.prepare(`
-  WITH payer AS (
+ const payer=`WITH payer AS (
    SELECT t.account_id FROM mallet_portal_tokens t
    WHERE t.token_hash=? AND t.kind='session' AND t.used_at IS NULL AND t.expires_at>? AND ${currentPayer}
-  ), account_ids AS (
+  )`
+ const args=[await digest(token),Date.now()]
+ const [result,imported]=await env.DB.batch<{kind:string;value:string}>([
+  env.DB.prepare(`${payer}, account_ids AS (
    SELECT account_id FROM payer
    UNION ALL
    SELECT a.id FROM mallet_records a JOIN payer p ON json_extract(a.value,'$.mergedInto')=p.account_id
    WHERE a.kind='customerAccount'
   ), vehicles AS (
    SELECT id,kind,value FROM mallet_records
-   WHERE kind='asset' AND json_extract(value,'$.customerAccountId') IN (SELECT account_id FROM payer)
+   WHERE kind='asset' AND json_extract(value,'$.privacyErasedAt') IS NULL
+     AND json_extract(value,'$.customerAccountId') IN (SELECT account_id FROM payer)
   ), visits AS (
    SELECT j.id,j.kind,j.value FROM mallet_records j
    WHERE j.kind='job' AND json_extract(j.value,'$.assetId') IN (SELECT id FROM vehicles)
@@ -62,7 +66,15 @@ export async function portalRepairRecords(env:Bindings,request:Request){
    WHERE kind IN ('diagnosis','estimate','flow','inspection','promise','promisePlan','quality','specialPart')
      AND json_extract(value,'$.jobId') IN (SELECT id FROM visits)
   UNION ALL SELECT kind,value FROM mallet_records WHERE kind='promiseSettings' AND EXISTS(SELECT 1 FROM payer)
- `).bind(await digest(token),Date.now()).all<{kind:string;value:string}>()
+  `).bind(...args),
+  env.DB.prepare(`${payer}
+   SELECT o.kind,o.value FROM payer p
+   JOIN mallet_records a ON a.kind='asset' AND json_extract(a.value,'$.customerAccountId')=p.account_id
+     AND json_extract(a.value,'$.privacyErasedAt') IS NULL
+   JOIN mallet_records o ON o.kind='tekmetricOrder' AND json_extract(o.value,'$.assetId')=a.id
+     AND json_extract(o.value,'$.customerId') IS NOT NULL
+  `).bind(...args),
+ ])
  const state:State={version:0,records:{}}
  for(const {kind,value} of result.results)rows(state,kind).push(JSON.parse(value))
  const account=rows(state,'customerAccount')[0]
@@ -72,6 +84,14 @@ export async function portalRepairRecords(env:Bindings,request:Request){
   const jobs=jobsByAsset.get(job.assetId)??[]
   jobs.push(job)
   jobsByAsset.set(job.assetId,jobs)
+ }
+ const importedByAsset=new Map<string,{number:number;postedAt:string}[]>()
+ for(const {value} of imported.results){
+  const order=JSON.parse(value)
+  if(tekmetricAccountId(order.shopId,order.customerId)!==account.id)continue
+  const history=importedByAsset.get(order.assetId)??[]
+  history.push({number:order.repairOrderNumber,postedAt:order.postedDate})
+  importedByAsset.set(order.assetId,history)
  }
  const vehicles=rows(state,'asset').sort((a,b)=>a.label.localeCompare(b.label)||a.id.localeCompare(b.id)).map(asset=>{
   const jobs=jobsByAsset.get(asset.id)??[]
@@ -85,6 +105,7 @@ export async function portalRepairRecords(env:Bindings,request:Request){
   }
   return {
    id:asset.id,label:asset.label,identifier:asset.identifier,
+   importedHistory:(importedByAsset.get(asset.id)??[]).sort((a,b)=>Date.parse(b.postedAt)-Date.parse(a.postedAt)||b.number-a.number),
    currentRepairs:jobs.filter(j=>['booked','working'].includes(j.status)).sort((a,b)=>a.startAt.localeCompare(b.startAt)||a.id.localeCompare(b.id)).map(visit),
    completedVisits:jobs.filter(j=>['completed','invoiced'].includes(j.status)).sort((a,b)=>(b.completedAt??b.startAt).localeCompare(a.completedAt??a.startAt)||a.id.localeCompare(b.id)).map(visit),
   }

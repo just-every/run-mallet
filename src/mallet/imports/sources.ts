@@ -12,3 +12,18 @@ export const tekmetric = {
   namespace: 'tekmetric:customers-csv',
   mappingVersion: 'tekmetric-customers-v1',
 } as const
+
+
+export const tekmetricCustomers = {
+  name: 'Tekmetric API customers',
+  destination: tekmetric.destination,
+  namespace: 'tekmetric:api-customers',
+  mappingVersion: 'tekmetric-api-customers-v1',
+} as const
+
+export const tekmetricVehicles = {
+  name: 'Tekmetric API vehicles',
+  destination: repairshopr.destination,
+  namespace: 'tekmetric:api-vehicles',
+  mappingVersion: 'tekmetric-api-vehicles-v1',
+} as const
