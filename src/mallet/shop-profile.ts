@@ -53,8 +53,10 @@ function shopProfile(input: FirstRunContent): ShopProfile {
   const hours: ShopProfile['hours'] = {}
   if (input.hours && typeof input.hours === 'object') {
     for (const [day, label] of weekdays) {
-      const ranges: unknown = (input.hours as Record<string, unknown>)[day]
-      if (ranges === undefined) continue
+      // rer setup's company writes a day as "08:00-17:00", a list of ranges, or null/"closed".
+      const given: unknown = (input.hours as Record<string, unknown>)[day]
+      if (given === undefined) continue
+      const ranges: unknown = given === null || given === 'closed' ? [] : typeof given === 'string' ? [given] : given
       if (!Array.isArray(ranges) || ranges.some(range =>
         typeof range !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-4]):[0-5]\d$/.test(range) ||
         range.slice(0, 5) >= range.slice(6))) {

@@ -319,7 +319,7 @@ test('company hours accepted by RER do not prevent Mallet from opening', () => {
   return run(async h => {
     const db = await h.mf.getD1Database('DB')
     const profile = JSON.parse(await db.prepare('SELECT value FROM mallet_shop_profile').first('value'))
-    assert.deepEqual(profile.hours.mon, hours)
+    assert.deepEqual(profile.hours, {mon: hours, tue: ['08:00-17:00'], sat: [], sun: []})
     assert.equal((await h.request('/', {as: ''})).status, 200)
-  }, companyProfile(() => ({name: 'Cascades Motor Works', hours: {mon: hours}})))
+  }, companyProfile(() => ({name: 'Cascades Motor Works', hours: {mon: hours, tue: '08:00-17:00', sat: 'closed', sun: null}})))
 })
