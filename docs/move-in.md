@@ -39,6 +39,30 @@ Keep the import job ID the journal shows. **Read the journal or undo** on the **
 
 The journal's **Undo this import** removes the assets the move-in added. It refuses to remove an asset that has been changed or booked into a repair since the move-in, so work you have done in Mallet is never lost. The journal and the original files are kept.
 
+### Recover a RepairShopr move-in undone by mistake
+
+Use this procedure when the journal shows a completed undo and the affected
+vehicles are missing. Keep subsequent workshop records in the working
+installation. Hold normal writes and download a fresh workshop backup before
+attempting the repair.
+
+1. Restore the last good workshop backup into a separate empty installation.
+   Supply the latest trusted archive as the erasure journal. Stop if the
+   restore reports a later erasure. Open the original move-in journal in the
+   restored shop and recover its retained Customers and Vehicles JSON.
+2. Keep both original files unchanged. In a working copy of the Vehicles
+   response, add a top-level `recovery` object alongside `assets`. Record the
+   old move-in job ID, the good archive's SHA-256 and the reason for recovery.
+   Keep every source row and ID intact. The additional wrapper field appears
+   in the preview as unmapped metadata and gives the repair a fresh fingerprint.
+   Reapplying the unchanged snapshots addresses the reversed job and returns
+   `IMPORT_ALREADY_REVERSING`.
+3. Rehearse the new import on a copy of the current workshop. Approve the
+   fingerprint only if the preview adds exactly the missing vehicles, with
+   their original Mallet IDs and no overlapping records. Repeat the reviewed
+   import in the working installation. Check the recovered vehicle links and
+   later work. Keep both the original undo journal and the new import receipt.
+
 ### Mapping and review
 
 Every source ID and asset `customer_id` must be a positive safe integer. Asset
