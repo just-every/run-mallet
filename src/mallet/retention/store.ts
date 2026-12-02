@@ -10,8 +10,9 @@ export function ownerGrant(actor:Actor,authority:Authority):Sql {
  return {sql:`(${authority.sql}) AND EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')`,params:[...authority.params,actor.id]}
 }
 export const sqlGuard=(q:Sql)=>assertion(q.sql,q.params)
+export const snapshotGuards=(snapshot:Snapshot)=>[assertion('EXISTS(SELECT 1 FROM mallet_meta WHERE id=1 AND version=?)',[snapshot.state.version]),assertion('EXISTS(SELECT 1 FROM mallet_retention_clock WHERE id=1 AND version=?)',[snapshot.mediaVersion])]
 export async function commit(env:Bindings,grant:Sql,queries:Sql[],snapshot?:Snapshot){
- const checks=[sqlGuard(grant),...(snapshot?[assertion('EXISTS(SELECT 1 FROM mallet_meta WHERE id=1 AND version=?)',[snapshot.state.version]),assertion('EXISTS(SELECT 1 FROM mallet_retention_clock WHERE id=1 AND version=?)',[snapshot.mediaVersion])]:[])]
+ const checks=[sqlGuard(grant),...(snapshot?snapshotGuards(snapshot):[])]
  try{return await env.DB.batch([...checks,...queries,sqlGuard(grant),{sql:'DELETE FROM mallet_assert'}].map(q=>env.DB.prepare(q.sql).bind(...q.params??[])))}
  catch(error){if(/CHECK constraint failed.*(?:mallet_assert|ok)/i.test(String(error)))fail('CONCURRENT_CHANGE','Records, media, holds or session authority changed. Preview again before continuing.');throw error}
 }

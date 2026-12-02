@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {archive,restore,run} from '../harness.mjs'
+import {signIn} from './strong-auth-journey.mjs'
 import {portalSignIn} from './portal-journey.mjs'
 import {shopSetup} from './diagnosis-journey.mjs'
 import {applyPath,expectedCounts,moveNorthline,northlinePages,previewPath} from './tekmetric-move-journey.mjs'
@@ -64,7 +65,8 @@ export async function tekmetricMoveProof(){
   const active=after.people.find(p=>p.id==='tm-employee-46-3003')
   assert.deepEqual([active.role,active.status,active.version],['member','active',1])
   assert.equal(after.people.find(p=>p.id==='tm-employee-46-3010').status,'inactive')
-  const technician=await h.signInAs(active.email)
+  const technician=await signIn(h,active.email)
+  const requestedMessages=h.messages.length
   assert.equal((await h.api('/auth/session',undefined,{as:technician})).operator.id,active.id)
   await h.api(previewPath,staff,{as:technician,status:403})
   const beforeReplay=await stateInventory(h)
@@ -73,7 +75,7 @@ export async function tekmetricMoveProof(){
   assert.deepEqual(replay.counts,expectedCounts)
   assert.ok(replay.receipts.every(r=>(r.added??0)+(r.updated??0)===0))
   assert.deepEqual(await stateInventory(h),beforeReplay,'replay leaves counts, records, audit, journals and revisions unchanged')
-  assert.equal(h.messages.length,0,'Replay also never sends mail')
+  assert.equal(h.messages.length,requestedMessages,'Replay also never sends mail')
 
   console.log('Tekmetric checking owner and payer records')
   const state=await h.state(),profile=JSON.parse(customer.raw).content
@@ -84,9 +86,9 @@ export async function tekmetricMoveProof(){
   assert.equal(await original.text(),orderInput.raw)
   const customerJournal=await h.api('/api/mallet/imports/journal?id='+started.receipts.find(r=>r.entity==='customers').job.id)
   assert.equal(Buffer.from(customerJournal.originals.find(row=>row.kind==='artifact').original.base64,'base64').toString(),customer.raw)
-  const sum=pages.filter(p=>p.entity==='repair-orders').flatMap(p=>JSON.parse(p.raw).content)
-   .filter((row,i,all)=>[5,6].includes(row.repairOrderStatus.id)&&all.findIndex(x=>x.id===row.id)===i)
-   .reduce((n,row)=>n+row.totalSales,0)
+  const allOrders=pages.filter(p=>p.entity==='repair-orders').flatMap(p=>JSON.parse(p.raw).content)
+  const posted=allOrders.filter((row,i,all)=>[5,6].includes(row.repairOrderStatus.id)&&all.findIndex(x=>x.id===row.id)===i)
+  const sum=posted.reduce((n,row)=>n+row.totalSales,0)
   assert.equal(started.receipts.filter(r=>r.entity==='repair-orders').reduce((n,r)=>n+r.totals.totalSales,0),sum)
   await h.api('/api/mallet/portal/repairs',undefined,{as:'',status:403})
 
@@ -121,8 +123,12 @@ export async function tekmetricMoveProof(){
    const own=view.vehicles.find(row=>row.id===asset.id)
    assert.deepEqual([own.label,own.identifier],[label,identifier])
    assert.deepEqual(own.importedHistory.find(row=>row.number===source.repairOrderNumber),{number:source.repairOrderNumber,postedAt:source.postedDate})
-   assert.ok(view.vehicles.every(row=>row.importedHistory.every(order=>sourceOrders.find(r=>r.repairOrderNumber===order.number)?.customerId===source.customerId
-     || !sourceOrders.some(r=>r.repairOrderNumber===order.number))))
+   for(const vehicle of view.vehicles){
+    const expected=posted.filter(row=>row.customerId===source.customerId&&vehicle.id==='tm-vehicle-46-'+row.vehicleId)
+     .map(row=>({number:row.repairOrderNumber,postedAt:row.postedDate}))
+     .sort((a,b)=>Date.parse(b.postedAt)-Date.parse(a.postedAt)||b.number-a.number)
+    assert.deepEqual(vehicle.importedHistory,expected)
+   }
    const portal=await (await h.request('/portal/repairs',{as:payer.cookie})).text()
    assert.ok(portal.includes('Tekmetric RO '+source.repairOrderNumber)&&portal.includes(label))
    assert.ok(!portal.includes(contact.email)&&!portal.includes('files.example.com')&&!portal.includes('Intermittent at low speeds.'))
@@ -133,10 +139,21 @@ export async function tekmetricMoveProof(){
   await run(async destination=>{
    await restore(destination,backup)
    const restored=await stateInventory(destination)
-   for(const kind of ['customerAccount','contact','asset','tekmetricOrder'])assert.equal(restored.records[kind],after.records[kind])
+   const originals=await h.mf.getD1Database('DB'),copy=await destination.mf.getD1Database('DB')
+   for(const kind of ['customerAccount','contact','asset','tekmetricOrder']){
+    assert.equal(restored.records[kind],after.records[kind])
+    const query='SELECT id,revision,value FROM mallet_records WHERE kind=? ORDER BY id'
+    assert.deepEqual((await copy.prepare(query).bind(kind).all()).results,(await originals.prepare(query).bind(kind).all()).results)
+   }
    assert.equal(restored.people.length,1,'Workshop backups do not carry operator authority')
    assert.equal((await destination.api('/api/mallet/repair-history?q=6100')).orders[0].sourceId,4001)
   })
+  const {id:customerId}=state.records.customerAccount.find(row=>row.tekmetricCustomerId===sourceOrders[0].customerId)
+  const erasePlan=await h.command('retention.preview',{customerId})
+  const erased=await h.command('customer.erase',{customerId,fingerprint:erasePlan.fingerprint,consent:true,confirm:'ERASE',
+   reason:'Rehearsal after backup verification',consentEvidence:'Synthetic owner approval'})
+  assert.equal(erased.phase,'complete')
+  assert.equal((await h.request('/api/mallet/imports/tekmetric-original?digest='+captured.sourceDigest)).status,404)
   console.log(JSON.stringify({counts:started.counts,reasons:started.reasons,applyMs:started.ms,replayMs:replay.ms,spotOrders:[4001,4002,4003,4004,4005],sumCents:sum}))
  },{bindings:{OWNER_EMAIL:'owner@example.com'}})
 }

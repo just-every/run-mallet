@@ -164,10 +164,17 @@ captures. Save each endpoint response as its own unedited UTF-8 JSON file with
 the original `content`, `number`, `numberOfElements`, `totalPages` and
 `totalElements`. Keep the selected shop ID and source query filters in your
 cutover receipt. Check the saved page numbers and the summed row counts against
-each capture's `totalElements`. Mallet never connects to Tekmetric. The customer
+each capture's `totalElements`. Each customer, vehicle, employee and repair-order row must identify the selected shop. Mallet never connects to Tekmetric. The customer
 CSV route above remains available for shops with the customer-list download.
 [Developer portal](https://api.tekmetric.com/)
 [Customer CSV instructions](https://support.tekmetric.com/hc/en-us/articles/360041832613-Export-Submit-Customer-List)
+
+**Landing blocker for earlier rehearsals.** The pre-review customer mapping
+(`tekmetric-api-customers-v1`) stored an account and its contact under one
+source record. The import kit cannot erase that record independently. A
+personal-erasure preview identifies affected accounts before it writes anything.
+Those journals still need a migration. New customer imports use separate
+custody records for the account and contact.
 
 1. Use a native owner session at this installation's origin. Send its session
    cookie and the matching `Origin` on each POST. The staff apply requires the
@@ -188,6 +195,8 @@ CSV route above remains available for shops with the customer-list download.
    register capture per shop. CSV customer rows carry a separate source
    identity from API customers. Review the crosswalk before using both
    register formats at the same destination.
+
+Mallet displays repair history in USD. Confirm the source shop uses USD when the file omits a currency. A repair order with an explicitly different currency is reported and excluded from the totals.
 
 Each file may contain up to 100 rows and 128 KiB. Source row numbers in
 receipts start at 1. Duplicate rows, discarded records and fields kept only

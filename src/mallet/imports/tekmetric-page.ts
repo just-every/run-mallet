@@ -1,10 +1,8 @@
 import { Buffer } from 'node:buffer'
-import {
-  canonicalJson, sha256, type Json, type SourceArtifact,
-} from '../../modules/import-kit/src/d1/index.ts'
-import { liveCredentialRemoved, removeCredentials } from '../../modules/import-kit/src/provenance/credentials'
-import { parseJson } from '../../modules/import-kit/src/readers/json'
-import { reject, type SnapshotObject } from './types'
+import { canonicalJson, sha256 } from '../../modules/import-kit/src/provenance/identity.ts'
+import type { Json, SourceArtifact } from '../../modules/import-kit/src/types.ts'
+import { parseApiJson } from '../../modules/import-kit/src/readers/numeric-lexemes.ts'
+import { reject, type SnapshotObject } from './types.ts'
 
 const entities = ['customers', 'vehicles', 'employees', 'appointments', 'repair-orders', 'jobs'] as const
 export type Entity = typeof entities[number]
@@ -31,37 +29,54 @@ export function tekmetricPage(input: { entity?: unknown; shopId?: unknown; raw?:
   if (typeof raw !== 'string' || !raw || Buffer.byteLength(raw) > 128 * 1024 || Buffer.from(raw).toString('utf8') !== raw)
     reject('TEKMETRIC_PAGE', 'Supply an exact UTF-8 JSON response file up to 128 KiB.', 400)
 
-  let root: Json
+  const text = raw.replace(/^\uFEFF/, '')
+  let root: Json, exact: Json, numbers: Readonly<Record<string, string>>
   try {
-    root = parseJson(raw.replace(/^\uFEFF/, ''), { artifact: kind })
-    if (removeCredentials(root).removed.some(liveCredentialRemoved))
-      reject('TEKMETRIC_CREDENTIAL', 'The response contains credential material. Supply an export without credentials.', 400)
+    const parsed = parseApiJson(text, { artifact: kind }, [], {
+      preserveNumberLexeme: path => path[0] === 'content',
+    } as Parameters<typeof parseApiJson>[3])
+    exact = parsed.value
+    numbers = parsed.context.numericLexemes
+    root = JSON.parse(text)
   } catch (error) {
-    if (error instanceof Error && /CREDENTIAL|credential/i.test(error.message))
+    if (error instanceof Error && /CREDENTIAL/i.test(error.message))
       reject('TEKMETRIC_CREDENTIAL', 'The response contains credential material. Supply an export without credentials.', 400)
     reject('TEKMETRIC_PAGE', 'Supply a JSON response with no duplicate field names.', 400)
   }
+  for (const [path, number] of Object.entries(numbers)) {
+    if (/^\/content\/\d+\/(id|shopId|vehicleId|customerId|repairOrderNumber|repairOrderStatusId|repairOrderStatus\/id)$/.test(path)
+        && (!/^-?\d+$/.test(number) || !Number.isSafeInteger(Number(number))))
+      reject('TEKMETRIC_FIELD', 'Source identifiers must be exact safe integers.', 400)
+  }
   if (!record(root) || !Array.isArray(root.content) || root.content.length > 100)
     reject('TEKMETRIC_PAGE', 'Supply the original endpoint response with up to 100 records in content.', 400)
-  const { number, totalPages, totalElements, numberOfElements } = root
+  const { number, totalPages, totalElements, numberOfElements, size } = root
   if (typeof number !== 'number' || !Number.isSafeInteger(number) || number < 0 ||
       typeof totalPages !== 'number' || !Number.isSafeInteger(totalPages) || totalPages < 0 ||
       typeof totalElements !== 'number' || !Number.isSafeInteger(totalElements) || totalElements < root.content.length ||
-      numberOfElements !== root.content.length || (totalPages ? number >= totalPages : number !== 0 || root.content.length !== 0))
+      numberOfElements !== root.content.length || (totalPages ? number >= totalPages : number !== 0 || totalElements !== 0) ||
+      (totalPages === 1 && totalElements !== numberOfElements) ||
+      (size === 0 && (number !== 0 || totalElements !== 0 || totalPages > 1)) ||
+      (size !== undefined && size !== 0 && (!numericId(size) || totalPages !== Math.ceil(totalElements / size) ||
+        numberOfElements !== Math.min(size, totalElements - number * size))) ||
+      (root.first !== undefined && root.first !== (number === 0)) ||
+      (root.last !== undefined && root.last !== (number + 1 >= totalPages)) ||
+      (root.empty !== undefined && root.empty !== (numberOfElements === 0)))
     reject('TEKMETRIC_PAGINATION', 'The page metadata must agree with the supplied result rows.', 400)
 
+  const exactRows = (exact as {content: Json[]}).content
   const issues: Issue[] = [], rows: MappedRow[] = []
   const seen = new Map<number, string>(), conflicts = new Set<number>()
   root.content.forEach((payload, index) => {
     const row = index + 1
+    if (record(payload) && (payload.shopId !== undefined || ['customers','vehicles','employees','repair-orders'].includes(kind)) && payload.shopId !== shopId)
+      reject('TEKMETRIC_SHOP', `Row ${row} must identify the requested Tekmetric shop.`, 400)
     if (!record(payload) || !numericId(payload.id)) {
       issues.push({ row, id: null, reason: 'invalid_source_id' })
       return
     }
     const id = payload.id
-    if (payload.shopId !== undefined && payload.shopId !== shopId)
-      reject('TEKMETRIC_SHOP', `Row ${row} does not belong to the requested Tekmetric shop.`, 400)
-    const canonical = canonicalJson(payload)
+    const canonical = canonicalJson([payload, exactRows[index]])
     const previous = seen.get(id)
     if (previous !== undefined) {
       if (previous !== canonical) conflicts.add(id)

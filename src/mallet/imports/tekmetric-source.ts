@@ -1,9 +1,9 @@
 import { Buffer } from 'node:buffer'
-import { canonicalJson, sha256 } from '../../modules/import-kit/src/provenance/identity'
-import { liveCredentialRemoved, removeCredentials } from '../../modules/import-kit/src/provenance/credentials'
-import { parseApiJson } from '../../modules/import-kit/src/readers/numeric-lexemes'
-import { ImportError, reject } from './types'
-import { issue, numericId, type Issue, type Page } from './tekmetric-page'
+import { canonicalJson, sha256 } from '../../modules/import-kit/src/provenance/identity.ts'
+import { liveCredentialRemoved, removeCredentials } from '../../modules/import-kit/src/provenance/credentials.ts'
+import { parseApiJson } from '../../modules/import-kit/src/readers/numeric-lexemes.ts'
+import { ImportError, reject } from './types.ts'
+import { issue, numericId, type Issue, type Page } from './tekmetric-page.ts'
 
 export const tekmetricLimits = { bytes: 128 * 1024, orders: 100 } as const
 export const historyKind = 'tekmetricOrder'
@@ -22,6 +22,7 @@ export type TekmetricOrder = {
   repairOrderNumber: number
   vehicleId: number
   customerId?: number
+  apiPage?: true
   statusId: 5 | 6
   postedDate: string
   totals: HistoryMoney
@@ -139,6 +140,8 @@ export function tekmetricSource(raw: unknown, page?: Page) {
         reject('TEKMETRIC_SHOP', 'The vehicle and repair order must come from the same Tekmetric shop.', 400)
       const repairOrderNumber = positiveId(row.repairOrderNumber, label + ' number')
       const postedDate = timestamp(row.postedDate, label + ' postedDate')
+      if ([capture.currency, capture.currencyCode, row.currency, row.currencyCode].some(currency => currency != null && currency !== 'USD'))
+        reject('TEKMETRIC_CURRENCY', `${label} must use USD to appear in this workshop's dollar history.`, 400)
       const money = totals(row, label, index, numericLexemes)
       if (entry) {
         const stored = ['id','shopId','vehicleId','customerId','repairOrderNumber','repairOrderStatus','repairOrderStatusId', 'postedDate','deletedDate', ...moneyFields]
@@ -150,6 +153,7 @@ export function tekmetricSource(raw: unknown, page?: Page) {
       }
       return [{
         id: `tekmetric:${shopId}:${sourceId}`, shopId, sourceId, vehicleId, statusId,
+        ...(page ? { apiPage: true as const } : {}),
         ...(page && numericId(row.customerId) ? { customerId: row.customerId } : {}),
         repairOrderNumber, postedDate, totals: money,
         vin: vehicle?.vin ?? null, sourceDigest, capturedAt,

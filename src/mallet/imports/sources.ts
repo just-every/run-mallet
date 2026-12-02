@@ -18,7 +18,7 @@ export const tekmetricCustomers = {
   name: 'Tekmetric API customers',
   destination: tekmetric.destination,
   namespace: 'tekmetric:api-customers',
-  mappingVersion: 'tekmetric-api-customers-v1',
+  mappingVersion: 'tekmetric-api-customers-v2',
 } as const
 
 export const tekmetricVehicles = {

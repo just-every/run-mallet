@@ -1,7 +1,7 @@
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index.ts'
 import type { Actor, Authority } from '../auth'
 import { importPredicate } from './context'
-import { cleanText, dateTime, emailAddress, issue, pageReceipt, record, string, type Issue, type Page } from './tekmetric-page'
+import { cleanText, dateTime, emailAddress, issue, numericId, pageReceipt, record, string, type Issue, type Page } from './tekmetric-page'
 import { reject } from './types'
 
 type Role = 'owner' | 'admin' | 'member'
@@ -23,7 +23,15 @@ export async function importTekmetricPeople(db: D1Database, actor: Actor, author
   if (!gate.results.length) reject('FORBIDDEN', 'The current owner session cannot import staff.', 403)
   const byId = new Map((existing.results as SavedPerson[]).map(person => [person.id, person]))
   const byEmail = new Map((existing.results as SavedPerson[]).map(person => [person.email, person]))
-  const seen = new Set<string>(), rejected: Issue[] = [], notes: Issue[] = []
+  const emails = new Map<string, Set<number>>()
+  for (const payload of page.sourceRows) {
+    const email = string(payload.email).trim().toLowerCase()
+    if (!numericId(payload.id) || !email) continue
+    const ids = emails.get(email) ?? new Set<number>()
+    ids.add(payload.id)
+    emails.set(email, ids)
+  }
+  const rejected: Issue[] = [], notes: Issue[] = []
   const planned: { source: number; person: Person; existing?: SavedPerson }[] = []
   for (const row of page.rows) {
     const p = row.payload, role = roles[String(row.id)] as Role | undefined
@@ -38,12 +46,11 @@ export async function importTekmetricPeople(db: D1Database, actor: Actor, author
       failure = 'employee_status_evidence_missing_or_invalid'
     else if (!emailAddress(email) || !display_name.trim() || !cleanText(display_name, 120) || (p.createdDate != null && !timestamp))
       failure = 'employee_identity_invalid_or_disallowed'
-    else if (seen.has(email)) failure = 'employee_email_duplicated'
+    else if ((emails.get(email)?.size ?? 0) > 1) failure = 'employee_email_duplicated'
     else if (role === 'owner' && (existing?.id !== actor.id || status !== 'active')) failure = 'source_owner_must_match_current_owner'
     else if (existing && (existing.id !== id && role !== 'owner' || existing.email !== email ||
       existing.display_name !== display_name || existing.role !== role || existing.status !== status)) failure = 'existing_employee_differs'
     if (failure) { rejected.push(issue(row, failure)); continue }
-    seen.add(email)
     const person: Person = { id: existing?.id ?? id, email, display_name, role: role!, status, created_at: timestamp ? Date.parse(timestamp) : 0 }
     planned.push({ source: row.id, person, existing })
     const fields = Object.keys(p).filter(key => !['id','shopId','firstName','lastName','email','createdDate','deletedDate'].includes(key) && p[key] != null && p[key] !== '')

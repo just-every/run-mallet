@@ -700,7 +700,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "cc84fd2de85244954939b978fb9eb8b1e0ef427d5c40a5ef897d5ec2246e47c6",
+      "sha256": "00a612a3ab51d83826df68ed498f58b9e4a1bfcdfe62cf1429eac37febcec45c",
       "executable": false
     },
     "docs/operations.md": {
@@ -2056,7 +2056,7 @@
       "executable": false
     },
     "src/mallet/imports/service.ts": {
-      "sha256": "9fa725132ff260e891cb9f38736c15c7ba7fb494e94bf6a42dec1d410cb0d954",
+      "sha256": "fc5b3304f3a29a4e226eec9477be04c2ec064029540b0bbc6426bff308f7997f",
       "executable": false
     },
     "src/mallet/imports/shopmonkey-xlsx.ts": {
@@ -2072,7 +2072,7 @@
       "executable": false
     },
     "src/mallet/imports/sources.ts": {
-      "sha256": "b7b220f9e0ff58bb68457e77092bd0f463304536225495023c9d97b89edbeaba",
+      "sha256": "88209f28d0ad3b3add64d4978fdeeb5c5c9c1acee8a5e45ef413c9701ad443d0",
       "executable": false
     },
     "src/mallet/imports/targets.ts": {
@@ -2084,7 +2084,7 @@
       "executable": false
     },
     "src/mallet/imports/tekmetric-history.ts": {
-      "sha256": "ba98552ab624b27a4c050a5a04cf697413cc3f61024dc12b2025f23890cb5363",
+      "sha256": "c64b7922b88975437b89dc9ec205707f3dab6e8563493a9318aa453454c74a73",
       "executable": false
     },
     "src/mallet/imports/tekmetric-move.ts": {
@@ -2092,19 +2092,19 @@
       "executable": false
     },
     "src/mallet/imports/tekmetric-page.ts": {
-      "sha256": "0a8fc85b3050535548140c4f7d02fad85dce18c12530085ce7a88c21daac07e9",
+      "sha256": "f290c87ed9b559a6c2603215401e5c20fd9f9cd515af0f875eb2c48910d35bac",
       "executable": false
     },
     "src/mallet/imports/tekmetric-people.ts": {
-      "sha256": "2596ec287306f1310ba4a739d3aa98b148639c9b2786672a8212191a76b68207",
+      "sha256": "2cc9a54e659d893c5d4a1049975a1028a2c09d091337db09a3e73af412a2ab6b",
       "executable": false
     },
     "src/mallet/imports/tekmetric-register.ts": {
-      "sha256": "0f06ae3a68b7cbe6f6fad3be5a0cef9f7926990a5c85cd14587924fbd1e64b80",
+      "sha256": "1a4747cec7480c06618cba65fd819c5af7b92a1741d50c35a41564bed910b3fb",
       "executable": false
     },
     "src/mallet/imports/tekmetric-source.ts": {
-      "sha256": "9fee173e7abdcaa7b09e0b93262ab18a1c68915bedf6b38055c42fe463d6715f",
+      "sha256": "3e9451e0d1739d875948811f5016ad910fcd0e443309a4bbd2641f4c3eebb25c",
       "executable": false
     },
     "src/mallet/imports/tekmetric.ts": {
@@ -2596,7 +2596,7 @@
       "executable": false
     },
     "src/mallet/restore/validate-tekmetric.mjs": {
-      "sha256": "f65b99d1ce10cdd49511ec97cb4973da88dd18b4aeaab31bf4f4f58f2235d141",
+      "sha256": "20c5cbb0554c549e25392501ca4933cc204487d857acab4f3bd817d304893c52",
       "executable": false
     },
     "src/mallet/restore/validate-tender.mjs": {
@@ -2624,11 +2624,11 @@
       "executable": false
     },
     "src/mallet/retention/import-custody.ts": {
-      "sha256": "a473e857e127ead02b52d129dc7792004e5822030b3d03b9856f1517c3b10552",
+      "sha256": "f51d4f3f9dc5784829faaa99cf901d59dbc54e0fab2fed29ee128668c85e3572",
       "executable": false
     },
     "src/mallet/retention/index.ts": {
-      "sha256": "5b9dd5499a4b08f7bba8c4c65cf7d23042632bfb60818caa19d648a9d45f878b",
+      "sha256": "8526a43cfe2e39d95084aba508d5a4f106efefbc0244248d60396a7ea035efae",
       "executable": false
     },
     "src/mallet/retention/job-history.ts": {
@@ -2644,7 +2644,7 @@
       "executable": false
     },
     "src/mallet/retention/store.ts": {
-      "sha256": "956d41967b28225c0ac0ca06d038bc7f11b7604e9b35f1f747594151bf7a2e41",
+      "sha256": "ea82c1c378298f09fab68f26ee30be2efd69c1a5d1b003d413b2c5580a58ba20",
       "executable": false
     },
     "src/mallet/retention/tekmetric.ts": {
@@ -5860,7 +5860,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "4ef39e828f7f737ab0c1f795f46b5889363bbb5e6d27c3c274d84b696530f45e",
+      "sha256": "7bef37a14832e28e16c1cda5f6af716abc5472d14f5adff4da110adc1af63ea1",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -6447,12 +6447,16 @@
       "sha256": "8e01c1f8ff178d75e1a86f003dea3a45ed356d6f340a86ccedbadda86d72e208",
       "executable": false
     },
+    "tests/support/tekmetric-move-boundaries.mjs": {
+      "sha256": "944bbee7ee24bd3b0c290c89879ed82f7ed8fd51def4e40b8533a766c6546ef9",
+      "executable": false
+    },
     "tests/support/tekmetric-move-journey.mjs": {
       "sha256": "51f778b58dcff0ba5c408e1e6828a731086644cc3d172450223f39e823417a90",
       "executable": false
     },
     "tests/support/tekmetric-move-proof.mjs": {
-      "sha256": "4301c1a4eba8ceea6c8f4758c8345cb2348870c02e727d103f77b8a6db253846",
+      "sha256": "521b4d145e31ea909c2f2ed2d7ad6be724f175dde50a5ba863c2e4dd6f19051d",
       "executable": false
     },
     "tests/support/terminal-browser-steps.mjs": {

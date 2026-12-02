@@ -1015,3 +1015,13 @@ test('MOVE-001 Tekmetric API pages carry a shop register, staff and posted repai
  const {tekmetricMoveProof}=await import('./support/tekmetric-move-proof.mjs')
  await tekmetricMoveProof()
 })
+
+test('MOVE-001 Tekmetric import boundaries',async t=>{
+ const {tekmetricBoundaries}=await import('./support/tekmetric-move-boundaries.mjs')
+ await tekmetricBoundaries(t)
+})
+
+test('MOVE-001 Tekmetric restore reconciles posted cents with the original',async()=>{
+ const {historyRestoreBoundaries}=await import('./support/tekmetric-move-boundaries.mjs')
+ await historyRestoreBoundaries()
+})

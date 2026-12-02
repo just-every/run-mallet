@@ -3,7 +3,7 @@ import type { AuditEntry } from '../audit'
 import { canonicalJson, sha256 } from '../../modules/import-kit/src/provenance/identity'
 import { importPredicate } from './context'
 import { reject } from './types'
-import { numericId, type Page } from './tekmetric-page'
+import { issue, numericId, type Page } from './tekmetric-page'
 import { tekmetricAccountId, tekmetricVehicleId } from './tekmetric-register'
 import { historyKind, sourceOrderFacts, tekmetricMoney, tekmetricSource, type HistoryMoney, type TekmetricOrder } from './tekmetric-source'
 
@@ -64,6 +64,7 @@ async function prepare(db: D1Database, actor: Actor, authority: Authority, raw: 
   const changes: { order: TekmetricOrder; beforeRevision: number | null }[] = []
   const sums: HistoryMoney = { totalSales: 0 }
   const amountsSupplied: Partial<Record<keyof HistoryMoney, number>> = {}
+  const pageRows = new Map(page?.rows.map(row => [row.id, row]))
   let matchedTotalSales = 0
   const rows = capture.orders.map((source): ReviewRow => {
     const saved = prior.get(source.id)
@@ -80,6 +81,9 @@ async function prepare(db: D1Database, actor: Actor, authority: Authority, raw: 
     // may see the historical visit. VIN similarity alone never publishes it.
     const customerId = saved?.customerId ?? ((!saved || saved.sourceDigest === source.sourceDigest) && imported && imported.id === assetId && source.customerId &&
       imported.accountId === tekmetricAccountId(source.shopId, source.customerId) ? source.customerId : undefined)
+    const input = pageRows.get(source.sourceId)
+    if (input && input.payload.customerId != null && customerId !== input.payload.customerId)
+      capture.notes.push(issue(input, 'customer_link_retained_in_original_only', ['customerId']))
     const changed = !saved || saved.assetId !== assetId || saved.vin !== vin || saved.customerId !== customerId
     const { customerId: _, ...facts } = saved ?? source
     const order = changed ? { ...facts, ...(customerId === undefined ? {} : { customerId }), vin, assetId, version: (saved?.version ?? 0) + 1 } : saved

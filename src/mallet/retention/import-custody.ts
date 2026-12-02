@@ -2,14 +2,16 @@ import type {Bindings} from '../../auth.server'
 import type {Actor,Authority} from '../auth'
 import {fail,rows,type Row} from '../model'
 import {assetTargets,customerTargets} from '../imports/targets'
-import {tekmetric} from '../imports/sources'
+import {tekmetric,tekmetricCustomers,tekmetricVehicles} from '../imports/sources'
+import {tekmetricAccountId, tekmetricVehicleId} from '../imports/tekmetric-register'
+import {numericId, record} from '../imports/tekmetric-page'
 import {importContext,destination} from '../imports/context'
 import {followupContainsCustomer,mitchellBinding} from '../imports/mitchell1'
 import {journal} from '../imports/service'
 import {portabilityCheckpoint} from '../imports/portability'
 import {retireD1ImportCustody,type D1TargetAdapter} from '../../modules/import-kit/src/d1/index.ts'
 import {targetIdentity} from '../../modules/import-kit/src/d1/erasure-index'
-import {sqlGuard,write,type CustomerScope,type Snapshot} from './store'
+import {snapshotGuards,sqlGuard,write,type CustomerScope,type Snapshot} from './store'
 import {assertion} from '../media/storage'
 import type {Sql} from '../media/types'
 
@@ -56,6 +58,18 @@ export async function customerCsvRows(env:Bindings,actor:Actor,authority:Authori
  return result
 }
 
+// Rejected rows still occur in exact originals, even when they have no plan entry.
+function registerOriginal(bytes:Uint8Array,name:string,entity:'customers'|'vehicles',accountIds:Set<string>,assetId?:string) {
+ if(name!==`tekmetric-${entity}.json`)return false
+ const page=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+ return page.content.some((row:unknown)=>{
+  if(!record(row)||!numericId(row.shopId))return false
+  const customer=entity==='customers'?row.id:row.customerId
+  return numericId(customer)&&accountIds.has(tekmetricAccountId(row.shopId,customer)) ||
+    entity==='vehicles'&&numericId(row.id)&&tekmetricVehicleId(row.shopId,row.id)===assetId
+ })
+}
+
 export async function retireProfile(env:Bindings,actor:Actor,authority:Authority,grant:Sql,snap:Snapshot,asset:Row,next:Row,queries:Sql[]){
  const context=importContext(env.DB,actor,authority)
  const customerIdentities=new Set<string>(),customerIds=new Set<string>(),mitchellCustomerIds=new Set<string>()
@@ -85,7 +99,8 @@ export async function retireProfile(env:Bindings,actor:Actor,authority:Authority
  const observedJobs=JSON.stringify(jobs)
  return retireD1ImportCustody({target:{kind:'asset',id:asset.id},related:{
   source:record=>record.namespace===context.namespace&&record.kind==='customer'&&customerIds.has(record.sourceId),
-  ...(mitchellCustomerIds.size?{original:(bytes,artifact)=>followupContainsCustomer(bytes,artifact.name,mitchellCustomerIds)}:{}),
+  original:(bytes,artifact)=>registerOriginal(bytes,artifact.name,'vehicles',new Set([asset.customerAccountId]),asset.id) ||
+    mitchellCustomerIds.size>0&&followupContainsCustomer(bytes,artifact.name,mitchellCustomerIds),
  }},[
   sqlGuard(grant),assertion('EXISTS(SELECT 1 FROM mallet_meta WHERE id=1 AND version=?)',[snap.state.version]),assertion('EXISTS(SELECT 1 FROM mallet_retention_clock WHERE id=1 AND version=?)',[snap.mediaVersion]),
   assertion(`(SELECT count(*) FROM ik_jobs WHERE destination=?)=json_array_length(?)
@@ -112,6 +127,14 @@ export async function customerImportTargets(env:Bindings,snap:Snapshot,scope:Cus
   WHERE (kind='contact' AND id IN (SELECT value FROM json_each(?)))
      OR (kind='customerAccount' AND id IN (SELECT value FROM json_each(?)))
   ORDER BY kind,id`).bind(JSON.stringify(eligibleContacts),JSON.stringify([...scope.accountIds])).all<CustomerImportTarget>()
+ if(results.length){
+  const targets=results.map(row=>targetIdentity(tekmetric.destination,row.kind,row.id))
+  const shared=await env.DB.prepare(`SELECT 1 FROM ik_d1_plan_index p JOIN ik_jobs j ON j.id=p.job_id
+   WHERE j.destination=? AND j.namespace=? AND j.mapping_version='tekmetric-api-customers-v1'
+    AND p.target_identity IN (SELECT value FROM json_each(?)) LIMIT 1`)
+   .bind(tekmetric.destination,tekmetricCustomers.namespace,JSON.stringify(targets)).first()
+  if(shared)fail('TEKMETRIC_LEGACY_CUSTODY','This pre-release Tekmetric job shares one source record between an account and its contact. Its journal needs migration before personal erasure.')
+ }
  return results
 }
 
@@ -128,11 +151,50 @@ export async function retireCustomerImport(env:Bindings,actor:Actor,authority:Au
     params:[kind,id,kind,id,next.version,JSON.stringify(next)]}
   },
  }
- return retireD1ImportCustody({target},[
+ const accountId=target.kind==='customerAccount'?target.id:target.id.replace(/^tm-contact-/,'tm-account-')
+ const apiJobs=accountId.startsWith('tm-account-')&&await env.DB.prepare(
+  'SELECT 1 FROM ik_jobs WHERE destination=? AND namespace=? LIMIT 1').bind(tekmetric.destination,tekmetricCustomers.namespace).first()
+ const ids=new Set([accountId])
+ const related=apiJobs?{
+  original:(bytes:Uint8Array,artifact:{name:string})=>registerOriginal(bytes,artifact.name,'customers',ids),
+ }:undefined
+ return retireD1ImportCustody({target,related},[
   sqlGuard(grant),
   assertion('EXISTS(SELECT 1 FROM mallet_meta WHERE id=1 AND version=?)',[snap.state.version]),
   assertion('EXISTS(SELECT 1 FROM mallet_retention_clock WHERE id=1 AND version=?)',[snap.mediaVersion]),
   {sql:'DELETE FROM mallet_import_revisions WHERE kind=? AND id=?',params:[target.kind,target.id]},
   write(target.kind,next),write('retentionReceipt',receipt),{sql:'DELETE FROM mallet_assert'},
  ],context,await portabilityCheckpoint(env.DB))
+}
+
+// A rejected vehicle may exist only in a shared page. Withdraw that original in
+// the transaction that erases the account, even when it owns no native vehicles.
+export async function finishVehicleCustody(env:Bindings,actor:Actor,authority:Authority,grant:Sql,
+ snap:Snapshot,scope:CustomerScope,queries:Sql[],checkpoint:Sql[]) {
+ if(![...scope.accountIds].some(id=>id.startsWith('tm-account-')))return false
+ const jobs=await env.DB.prepare('SELECT 1 FROM ik_jobs WHERE destination=? AND namespace=? LIMIT 1')
+  .bind(tekmetricVehicles.destination,tekmetricVehicles.namespace).first()
+ if(!jobs)return false
+ const context=importContext(env.DB,actor,authority)
+ context.authorization.predicate=()=>grant
+ // The account profile is the native target cleared by personalCleanup. Other
+ // targets participating in the journal retain their usual vehicle guards.
+ context.storage.targets={...assetTargets,
+  async read(db,destination,kind,id){
+   if(kind!=='customerAccount')return assetTargets.read(db,destination,kind,id)
+   return customerTargets.read(db,tekmetric.destination,kind,id)
+  },
+  matches(row,destination,kind,id){
+   if(kind!=='customerAccount')return assetTargets.matches(row,destination,kind,id)
+   if(row)return customerTargets.matches(row,tekmetric.destination,kind,id)
+   return {sql:`EXISTS(SELECT 1 FROM mallet_records WHERE kind='customerAccount' AND id=?
+    AND json_extract(value,'$.privacyErasedAt') IS NOT NULL AND json_extract(value,'$.name')='Erased customer')`,params:[id]}
+  },
+ }
+ await retireD1ImportCustody({target:{kind:'customerAccount',id:scope.customerId},related:{
+  original:(bytes,artifact)=>registerOriginal(bytes,artifact.name,'vehicles',scope.accountIds),
+  source:row=>row.namespace===tekmetricVehicles.namespace&&record(row.payload)&&numericId(row.payload.shopId)&&
+   numericId(row.payload.customerId)&&scope.accountIds.has(tekmetricAccountId(row.payload.shopId,row.payload.customerId)),
+ }},[sqlGuard(grant),...snapshotGuards(snap),...queries,sqlGuard(grant),{sql:'DELETE FROM mallet_assert'}],context,checkpoint)
+ return true
 }

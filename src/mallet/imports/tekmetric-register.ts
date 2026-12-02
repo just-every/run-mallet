@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { canonicalJson, sha256, type ImportMapping, type SourceBundle, type SourceRecord } from '../../modules/import-kit/src/d1/index.ts'
+import { targetIdentity } from '../../modules/import-kit/src/d1/erasure-index'
 import { normalizedVin } from '../asset-types'
 import { tekmetricCustomers, tekmetricVehicles } from './sources'
 import { customerEffects, customerTargetIds } from './tekmetric'
@@ -31,7 +32,10 @@ function customer(row: MappedRow, shop: number): { result?: Result; failure?: st
   if ((p.email != null && (typeof p.email !== 'string' || (email !== '' && !emailAddress(email)))) ||
       !cleanText(phone, 100) || (p.notes != null && typeof p.notes !== 'string') ||
       notes.length > 4000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(notes)) return { failure: 'invalid_contact_or_notes' }
-  const note = notesIssue(row, ['firstName','lastName','email','notes','customerType','customerTypeId','contactFirstName','contactLastName', ...(phones.length > 1 ? [] : ['phone'])])
+  const phoneFullyMapped = Array.isArray(p.phone) && p.phone.length === 1 && phones.length === 1 &&
+    typeof phones[0].number === 'string' && Object.keys(phones[0]).length === 1
+  const note = notesIssue(row, ['firstName','lastName','email','notes','customerType','customerTypeId',
+    'contactFirstName','contactLastName', ...(phoneFullyMapped ? ['phone'] : [])])
   const [person, account] = customerEffects(tekmetricCustomers.namespace, sourceId(shop, row.id),
     { name, kind, notes }, { name: otherName || name, email, phone }, dateTime(p.createdDate))
   return { result: { effects: [person, { ...account,
@@ -94,11 +98,37 @@ export async function registerSource(db: Pick<D1Database, 'batch' | 'prepare'>, 
     const mapped = isCustomer ? customer(row, page.shopId) : vehicle(row, page.shopId, accounts, occupied)
     if (!mapped.result) { rejected.push(issue(row, mapped.failure!)); continue }
     const id = sourceId(page.shopId, row.id)
-    records.push({ namespace: binding.namespace, kind: page.kind, sourceId: id, payload, payloadHash: sha256(canonical),
-      artifactHash: page.artifact.sha256, location: { artifact: page.artifact.name, pointer: `/content/${row.row - 1}`, row: row.row } })
-    results.set(id, mapped.result)
+    const base = { namespace: binding.namespace, sourceId: id, artifactHash: page.artifact.sha256,
+      location: { artifact: page.artifact.name, pointer: `/content/${row.row - 1}`, row: row.row } }
+    // Each native profile has its own custody identity so it can be erased independently.
+    for (const effect of mapped.result.effects) {
+      const contact = effect.targetKind === 'contact'
+      const kind = contact ? 'customer-contact' : page.kind
+      records.push({ ...base, kind, payload: contact ? effect.value : payload,
+        payloadHash: contact ? sha256(canonicalJson(effect.value)) : sha256(canonical) })
+      results.set(kind + ':' + id, { effects: [effect] })
+    }
     if (mapped.note) notes.push(mapped.note)
   }
   return { binding, rejected, notes, source: { records, artifacts: [page.artifact], diagnostics: [] } satisfies SourceBundle,
-    mapping: { version: binding.mappingVersion, map: row => results.get(row.sourceId)! } satisfies ImportMapping }
+    mapping: { version: binding.mappingVersion, map: row => results.get(row.kind + ':' + row.sourceId)! } satisfies ImportMapping }
+}
+
+// Apply this fence to job creation as well as preview. Exact file bytes include rejected rows.
+export function registerCustody(page: Page) {
+  const accounts = new Set<string>(), assets = new Set<string>()
+  for (const row of page.sourceRows) {
+    const customer = page.kind === 'customers' ? row.id : row.customerId
+    if (numericId(customer)) accounts.add(tekmetricAccountId(page.shopId, customer))
+    if (page.kind === 'vehicles' && numericId(row.id)) assets.add(tekmetricVehicleId(page.shopId, row.id))
+  }
+  const tombstones = [
+    ...Array.from(accounts, id => targetIdentity(tekmetricCustomers.destination, 'customerAccount', id)),
+    ...Array.from(assets, id => targetIdentity(tekmetricVehicles.destination, 'asset', id)),
+  ]
+  return { sql: `NOT EXISTS(SELECT 1 FROM ik_d1_erased_targets WHERE identity IN (SELECT value FROM json_each(?)))
+    AND NOT EXISTS(SELECT 1 FROM mallet_records WHERE json_extract(value,'$.privacyErasedAt') IS NOT NULL
+      AND ((kind='customerAccount' AND id IN (SELECT value FROM json_each(?))) OR
+           (kind='asset' AND id IN (SELECT value FROM json_each(?)))))`,
+    params: [JSON.stringify(tombstones), JSON.stringify([...accounts]), JSON.stringify([...assets])] }
 }

@@ -6,7 +6,7 @@ import { canonicalJson, d1RequestContext, sha256, type ImportPlan, type Json, ty
 import { assetTargets } from './targets.ts'
 import { authorize, importContext, principalId } from './context.ts'
 import { tekmetric, tekmetricCustomers, tekmetricVehicles } from './sources.ts'
-import { registerSource } from './tekmetric-register'
+import { registerCustody, registerSource } from './tekmetric-register'
 import { pageReceipt, type Page } from './tekmetric-page'
 import { tekmetricSource } from './tekmetric.ts'
 import { kitName, snapshotSource, sourceLinks } from './snapshots.ts'
@@ -214,16 +214,22 @@ export async function apply(db: D1Database, actor: ImportActor, input: ApplyInpu
 
 export async function importTekmetricRegister(db: globalThis.D1Database, actor: ImportActor, authority: ImportAuthority, page: Page, approval?: {fingerprint: unknown}) {
   await authorize(db, actor, authority)
+  const custody = registerCustody(page)
+  if (!await db.prepare(`SELECT 1 WHERE ${custody.sql}`).bind(...custody.params).first())
+    reject('TEKMETRIC_SOURCE_WITHDRAWN', 'This page contains an erased customer or vehicle.')
+  const guarded = {sql: `(${authority.sql}) AND (${custody.sql})`, params: [...authority.params, ...custody.params]}
   const { binding, source, mapping, rejected, notes } = await registerSource(db, page)
-  const result = pageReceipt(page, source.records.length, rejected, notes)
-  const settings = importContext(db, actor, authority, page.kind === 'customers' ? 'tekmetric' : undefined)
+  const result = pageReceipt(page, source.records.filter(row => row.kind === page.kind).length, rejected, notes)
+  const settings = importContext(db, actor, guarded, page.kind === 'customers' ? 'tekmetric' : undefined)
   const context = d1RequestContext(Object.assign(settings, binding))
   const plan = source.records.length ? await planD1Import(source, mapping, context) : null
   const diagnostics = plan ? [...plan.diagnostics, ...await reviewTekmetric(db, plan)] : []
   const fingerprint = sha256(canonicalJson({ ...result, plan: plan?.fingerprint ?? null }))
   await authorize(db, actor, authority)
-  const mappedIds = plan?.entries.map(entry => Number(entry.source.sourceId.split(':')[1])) ?? []
-  if (!approval) return { ...result, fingerprint, diagnostics, mappedIds, job: null }
+  const mappedIds = (entries: ImportPlan['entries']) => entries.filter(entry => entry.source.kind === page.kind)
+    .map(entry => Number(entry.source.sourceId.split(':')[1]))
+  const reviewedIds = mappedIds(plan?.entries ?? [])
+  if (!approval) return { ...result, fingerprint, diagnostics, mappedIds: reviewedIds, job: null }
   if (approval.fingerprint !== fingerprint)
     reject('TEKMETRIC_REVIEW_CHANGED', 'The file or native mappings changed. Preview it again before applying.')
   if (!plan) return { ...result, fingerprint, diagnostics, carriedIds: [], job: null }
@@ -235,8 +241,8 @@ export async function importTekmetricRegister(db: globalThis.D1Database, actor: 
   const job = await applyD1ImportBatches(started.id, context)
   if (!['queued','applying','completed'].includes(job.state))
     reject('TEKMETRIC_JOB_INCOMPLETE', `Import job ${job.id} is ${job.state}. Inspect its journal before retrying.`)
-  const carriedIds = mappedIds.slice(0, job.checkpoint)
-  return { ...result, counts: { ...result.counts, carried: carriedIds.length, pending: mappedIds.length - carriedIds.length },
+  const carriedIds = mappedIds(plan.entries.slice(0, job.checkpoint))
+  return { ...result, counts: { ...result.counts, carried: carriedIds.length, pending: reviewedIds.length - carriedIds.length },
     fingerprint, diagnostics, carriedIds, job }
 }
 
@@ -249,18 +255,20 @@ async function jobContext(db: D1Database, actor: ImportActor, id: string, author
     .bind(id, principalId).first<{ destination: string; namespace: string; mapping_version: string }>()
   // Bind a known importer from the local job. Kit independently checks the
   // exact destination, mapping and role principal before returning custody.
-  const isTekmetric = row?.destination === tekmetric.destination
-    && [tekmetric, tekmetricCustomers].some(binding => row.namespace === binding.namespace && row.mapping_version === binding.mappingVersion)
+  const apiBinding = [tekmetricCustomers, tekmetricVehicles].find(binding =>
+    row?.destination === binding.destination && row.namespace === binding.namespace)
+  if (apiBinding && actor.role !== 'owner') reject('FORBIDDEN', 'Only the owner can access this Tekmetric import job.', 403)
+  const isTekmetric = row?.destination === tekmetric.destination && (apiBinding === tekmetricCustomers ||
+    row.namespace === tekmetric.namespace && row.mapping_version === tekmetric.mappingVersion)
   const context = importContext(db, actor, authority, isTekmetric ? tekmetric.source : undefined)
   if (row?.destination === context.destination && row.namespace === shopmonkey.namespace && row.mapping_version === shopmonkey.mappingVersion) {
     context.namespace = shopmonkey.namespace
     context.mappingVersion = shopmonkey.mappingVersion
   }
   if (row?.destination === context.destination && row.namespace === mitchellBinding.namespace && row.mapping_version === mitchellBinding.mappingVersion) Object.assign(context, mitchellBinding)
-  for (const binding of [tekmetricCustomers, tekmetricVehicles]) {
-    if (row?.destination === context.destination && row.namespace === binding.namespace && row.mapping_version === binding.mappingVersion)
-      Object.assign(context, binding)
-  }
+  if (row && apiBinding && (row.mapping_version === apiBinding.mappingVersion ||
+      (apiBinding === tekmetricCustomers && row.mapping_version === 'tekmetric-api-customers-v1')))
+    Object.assign(context, apiBinding, { mappingVersion: row.mapping_version })
   return context
 }
 
@@ -285,11 +293,11 @@ export async function journal(db: D1Database, actor: ImportActor, id: string, au
 export async function undo(db: D1Database, actor: ImportActor, id: string, authority: ImportAuthority) {
   await authorize(db, actor, authority)
   jobId(id)
+  const context = await jobContext(db, actor, id, authority)
   const retained = await db.prepare(`SELECT 1 FROM ik_provenance p JOIN mallet_records o
     ON o.kind='tekmetricOrder' AND json_extract(o.value,'$.assetId')=p.target_id
     WHERE p.job_id=? AND p.target_kind='asset' AND p.reversed=0 LIMIT 1`).bind(id).first()
   if (retained) reject('TEKMETRIC_ASSET_IN_USE', 'An imported vehicle now has Tekmetric repair history and must be kept.')
-  const context = await jobContext(db, actor, id, authority)
   if (context.destination !== tekmetric.destination) return undoD1Import(id, context)
 
   // Refuse live references across the entire job before taking any reversal

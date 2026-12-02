@@ -8,7 +8,7 @@ import {portabilityCheckpoint} from '../imports/portability'
 import {commit,customerScope,ownerGrant,snapshot,write} from './store'
 import {plan} from './plans'
 import {erasedAccount,erasedAsset,erasedContact,mediaCleanup,personalCleanup} from './cleanup'
-import {retireCustomerImport,retireProfile} from './import-custody'
+import {finishVehicleCustody,retireCustomerImport,retireProfile} from './import-custody'
 import {customerExport} from './export'
 import {refuseSecretEcho} from './consent'
 
@@ -99,7 +99,10 @@ export async function retentionCommand(env:Bindings,actor:Actor,authority:Author
   if(mediaJobs.length!==reviewed.value.mediaJobIds.length||reviewed.value.personal&&!eligible.value.personal)fail('RETENTION_CHANGED','A hold or policy changed. Preview the remaining work; destroyed unlock keys stay destroyed.')
   const cleanup=mediaCleanup(current.state,{...reviewed.value,mediaJobIds:mediaJobs},eligible.inventory,id,now),personal=reviewed.value.personal?personalCleanup(current.state,customerScope(current.state,reviewed.scope.customerId),now):{queries:[],counts:{accounts:0,contacts:0,sharedContactsRetained:0}}
   receipt={...receipt,version:receipt.version+1,phase:'complete',completedAt:new Date().toISOString(),counts:{...reviewed.value.counts,...receipt.counts,metadataRecords:cleanup.metadataRecords,...personal.counts}}
-  await commit(env,grant,[...await portabilityCheckpoint(env.DB),...cleanup.queries,...personal.queries,write('retentionReceipt',receipt)],current)
+  const queries=[...cleanup.queries,...personal.queries,write('retentionReceipt',receipt)]
+  const checkpoint=await portabilityCheckpoint(env.DB)
+  if(!reviewed.value.personal||!await finishVehicleCustody(env,actor,authority,grant,current,reviewed.scope,queries,checkpoint))
+   await commit(env,grant,[...checkpoint,...queries],current)
   return receipt
  }catch(error){
   // Preserve exact partial progress for the owner. There is no background retry

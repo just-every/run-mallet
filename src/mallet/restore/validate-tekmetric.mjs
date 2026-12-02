@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto'
+import { sourceOrderFacts, tekmetricSource } from '../imports/tekmetric-source.ts'
+import { tekmetricPage } from '../imports/tekmetric-page.ts'
 import { refuse } from './validate-staged.mjs'
 
 export async function validateTekmetricSources({db,table,rejectIf,index}) {
  const sources=table('mallet_tekmetric_sources'),records=table('mallet_records')
+ // Legacy history predates original-file custody. API page history always has a source receipt,
+ // even after erasure withdraws its bytes.
+ if(records)await rejectIf('tekmetric_source_missing',`SELECT 1 FROM ${records} o WHERE o.kind='tekmetricOrder'
+  AND (json_extract(o.value,'$.apiPage')=1 OR json_extract(o.value,'$.customerId') IS NOT NULL)
+  ${sources?`AND NOT EXISTS(SELECT 1 FROM ${sources} s WHERE s.digest=json_extract(o.value,'$.sourceDigest'))`:''}`)
  if(!sources)return
  if(!records)refuse('tekmetric_records_missing')
  await index('mallet_tekmetric_sources','digest','digest',true)
@@ -29,13 +36,23 @@ export async function validateTekmetricSources({db,table,rejectIf,index}) {
    let capture
    try{capture=JSON.parse(original.replace(/^\uFEFF/,''))}catch{refuse('tekmetric_source_json')}
    if(!Array.isArray(capture?.content))refuse('tekmetric_source_json')
+   const stored=await db.prepare(`SELECT value FROM ${records} WHERE kind='tekmetricOrder'
+     AND id IN (SELECT value FROM json_each(?))`).bind(order_ids).all()
+   const orders=stored.results.map(row=>JSON.parse(row.value))
    const ids=capture.content.map(row=>row && `tekmetric:${row.shopId}:${row.id}`)
-   if(JSON.stringify(ids)!==order_ids){
-    if(capture.numberOfElements!==ids.length)refuse('tekmetric_source_links')
-    const linked=JSON.parse(order_ids)
-    let next=0
-    for(const id of ids)if(id===linked[next])next++
-    if(next!==linked.length)refuse('tekmetric_source_links')
+   // Earlier imports required every row. A partial page must reproduce exactly the
+   // eligible rows under the page importer, including duplicate and rounding decisions.
+   let decoded
+   try{
+    const page=JSON.stringify(ids)===order_ids?undefined:tekmetricPage({entity:'repair-orders',shopId:orders[0].shopId,raw:original})
+    decoded=tekmetricSource(original,page).orders
+   }catch{refuse('tekmetric_source_json')}
+   if(JSON.stringify(decoded.map(order=>order.id))!==order_ids)refuse('tekmetric_source_links')
+   const facts=new Map(decoded.map(order=>[order.id,sourceOrderFacts(order)]))
+   for(const order of orders){
+    if(facts.get(order.id)!==sourceOrderFacts(order))refuse('tekmetric_source_facts')
+    if(order.sourceDigest===digest&&order.customerId!=null&&!capture.content.some(row=>
+      row?.shopId===order.shopId&&row.id===order.sourceId&&row.customerId===order.customerId))refuse('tekmetric_source_customer')
    }
    cursor=digest
   }
