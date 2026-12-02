@@ -26,6 +26,19 @@ Stop with `rer dev --stop` or Ctrl-C. For a deliberate installation with your ow
 
 ## Adapt Mallet for a business
 
+For a company installation, pass a private answers file inside the checkout to
+`rer setup --answers .rer/company-answers.json --non-interactive`. Include
+`OWNER_EMAIL` and a `company` object. Mallet uses the company name, public
+contact details, introduction, services and weekly hours to open the customer
+page at `/`. Customers can call or email the shop, or check times at `/book`.
+Only dated availability published by staff can be booked online.
+
+The owner opens the Shop Board after signing in and can edit the public details
+under **Shop profile**. Staff with booking permissions can publish availability
+under **Online appointments**. The public profile is local to the installation
+and setup preserves it on reruns. The owner can review their account at
+`/setup` and set sales tax under **Shop tax**.
+
 Start with the [adaptation guide](ADAPTING.md). It shows where to change the
 installed branding and register wording, add a searchable category to the
 register and its history CSV, and set a default booking duration. The

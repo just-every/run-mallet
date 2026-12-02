@@ -8,12 +8,13 @@ import {execute,load,fail,MalletError,rows} from './model'
 import {operatorMail} from '../mail.server.mjs'
 import {publicBooking,manageBooking} from './ui/bookings'
 import {page} from './ui/shell'
+import {readShopProfile} from './shop-profile'
 // A manage link lapses a day after its appointment ends; staff can also withdraw it sooner.
 const LINK_GRACE_MS=86400000
 const actor={id:'customer-booking',name:'Customer booking link',role:'customer' as const}
 const unavailable='That appointment is no longer available. Choose another time.'
 const token=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
-async function view(body:string,status=200,embed=false){const response=await page('Book with Mallet',body,undefined,status);response.headers.set('cache-control','private, no-store');response.headers.set('referrer-policy','same-origin');response.headers.set('x-robots-tag','noindex, nofollow');if(embed){response.headers.delete('x-frame-options');response.headers.set('content-security-policy',(response.headers.get('content-security-policy')??'').replace(/frame-ancestors[^;]*/g,'frame-ancestors *'))}return response}
+async function view(body:string,status=200,embed=false,shopName?:string){const response=await page(shopName?'Book a visit':'Book with Mallet',body,undefined,status);response.headers.set('cache-control','private, no-store');response.headers.set('referrer-policy','same-origin');response.headers.set('x-robots-tag','noindex, nofollow');if(embed){response.headers.delete('x-frame-options');response.headers.set('content-security-policy',(response.headers.get('content-security-policy')??'').replace(/frame-ancestors[^;]*/g,'frame-ancestors *'))}return response}
 async function bookingState(env:Bindings){
  const s=await load(env.DB),active=new Set((await env.DB.prepare("SELECT id FROM oa_operators WHERE status='active'").all<{id:string}>()).results.map(x=>x.id))
  return {...s,records:{...s.records,bookingService:rows(s,'bookingService').map(service=>({...service,windows:service.windows.filter((w:any)=>active.has(w.technicianId))}))}}
@@ -32,6 +33,7 @@ export async function bookingResponse(request:Request,original:Bindings):Promise
  const env=runtimeBindings(original),manage=match[1]
  if(url.origin!==env.AUTH_ORIGIN||(request.headers.has('host')&&request.headers.get('host')?.toLowerCase()!==url.host.toLowerCase()))return view('<p>Not available.</p>',404)
  if(!['GET','HEAD','POST'].includes(request.method))return view('<p>Not available.</p>',405)
+ const shop=manage?null:await readShopProfile(env.DB)
  let row:any,authority:any,declinedToken=url.searchParams.get('declined')??''
  let requestedHold:{serviceId:string;slotId:string}|undefined
  if(manage){
@@ -77,13 +79,13 @@ export async function bookingResponse(request:Request,original:Bindings):Promise
     row=await execute(env.DB,actor,'booking.outcome',{appointmentId:row.id,version:row.version,deliveryId:row.delivery.id,status:['rejected','rate_limited'].includes(outcome.status)?'failed':outcome.status,provider:outcome.provider??'mail'},authority)
    }
   }
-  const s=await bookingState(env);return view(manage?manageBooking(s,row,url.pathname):publicBooking(s,url.pathname,url.searchParams.get('serviceId')??'','',declinedToken),200,!manage)
+  const s=await bookingState(env);return view(manage?manageBooking(s,row,url.pathname):publicBooking(s,url.pathname,url.searchParams.get('serviceId')??'','',declinedToken,shop),200,!manage,shop?.name)
  }catch(error){
   if(!(error instanceof MalletError))throw error
   const s=await bookingState(env)
   // The write fence also catches unrelated changes. Check the requested slot against the state shown on the refreshed form.
   const message=error.code==='CONCURRENT_CHANGE'&&requestedHold&&!publishedSlot(s,requestedHold.serviceId,requestedHold.slotId)?unavailable:error.message
-  return view(manage?manageBooking(s,rows(s,'appointment').find(x=>x.id===row.id),url.pathname,message):publicBooking(s,url.pathname,requestedHold?.serviceId??url.searchParams.get('serviceId')??'',message,declinedToken),error.status,!manage)
+  return view(manage?manageBooking(s,rows(s,'appointment').find(x=>x.id===row.id),url.pathname,message):publicBooking(s,url.pathname,requestedHold?.serviceId??url.searchParams.get('serviceId')??'',message,declinedToken,shop),error.status,!manage,shop?.name)
  }
 }
 

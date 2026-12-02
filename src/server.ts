@@ -1,6 +1,9 @@
 import {runMalletScheduled} from './mallet/scheduled'
 import {salesReportResponse} from './mallet/sales-report-door'
 import { withDemo } from './modules/demo/index.mjs'
+import { withFirstRun, type FirstRunContent } from '@runeditrun/rer/modules/first-run'
+import firstRun from './first-run.json'
+import { applyShopProfile } from './mallet/shop-profile'
 import { seedDemo } from './demo'
 import { rejectedResponse } from './base/rejected-response'
 import start from '@tanstack/react-start/server-entry'
@@ -28,7 +31,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo<Bindings, ExportedHandler<Bindings>>({
+const worker = {
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)
     if (asset) return asset
@@ -56,4 +59,10 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
   async scheduled(controller, env, execution) {
     execution.waitUntil(runMalletScheduled(env,controller.scheduledTime))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>
+
+const { content } = firstRun as typeof firstRun & { content?: FirstRunContent }
+export default withDemo<Bindings, ExportedHandler<Bindings>>(
+  withFirstRun<Bindings, ExportedHandler<Bindings>>(worker, { content, apply: applyShopProfile }),
+  { seed: seedDemo },
+)

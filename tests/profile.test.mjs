@@ -132,3 +132,72 @@ test('a business profile supplies branding, matter categories and consultation d
     assert.equal(genericEdit.category, 'Workplace investigations')
   })
 }, {plugins: [juniperEdition]}))
+
+test('company setup opens Mallet with an editable public profile and leaves booking capacity to staff', () => {
+  let content = {
+    name: 'Cascades Motor Works',
+    about: 'Maintenance and diagnostics <by appointment>.',
+    phone: '+1 503 555 0142',
+    email: 'service@example.test',
+    address: '84 Juniper Lane, Portland, OR',
+    timeZone: 'America/Los_Angeles',
+    offers: [{name: 'Brake inspection', minutes: 45, price: 120}],
+    hours: {tue: ['08:00-12:00', '13:00-17:00'], sun: []},
+    people: [{name: 'Private technician', email: 'tech@example.test'}],
+  }
+  const answers = {
+    name: 'company-answers',
+    setup(plugin) {
+      plugin.onLoad({filter: /\/first-run\.json$/}, () => ({contents: JSON.stringify({content}), loader: 'json'}))
+    },
+  }
+  return run(async h => {
+    let db = await h.mf.getD1Database('DB')
+    const profileAudit = async () => (await db.prepare("SELECT actor_id,action,value FROM oa_auth_audit WHERE action LIKE 'mallet:shop-profile.%' ORDER BY created_at").all()).results
+    const home = await h.request('/', {as: ''})
+    assert.equal(home.status, 200)
+    const html = await home.text()
+    assert.match(html, /Cascades Motor Works/)
+    assert.match(html, /Maintenance and diagnostics &lt;by appointment&gt;/)
+    assert.match(html, /href="tel:\+15035550142"/)
+    assert.match(html, /href="mailto:service@example.test"/)
+    assert.match(html, /08:00-12:00 and 13:00-17:00/)
+    assert.match(html, /America\/Los_Angeles/)
+    assert.match(html, /Sunday<\/dt><dd>Closed/)
+    assert.match(html, /Brake inspection · 45 min/)
+    assert.doesNotMatch(html, /Private technician|tech@example|owner@example|\$120/)
+    const head = await h.request('/', {as: '', method: 'HEAD'})
+    assert.equal(head.status, 200)
+    assert.equal(await head.text(), '')
+    assert.match(await (await h.request('/book', {as: ''})).text(), /No online appointments are posted/)
+    assert.equal((await h.request('/app', {as: ''})).status, 303)
+    const board = await h.request('/app')
+    assert.equal(board.status, 200)
+    assert.match(await board.text(), /Shop Board.*Shop profile/s)
+    assert.match(await (await h.request('/app/bookings')).text(), /name="location"[^>]*value="84 Juniper Lane, Portland, OR"/)
+    assert.equal(await db.prepare('SELECT count(*) AS count FROM oa_first_run').first('count'), 0)
+    assert.equal(await db.prepare("SELECT count(*) AS count FROM mallet_records WHERE kind IN ('asset','job','bookingService','appointment')").first('count'), 0)
+    assert.deepEqual(await profileAudit(), [{actor_id: 'installer', action: 'mallet:shop-profile.seeded', value: '{"revision":1}'}])
+
+    const form = (cookie, origin, revision = '1') => h.mf.dispatchFetch(h.origin + '/app/shop-profile', {
+      method: 'POST', redirect: 'manual', headers: {cookie, origin, 'content-type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({name: 'Owner-edited shop', revision, offers: 'Wheel alignment | 30', tue: 'closed'}),
+    })
+    const member = await h.person('staff@example.test')
+    assert.equal((await form('', h.origin)).status, 303)
+    assert.equal((await form(member.cookie, h.origin)).status, 403)
+    assert.equal((await form(h.owner, 'https://other.example')).status, 403)
+    assert.equal((await form(h.owner, h.origin)).status, 303)
+    assert.equal((await form(h.owner, h.origin)).status, 409)
+
+    content = {...content, name: 'Changed setup answers'}
+    await h.setClock(new Date().toISOString())
+    db = await h.mf.getD1Database('DB')
+    const after = await (await h.request('/', {as: ''})).text()
+    assert.match(after, /Owner-edited shop/)
+    assert.match(after, /Wheel alignment · 30 min/)
+    assert.doesNotMatch(after, /Changed setup answers|service@example.test|Brake inspection/)
+    assert.equal(await db.prepare('SELECT count(*) AS count FROM rer_first_run').first('count'), 2)
+    assert.deepEqual((await profileAudit()).map(row => row.action), ['mallet:shop-profile.seeded', 'mallet:shop-profile.updated'])
+  }, {entry: 'tests/first-run-worker.ts', plugins: [answers]})
+})

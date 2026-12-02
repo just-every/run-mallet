@@ -85,6 +85,8 @@ import {reportFormInput} from './ui/inspection-reports'
 import {bookingResponse,revokeBookingLink} from './booking-door'
 import {internalBookingCommands} from './bookings'
 import {bookingStaff,bookingFormInput} from './ui/bookings'
+import {readShopProfile,saveShopProfile,ShopProfileError} from './shop-profile'
+import {shopProfileForm,staffShopProfile} from './ui/shop-profile'
 import {checkInResponse,createCheckInLink} from './check-in-door'
 import {checkInVehicle,internalCheckInCommands,reviewVin,reviewedVinDecode,type VinReview} from './check-in'
 import {checkInQueuePage,checkInFormInput} from './ui/check-in'
@@ -209,9 +211,9 @@ async function body(request:Request) {
  if(!request.headers.get('content-type')?.startsWith('application/json'))throw new HttpError(415,'json_required')
  try { const input=JSON.parse(await textBody(request));if(!input||typeof input!=='object'||Array.isArray(input))throw Error();return input } catch(error) {if(error instanceof HttpError)throw error;throw new HttpError(400,'invalid_json')}
 }
-async function nativeForm(request:Request) {
+async function nativeForm(request:Request,limit?:number) {
  if(!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))throw new HttpError(415,'form_required')
- const data=new FormData();for(const [key,value] of new URLSearchParams(await textBody(request)))data.append(key,value)
+ const data=new FormData();for(const [key,value] of new URLSearchParams(await textBody(request,limit)))data.append(key,value)
  return data
 }
 async function tekmetricUpload(request:Request,contentType:string) {
@@ -414,6 +416,24 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(['/app/staff','/api/mallet/staff/state'].includes(path)){if(!actor.staff)throw new HttpError(403,'staff_grant_required');const state=await load(env.DB),view=staffState(state,actor);if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'staff_grant_required');return path==='/app/staff'?page('Staff workspace',staffPage(view,state),actor,200,{section:'data'}):url.searchParams.has('download')?new Response(JSON.stringify(view,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-staff.json"'}}):json(view)}
   if(path==='/app/settings/assistants'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Assistant settings',assistantsPage(await load(env.DB),new Set((await env.DB.prepare('SELECT grant_id FROM mallet_assistant_keys').all<{grant_id:string}>()).results.map(k=>k.grant_id))),actor,200,{section:'data'})}
   if(path==='/app/staff-access'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Staff roles & limits',await staffSettings(env.DB),actor,200,{section:'data'})}
+  if(path==='/app/shop-profile'){
+   if(actor.role!=='owner')throw new HttpError(403,'owner_required')
+   if(!['GET','HEAD','POST'].includes(request.method))throw new HttpError(405,'method_not_allowed')
+   const profile=await readShopProfile(env.DB)
+   if(!profile)throw new HttpError(404,'not_found')
+   let status=200,error=''
+   if(request.method==='POST'){
+    try{
+     if(await saveShopProfile(env.DB,actor.id,auth.authority,await nativeForm(request,65536)))return redirect('/app/shop-profile')
+     status=409;error='The profile or your session changed. Refresh before saving.'
+    }catch(cause){
+     if(!(cause instanceof ShopProfileError))throw cause
+     status=400;error=cause.message
+    }
+   }
+   const response=await page('Shop profile',shopProfileForm(profile,error),actor,status,{section:'data'})
+   return request.method==='HEAD'?new Response(null,response):response
+  }
   if(path==='/api/mallet/woocommerce'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');if(request.method!=='GET')throw new HttpError(405,'method_not_allowed');return json(await wooView(env))}
   if(['/app/audit','/api/mallet/audit'].includes(path)){
    if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')
@@ -759,7 +779,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   if(path==='/app/retention'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Retention & erasure',retentionPage(state,url.searchParams.get('customerId')??''),actor,200,{section:'data'})}
   if(path==='/api/mallet/catalogue'){if(actor.role==='member')throw new HttpError(403,'manager_required');return json(await catalogue(env,await connectorSecret(env,'pier','PIER_SESSION')))}
   if(path==='/app/calendar'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Resource calendar',calendarPage(state,(await operators(env.DB)).names,url.searchParams),actor,200,{section:'jobs'})}
-  if(path==='/app/bookings'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Online appointments',bookingStaff(state,(await operators(env.DB)).names,actor.role==='owner'),actor,200,{section:'jobs'})}
+  if(path==='/app/bookings'){
+   if(!human(actor))throw new HttpError(403,'manager_required')
+   return page('Online appointments',bookingStaff(state,(await operators(env.DB)).names,actor.role==='owner',await readShopProfile(env.DB)),actor,200,{section:'jobs'})
+  }
   const patternMatch=path.match(/^\/api\/mallet\/warranty-patterns\/([^/]+)$/)
   if(patternMatch){if(!human(actor))throw new HttpError(403,'manager_required');return json(warrantyPacket(state,patternMatch[1]))}
   if(path==='/api/mallet/state')return json({actor,...state})
@@ -781,7 +804,12 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   }
   const counts:Counts={board:waiting(state).total,jobs:rows(state,'job').filter(j=>repair(state,j).column!=='closed').length},frame=(section:Section,more={})=>({section,counts,...more})
   if(path==='/app'&&edition.registerHome)return redirect('/app/customers')
-  if(path==='/app'){const board=shopBoard(state,actor,(await operators(env.DB)).names,url.searchParams.get('ro'),boardFilter(url.searchParams));return page('Shop Board',taxNotice(state,actor)+board.body.replace('id="board"',`id="board" data-board-version="${state.version}"`).replace('class="empty-board"',`class="empty-board" data-board-version="${state.version}"`),actor,200,frame('board',{subtitle:board.subtitle,aside:board.aside,liveBoard:true}))}
+  if(path==='/app'){
+   const board=shopBoard(state,actor,(await operators(env.DB)).names,url.searchParams.get('ro'),boardFilter(url.searchParams))
+   const shop=actor.role!=='agent'?await readShopProfile(env.DB):null
+   const body=board.body.replace('id="board"',`id="board" data-board-version="${state.version}"`).replace('class="empty-board"',`class="empty-board" data-board-version="${state.version}"`)
+   return page('Shop Board',taxNotice(state,actor)+(shop?staffShopProfile(shop,actor.role):'')+body,actor,200,frame('board',{subtitle:board.subtitle,aside:board.aside,liveBoard:true}))
+  }
   if([dailyClosePagePath,dailyCloseApiPath,dailyCloseApiPath+'/snapshot'].includes(path)) {
    if(actor.role!=='owner')throw new HttpError(403,'owner_required')
    if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'owner_required')

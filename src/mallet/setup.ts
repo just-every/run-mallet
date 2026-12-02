@@ -1,15 +1,22 @@
 import {firstRunResponse as baseFirstRunResponse,needsFirstRun} from '../base/setup'
+import {admitted} from '../base/setup-state'
 import {identity,originGuard,HttpError} from './auth'
 import {execute,MalletError} from './model'
 import {e} from './ui/common'
 import {page} from './ui/shell'
 import {taxFields} from './ui/tax'
 import {edition} from './profile'
+import {readShopProfile} from './shop-profile'
 import branding from '../branding.json'
 
 /** Confirm the owner independently of the optional shop tax policy. */
 export async function firstRunResponse(request:Request,bindings:any,auth:any,options:any={}) {
- if(new URL(request.url).pathname!=='/setup')return baseFirstRunResponse(request,bindings,auth,options)
+ if(new URL(request.url).pathname!=='/setup'){
+  // The configured shop can open after native sign-in. The owner can still
+  // review their account at /setup, and pricing still requires a saved policy.
+  if(admitted(request,bindings.AUTH_ORIGIN)&&await readShopProfile(bindings.DB))return null
+  return baseFirstRunResponse(request,bindings,auth,options)
+ }
  const redirect=()=>new Response(null,{status:303,headers:{location:'/app','cache-control':'no-store'}})
  try {
   const {actor,authority}=await identity(request,bindings)
