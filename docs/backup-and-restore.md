@@ -4,6 +4,10 @@ Your workshop lives with you, so the backups are yours too. Mallet makes one fil
 
 A backup holds your workshop records: assets, jobs, estimates and their frozen approvals, authorizations, recorded work, invoices and their saved CSVs, issued fleet statements and their retained repair evidence, the original files from any move-in, and private inspection findings, original/shared photo and video bytes, provenance and resumable upload chunks. Fleet statement downloads use the restored installation’s address for repair and evidence links. It leaves out sign-in identities, sessions, agent keys and private settings: the installation you restore into has its own owner and its own keys.
 
+Set up the public shop profile on the destination separately. A workshop backup
+preserves published booking services and appointments. The public profile and
+its setup history belong to the installation and are excluded from the archive.
+
 Each saved VIN lookup travels with its vehicle, including the staff-reviewed specifications, original NHTSA vPIC response and lookup time. A lookup still awaiting review exists only in the registration form.
 
 Retail backups preserve receipts, original tender and credit references, traced stock movements, cashier drawers, counted cash and checks, and printable deposit batches. A recovered closed drawer retains the original cashier and amounts. A drawer that was open at backup time stays in the archive as history under the original cashier. The new owner opens a fresh drawer.

@@ -13,6 +13,7 @@ import {enterpriseSignInResponse} from './mallet/enterprise/sign-in-response'
 import {enterpriseProviders} from './mallet/enterprise/config'
 import {enterpriseHooks,enterpriseSessionAllowed} from './mallet/enterprise/session'
 import { businessSettings } from './mallet/business.ts'
+import { readShopProfile } from './mallet/shop-profile'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
 const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
@@ -91,7 +92,7 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
  // The shared server-rendered sign-in page: plain forms that work before any script.
  if (url.pathname === '/signin') {
   const page = await createSignInHandler(await samlSignInAuth(env,auth), {
-   defaultReturnTo: '/setup',
+   defaultReturnTo: await readShopProfile(env.DB) ? '/app' : '/setup',
   })(request)
   if (page) return fontDocumentResponse(page)
  }

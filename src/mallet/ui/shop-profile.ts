@@ -1,6 +1,6 @@
 import type { SavedShopProfile } from '../shop-profile'
 import type { Actor } from '../auth'
-import { weekdays } from '../shop-profile'
+import { formatShopOffers, weekdays } from '../shop-profile'
 import { area, box, e, field, hidden } from './common'
 
 export function shopServices(profile: SavedShopProfile) {
@@ -10,7 +10,7 @@ export function shopServices(profile: SavedShopProfile) {
 }
 
 export function shopContact(profile: SavedShopProfile) {
-  const phone = /^(.*?)(?:\s*(?:ext\.?|x)\s*(\d+))?$/i.exec(profile.phone)
+  const phone = /^(\+?[\d().\p{Zs}-]+)(?:[\p{Zs}]*(?:ext\.?|x)[\p{Zs}]*(\d+))?$/iu.exec(profile.phone)
   const digits = phone?.[1].replace(/[^\d]/g, '')
   const tel = digits ? (profile.phone.startsWith('+') ? '+' : '') + digits + (phone?.[2] ? ';ext=' + phone[2] : '') : ''
   const email = profile.email && encodeURIComponent(profile.email).replace('%40', '@')
@@ -54,10 +54,9 @@ export function shopProfileForm(profile: SavedShopProfile, error = '') {
       ${area('Introduction', 'about', profile.about, 'maxlength="500"')}
       ${field('Public phone', 'phone', 'tel', profile.phone, 'maxlength="40"')}
       ${field('Public email', 'email', 'email', profile.email, 'maxlength="254"')}
-      ${field('Address', 'address', 'text', profile.address, 'maxlength="300"')}
+      ${area('Address', 'address', profile.address, 'maxlength="300"')}
       ${field('Website', 'website', 'url', profile.website, 'maxlength="300"')}
-      ${area('Services', 'offers', profile.offers.map(({ name, minutes }) => minutes ? `${name} | ${minutes}` : name).join('\n'),
-        'aria-describedby="services-help"')}
+      ${area('Services', 'offers', formatShopOffers(profile.offers), 'aria-describedby="services-help"')}
       <p id="services-help">Enter one service per line. Add an optional duration like Brake inspection | 45.</p>
       <fieldset><legend>Posted hours</legend>
       ${field('Time zone', 'timeZone', 'text', profile.timeZone, 'maxlength="100"')}

@@ -618,7 +618,15 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    else if(command==='inspectionReport.review'){const checked=await inspectionReportInput(env.DB,actor,auth.authority,input);result=await execute(env.DB,actor as any,command,checked.input,checked.authority)}
    else if(command==='inspectionReport.approveReply')result=await approveInspectionReply(env.DB,actor,auth.authority,input)
    else if(command==='inspectionReport.send')result=await sendInspectionReport(env,actor,auth.authority,input)
-   else if(command==='booking.publish'){if(!human(actor))throw new HttpError(403,'manager_required');const active=(await operators(env.DB)).list.filter(x=>x.status==='active');if(!Array.isArray(input.windows)||input.windows.some((w:any)=>!active.some(x=>x.id===w.technicianId)))throw new HttpError(400,'active_staff_required');const technicians=[...new Set(input.windows.map((w:any)=>String(w.technicianId)))];const guard={sql:'('+auth.authority.sql+') AND '+technicians.map(()=>"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')").join(' AND '),params:[...auth.authority.params,...technicians]};result=await execute(env.DB,actor as any,command,input,guard)}
+   else if(command==='booking.publish'){
+    if(!human(actor))throw new HttpError(403,'manager_required')
+    const active=(await operators(env.DB)).list.filter(x=>x.status==='active')
+    if(!Array.isArray(input.windows)||input.windows.some((w:any)=>!active.some(x=>x.id===w.technicianId)))throw new HttpError(400,'active_staff_required')
+    const technicians=[...new Set(input.windows.map((w:any)=>String(w.technicianId)))]
+    const guard={sql:'('+auth.authority.sql+') AND '+technicians.map(()=>"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active')").join(' AND '),params:[...auth.authority.params,...technicians]}
+    const shop=await readShopProfile(env.DB)
+    result=await execute(env.DB,actor,command,{...input,profileTimeZone:shop?.timeZone||undefined},guard)
+   }
    else if(command.startsWith('woocommerce.'))result=await wooCommand(env,actor,auth.authority,command,input)
    else if(command==='connector.save')result=await saveSecret(env,actor,auth.authority,input)
    else if(command==='connector.revoke')result=await revokeSecret(env,actor,auth.authority,input)

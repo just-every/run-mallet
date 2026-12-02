@@ -382,6 +382,18 @@
       "name": "core-0128_mallet_tekmetric_sources.sql",
       "sha256": "b002df19e1feed8f9c24b65fcf731448390be06f0d14aeb7bda579304b7d7782",
       "sql": "CREATE TABLE mallet_tekmetric_sources (\n  digest TEXT PRIMARY KEY NOT NULL,\n  order_ids TEXT NOT NULL CHECK(json_valid(order_ids) AND json_type(order_ids)='array'),\n  original TEXT,\n  withdrawn_at TEXT,\n  CHECK((original IS NULL) = (withdrawn_at IS NOT NULL))\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0129_mallet_shop_profile.sql",
+      "sha256": "2befda3169a6baa1a960ca6018749adc36a453f68f4f8de33204463217d4e8ff",
+      "sql": "-- The public storefront belongs to this installation, independently of workshop backups.\nCREATE TABLE mallet_shop_profile (\n  singleton INTEGER PRIMARY KEY CHECK (singleton = 1),\n  revision INTEGER NOT NULL CHECK (revision > 0),\n  value TEXT NOT NULL CHECK (json_valid(value)),\n  change_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0130_mallet_shop_profile_audit.sql",
+      "sha256": "1ce89b967f7659f5c38d5669b84e2697a40ae20a19ec2c930ad331c0ceeb943d",
+      "sql": "-- Shop-profile audit belongs to the installation, like the profile itself.\nDROP TRIGGER mallet_auth_audit;\nCREATE TRIGGER mallet_auth_audit AFTER INSERT ON oa_auth_audit\nWHEN NEW.action NOT IN ('mallet:shop-profile.seeded', 'mallet:shop-profile.updated') BEGIN\n INSERT INTO mallet_records(kind,id,revision,value)\n VALUES('audit','auth:'||NEW.id,1,json_object('id','auth:'||NEW.id,'version',1,\n  'action','auth.'||NEW.action,'at',strftime('%Y-%m-%dT%H:%M:%fZ',NEW.created_at / 1000.0,'unixepoch'),\n  'actor',json_object('id',NEW.actor_id,'name',COALESCE((SELECT display_name FROM oa_operators WHERE id=NEW.actor_id),'Former operator'),'role',COALESCE((SELECT role FROM oa_operators WHERE id=NEW.actor_id),'system')),\n  'policy','native-auth-v1','changes',json('[]'),'evidence',json_array('auth:'||NEW.id)));\nEND;\n\n-- Remove the copies made by the old trigger. The original audit entries stay in oa_auth_audit.\nDELETE FROM mallet_records WHERE kind='audit'\n AND json_extract(value,'$.action') IN ('auth.mallet:shop-profile.seeded', 'auth.mallet:shop-profile.updated')\n AND id IN (\n  SELECT 'auth:'||id FROM oa_auth_audit\n  WHERE action IN ('mallet:shop-profile.seeded', 'mallet:shop-profile.updated')\n );\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

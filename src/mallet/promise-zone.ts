@@ -1,7 +1,7 @@
 import {rows,type State} from './model'
 export const DEFAULT_SHOP_ZONE='America/New_York'
 export const promiseZoneSettings=(s:State)=>rows(s,'promiseSettings')[0]
-export const shopTimeZone=(s:State)=>promiseZoneSettings(s)?.timeZone??DEFAULT_SHOP_ZONE
+export const shopTimeZone=(s:State,fallback=DEFAULT_SHOP_ZONE)=>promiseZoneSettings(s)?.timeZone??fallback
 export function shopCalendarDays(timeZone:string) {
  const formatter=new Intl.DateTimeFormat('en-US',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'})
  return (at:string|number)=>{

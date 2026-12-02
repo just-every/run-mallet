@@ -28,7 +28,7 @@ function text(value: unknown, label: string, limit: number): string {
   if (typeof value !== 'string' || value.trim().length > limit) {
     throw new ShopProfileError(`${label} must be text of at most ${limit} characters.`)
   }
-  return value.trim()
+  return value.trim().replace(/\r\n?/g, '\n')
 }
 
 function shopProfile(input: FirstRunContent): ShopProfile {
@@ -55,7 +55,7 @@ function shopProfile(input: FirstRunContent): ShopProfile {
     for (const [day, label] of weekdays) {
       const ranges: unknown = (input.hours as Record<string, unknown>)[day]
       if (ranges === undefined) continue
-      if (!Array.isArray(ranges) || ranges.length > 24 || ranges.some(range =>
+      if (!Array.isArray(ranges) || ranges.some(range =>
         typeof range !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-4]):[0-5]\d$/.test(range) ||
         range.slice(0, 5) >= range.slice(6))) {
         throw new ShopProfileError(`Enter ${label} hours as 08:00-17:00 or closed.`)
@@ -103,6 +103,30 @@ export async function applyShopProfile({ DB }: { DB: D1Database }, content: Firs
   ])
 }
 
+const serviceWithDuration = /^(.*)\s+\|\s+(\d+)$/
+const quotedService = /^("(?:[^"\\]|\\.)*")(?:\s+\|\s+(\d+))?$/
+
+export function formatShopOffers(offers: Offer[]): string {
+  return offers.map(({ name, minutes }) => {
+    const label = name.startsWith('"') || /[\r\n]/.test(name) || (minutes === undefined && serviceWithDuration.test(name))
+      ? JSON.stringify(name)
+      : name
+    return minutes === undefined ? label : `${label} | ${minutes}`
+  }).join('\n')
+}
+
+function parseOffer(line: string): Offer {
+  const quoted = quotedService.exec(line)
+  const timed = quoted ?? serviceWithDuration.exec(line)
+  if (!timed) return { name: line }
+  let name = timed[1]!.trim()
+  if (quoted) {
+    try { name = JSON.parse(name) }
+    catch { throw new ShopProfileError('Check the quotation marks in the service name.') }
+  }
+  return { name, ...(timed[2] === undefined ? {} : { minutes: Number(timed[2]) }) }
+}
+
 export async function saveShopProfile(db: D1Database, actorId: string, authority: Authority, form: FormData): Promise<boolean> {
   const revision = Number(form.get('revision'))
   if (!Number.isSafeInteger(revision) || revision < 1) throw new ShopProfileError('Refresh the shop profile before saving.')
@@ -110,10 +134,7 @@ export async function saveShopProfile(db: D1Database, actorId: string, authority
     const value = String(form.get(day) ?? '').trim().toLowerCase()
     return value ? [[day, value === 'closed' ? [] : value.split(',').map(range => range.trim())]] : []
   }))
-  const offers = String(form.get('offers') ?? '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
-    const match = /^(.*?)\s+\|\s+(\d+)$/.exec(line)
-    return match ? { name: match[1], minutes: Number(match[2]) } : { name: line }
-  })
+  const offers = String(form.get('offers') ?? '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(parseOffer)
   const input = Object.fromEntries(['name', 'about', 'phone', 'email', 'address', 'website', 'timeZone'].map(key => [key, form.get(key) ?? '']))
   const profile = shopProfile({ ...input, hours, offers })
   const changeId = crypto.randomUUID()

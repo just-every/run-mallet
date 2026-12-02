@@ -32,6 +32,8 @@ For a company installation, pass a private answers file inside the checkout to
 contact details, introduction, services and weekly hours to open the customer
 page at `/`. Customers can call or email the shop, or check times at `/book`.
 Only dated availability published by staff can be booked online.
+Use public company details in these answers. Mallet invoices and payments are
+in USD. Staff set repair prices separately from the services on the customer page.
 
 The owner opens the Shop Board after signing in and can edit the public details
 under **Shop profile**. Staff with booking permissions can publish availability
