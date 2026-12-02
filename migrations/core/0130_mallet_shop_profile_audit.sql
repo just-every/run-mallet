@@ -8,11 +8,3 @@ WHEN NEW.action NOT IN ('mallet:shop-profile.seeded', 'mallet:shop-profile.updat
   'actor',json_object('id',NEW.actor_id,'name',COALESCE((SELECT display_name FROM oa_operators WHERE id=NEW.actor_id),'Former operator'),'role',COALESCE((SELECT role FROM oa_operators WHERE id=NEW.actor_id),'system')),
   'policy','native-auth-v1','changes',json('[]'),'evidence',json_array('auth:'||NEW.id)));
 END;
-
--- Remove the copies made by the old trigger. The original audit entries stay in oa_auth_audit.
-DELETE FROM mallet_records WHERE kind='audit'
- AND json_extract(value,'$.action') IN ('auth.mallet:shop-profile.seeded', 'auth.mallet:shop-profile.updated')
- AND id IN (
-  SELECT 'auth:'||id FROM oa_auth_audit
-  WHERE action IN ('mallet:shop-profile.seeded', 'mallet:shop-profile.updated')
- );

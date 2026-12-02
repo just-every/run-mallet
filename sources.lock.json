@@ -832,7 +832,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "f059021c6ed0944293b993a0c82cc7e5f57af5cf505aba00d28384dcb82591b3",
+      "sha256": "16c4e9ce4a4a7c4e6c3540e911592134601c3eb37758f779acb899aca0073bc6",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1088,7 +1088,7 @@
       "executable": false
     },
     "migrations/core/0130_mallet_shop_profile_audit.sql": {
-      "sha256": "1ce89b967f7659f5c38d5669b84e2697a40ae20a19ec2c930ad331c0ceeb943d",
+      "sha256": "51a6ebd65460eb976279de4f62fe8dfbcce3e6495c14845c432f5c524a850b1b",
       "executable": false
     },
     "ONBOARDING.md": {
