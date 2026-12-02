@@ -289,6 +289,12 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
    const confirm=await page.request.post(origin+'/api/mallet/security/totp/confirm',{headers:{Origin:origin},data:{code:totpCode(secret)}})
    assert.equal(confirm.status(),200,'Confirm the authenticator on the current owner session')
   }
+  // A fresh install refuses agent work (policy_unset) until the owner answers the agent policy at /agents.
+  if(fresh){
+   assert.equal((await (await page.request.get(origin+'/agents/api/state')).json()).policy.complete,false,'AGENT: fresh install waits for the owner agent policy')
+   const policy=await page.request.put(origin+'/agents/api/policy',{headers:{Origin:origin},data:{document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',rules:[{id:'all',class:'*',do:'autonomous'}],spend:{none:true}}}})
+   assert.equal(policy.status(),200,'AGENT: owner saves the agent policy')
+  }
   const send=async(command,input,headers={},status=200)=>{
    const response=await page.request.post(origin+'/api/mallet/commands',{headers:{Origin:origin,...headers},data:{command,input}})
    assert.equal(response.status(),status,command)
