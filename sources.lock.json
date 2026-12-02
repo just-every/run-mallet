@@ -588,7 +588,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "40c5da757812ec490cd7842dcd37a61e35c6e2049a0518eb528b708793b10509",
+      "sha256": "cecafd26cf5f626bdadf6a657cfeabdb079a918135c0dfdd79e85a72730a9284",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -1104,7 +1104,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "90706c6aaf8cd877045492d9c8035fdecb3c6d2cf74900cd11921e1d8ffc9c50",
+      "sha256": "5de4b299dfc3a21fe7c5e2d3040375630874a26fd49d848895fdc771d35db973",
       "executable": false
     },
     "packaging.json": {
@@ -1112,7 +1112,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "4e23e656d1d3b8168aa28d7bc217475943f867feb7da12761b49a9863916ca7d",
+      "sha256": "dad5fa525e3108160ecdcc6a87996d906ec00e20b6e735c95923ad98168129e7",
       "executable": false
     },
     "public/app/board-live.js": {
@@ -1604,7 +1604,7 @@
       "executable": false
     },
     "src/base/deployment-health.ts": {
-      "sha256": "49f4dac80429ea7d9477b40799a6242f9af4870f3229df70d0ac1f635476b8b7",
+      "sha256": "91c415c88e78c5136f489f12b20582939187be59f7933ad7e218cd548c9e2f31",
       "executable": false
     },
     "src/base/dispatch.ts": {
@@ -2692,7 +2692,7 @@
       "executable": false
     },
     "src/mallet/shop-profile.ts": {
-      "sha256": "12031d6f61a6f169148803184fb50f583b250b078f5e01b0c4e1775efa7f67dc",
+      "sha256": "ecb3eae0265f511643a2ee9718616b06bfe0cc09f15f38a3dcda24acfaacb04a",
       "executable": false
     },
     "src/mallet/special-parts.ts": {
@@ -5804,7 +5804,7 @@
       "executable": false
     },
     "tests/profile.test.mjs": {
-      "sha256": "d767fd50689055a2647bacef804d3cbd5c7de19e2fc4ab56911f5103ef13947c",
+      "sha256": "11d0c2cfc536ceb52fbfc723d5f5a86ea9711939ee8b0e7d940c7376e5243995",
       "executable": false
     },
     "tests/profitability-browser.mjs": {
