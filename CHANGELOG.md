@@ -2,7 +2,8 @@
 
 ## 0.1.3 — 2026-12-04
 
-- Update to Run Edit Run 0.2.190 and refresh the shared agent door and Business settings. The forward migrations add replay expiry, policy retirement, and Business roster suppression storage.
+- Update to Run Edit Run 0.2.191 and refresh the shared agent door and Business settings. The forward migrations add replay expiry, policy retirement, and Business roster suppression storage.
+- Use the shared owner-mail proof in deployment smoke to check the configured sender's acceptance receipt. Explicit mail-off settings skip the delivery check.
 - Set up a named workshop with optional public content for its introduction, services and hours.
 - Use the scoped agent door to read workshop records and prepare drafts for human review.
 - Use the shared Base instructions to adapt the seed and take updates. Rehearse the pending migrations listed in `RELEASE.json` on restored data.

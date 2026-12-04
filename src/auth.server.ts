@@ -1,10 +1,11 @@
+import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
 import { rejectedResponse } from './base/rejected-response'
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
 import { firstRunResponse } from './mallet/setup'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig } from './modules/operator-auth/index.mjs'
-import { operatorAuthMail } from './mail.server.mjs'
+import { operatorAuthMail, operatorMail } from './mail.server.mjs'
 import { authGate } from './mallet/strong-auth/base-gate'
 import { confirmFreshSignIn } from './mallet/strong-auth/sign-in-proof'
 import branding from './branding.json'
@@ -33,6 +34,7 @@ export interface Bindings {
  ASSETS?: Fetcher
  RER_DEPLOY_SOURCE?: string
  RER_DEPLOY_FINGERPRINT?: string
+ RER_DEPLOY_VERSION?: string
  RER_VERSION?: { id: string }
  MALLET_ENTERPRISE_SAML?: string
  MALLET_ENTERPRISE_OIDC?: string
@@ -68,6 +70,10 @@ export interface Bindings {
 
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env
 export const authConfig = (env: Bindings): AuthConfig => ({ dependencies: true, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, INSTALLATION_KEY: env.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: env.INSTALLATION_KEY_PREVIOUS, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_FROM, branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href } })
+const ownerMailProof = createOwnerMailProofHandler((env: Bindings) => ({
+ db: env.DB, config: authConfig(env), mailSender: operatorMail(env), mailProofDeployment: env,
+}))
+
 export async function operatorAuth(env: Bindings) {
  const auth=createOperatorAuth({ db: env.DB, config: {...authConfig(env),providers:await enterpriseProviders(env),OIDC_TRANSACTION_SECRET:env.OIDC_TRANSACTION_SECRET}, hooks:enterpriseHooks(env), mailSender: operatorAuthMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '', businessSettings: await businessSettings(env) })
  return {...auth,rejectedEnterpriseSession:async(request:Request)=>{const session=await auth.getSession(request);return !!session&&!await enterpriseSessionAllowed(env,session)},getSession:async(request:Request)=>{const session=await auth.getSession(request);return session&&await enterpriseSessionAllowed(env,session)?session:null}}
@@ -108,6 +114,8 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
 }
 
 export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
+ const proof = await ownerMailProof(request, runtimeBindings(original))
+ if (proof) return proof
  const response = await handleAuthResponse(request, original)
  if(response)await confirmFreshSignIn(request,original,response)
  return response ? rejectedResponse(request, await enterpriseSignInResponse(request,response,async req=>(await operatorAuth(runtimeBindings(original))).getSession(req))) : null

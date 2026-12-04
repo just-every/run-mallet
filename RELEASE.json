@@ -1,7 +1,7 @@
 {
   "version": "0.1.3",
   "previousVersion": "0.1.2",
-  "publicReleaseNotes": "Mallet uses Run Edit Run 0.2.190 and the current shared agent door. Set up a named workshop with an optional public introduction, services and hours. Approved agents can read repair records and prepare work for human review. Base instructions cover setup, adaptation and taking updates.",
+  "publicReleaseNotes": "Mallet uses Run Edit Run 0.2.191 and the current shared agent door. Set up a named workshop with an optional public introduction, services and hours. Approved agents can read repair records and prepare work for human review. Deployment smoke checks owner-mail sender acceptance when mail is enabled. Base instructions cover setup, adaptation and taking updates.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",

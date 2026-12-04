@@ -588,11 +588,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "13d40fe5623d24da0a50b0e3f88917de1af6267960a0d1e20383a0b2f4ae161a",
+      "sha256": "f9ebf0bdb2d4f45b8182320785bfa35026c6bd21b0abf83b6978048cfc04202b",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9269acaf5640f87ad8834ee3e814674104914266c837b915c29b8890b481ce85",
+      "sha256": "d8c3584725cbd9908f8dfd3e9e00140816ad1595c44db1e5b435f1a675b7bb2e",
       "executable": false
     },
     "CONTRACT.md": {
@@ -1112,7 +1112,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "75f04c57d81863805c1beb4d66608bae98795bf6c1a6a70bda6bb53705a4513a",
+      "sha256": "ae940223a112a248d3646e6398d4b261fa5f4baa601f5f5a6ae5a8a872cf5c22",
       "executable": false
     },
     "packaging.json": {
@@ -1120,7 +1120,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "2e42dc2a8b6b2aaecf34e6f7ca480d3fe8d5d2ec6fac380a211009e25ad7908f",
+      "sha256": "f89c857e8897c48b984a9244ab8532dba8b76d2fb5899a6a993a226064333b82",
       "executable": false
     },
     "public/app/board-live.js": {
@@ -1360,7 +1360,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e8d75d150b6f7424e15bf4654676a1e0735812d44558d23facb09a51bb88c51b",
+      "sha256": "de930ef21dd04775443fbd998fb619ffe1601e55bb83f9cbedcd4cd02ef65955",
       "executable": false
     },
     "rer-project.json": {
@@ -1588,7 +1588,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "f94f0e44c56626443b9c84b1d479f3ef281a13f0845c2731d585690b0c0882f2",
+      "sha256": "894df038c46b06992b336df461e06161fac5cf2cdd46a661767c71f554e00cad",
       "executable": false
     },
     "src/base/contract-docs.mjs": {
