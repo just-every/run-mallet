@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — 2026-12-04
+
+- Set up a named workshop with optional public content for its introduction, services and hours.
+- Use the scoped agent door to read workshop records and prepare drafts for human review.
+- Use the shared Base instructions to adapt the seed and take updates. Rehearse the pending migrations listed in `RELEASE.json` on restored data.
+
 ## 0.1.2 — 2026-12-01
 
 - The published-install journey checks that a fresh shop opens with no records and its sales tax policy pending, then saves the policy in Shop tax. Owner setup and the app are unchanged.

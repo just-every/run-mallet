@@ -1,6 +1,6 @@
 
 
-Technical source details retained from the contract at `0ccbe75470bbcc0298a3d88dae1ec4c6515df022`. The live contract governs scope; RULINGS.md governs changed decisions. These parameters describe the retained technical requirements, not a claim of completion.
+Technical source details retained from the contract at `0ccbe75470bbcc0298a3d88dae1ec4c6515df022`. The live contract governs scope and adoption decisions. The earlier decision records are in the [rulings archive](https://github.com/just-every/run-mallet/blob/d7e5df61c334a4a4ecc5ffacd7c507823855d86c/RULINGS.md). These parameters describe retained technical requirements.
 
 ## INTAKE-004
 

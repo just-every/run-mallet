@@ -584,7 +584,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "94ccfd1054ce5b9221ba805afff3f22e7ff623cecf48d4c36bd65c05d395d1d4",
+      "sha256": "e3041b9486788ee5bedb899623047c64c17c14e18cedd394b8510b26d49ca5fd",
       "executable": false
     },
     "base-copies.json": {
@@ -592,7 +592,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "ec11259434cbad341ae364bd28a02832cbcac3543c48b225f7a4a596db8bdec6",
+      "sha256": "e22b3ac565d1110f269b714ae985ceb032623167bdb0651a29ee99a32a24b640",
       "executable": false
     },
     "CONTRACT.md": {
@@ -648,11 +648,11 @@
       "executable": false
     },
     "docs/contract-mechanisms.md": {
-      "sha256": "d3709f9aa5da3b9eea70528e1bf5ccd521b82641f2d9cfb5839a57788b03c0a7",
+      "sha256": "3fd8ffc7fe51ad1360391da8939770ab9c51b315ae2ffb7983302db1cbd372a3",
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
-      "sha256": "417d86296e8e1746f0af2e94889c5abd4728e2a62563b296f933fed1ca136802",
+      "sha256": "2df4643f36abdb66cb250b4a689bb49cf3151619ada5120c014df32786904838",
       "executable": false
     },
     "docs/contract/DONE-AUDIT.md": {
@@ -748,7 +748,7 @@
       "executable": false
     },
     "docs/shop-api.md": {
-      "sha256": "fc7d4ae00811b1d77c1324f7ce43c6cc60c66cc725564d211073984cbbcdcfbf",
+      "sha256": "1dbd82a76d23d86ea3f501806ab06f80ebf1118abe3df177747aec25570b1231",
       "executable": false
     },
     "docs/site.json": {
@@ -1104,7 +1104,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5de4b299dfc3a21fe7c5e2d3040375630874a26fd49d848895fdc771d35db973",
+      "sha256": "dc75a23141c59f6b754171406146e7c9d57ce920e92a59de3fa5f5c8bbb47475",
       "executable": false
     },
     "packaging.json": {
@@ -1352,7 +1352,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "35087c5127fcbe300702f0efc8d51ff470009efbbb720352a83cd754eefb4b57",
+      "sha256": "b01db9b140941951f98e74b6b9ea9910940ebfea5728b34a4bb0196d48cb1bce",
       "executable": false
     },
     "rer-project.json": {
@@ -1361,10 +1361,6 @@
     },
     "rer-setup.json": {
       "sha256": "fb583dc38e00edf0699663542bb3b000466117f16662a1f0f83e8113ceca9d09",
-      "executable": false
-    },
-    "RULINGS.md": {
-      "sha256": "ed59d9a185181fa50ec36d748ebece62def6742832d8eed560709be3169bb1a2",
       "executable": false
     },
     "RUN-LOCALLY.md": {
@@ -6441,10 +6437,6 @@
     },
     "verification.json": {
       "sha256": "692a619b09a34b118f8029e2ee4a4b50e59bb6b852432ce3ddbfecd65d15ce49",
-      "executable": false
-    },
-    "VERIFY-WORKFLOW.md": {
-      "sha256": "818f014b484f3f19c7271d24bdb8f8aa3d6b9e535e282b69728f197beba59df7",
       "executable": false
     },
     "vite.config.ts": {

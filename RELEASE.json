@@ -1,7 +1,7 @@
 {
-  "version": "0.1.2",
-  "previousVersion": "0.1.1",
-  "publicReleaseNotes": "A freshly installed shop is checked to open empty, with its sales tax policy pending until the owner saves it in Shop tax. Includes the current Run Edit Run CLI (0.2.161); no change to the app or its data.",
+  "version": "0.1.3",
+  "previousVersion": "0.1.2",
+  "publicReleaseNotes": "Set up a named workshop with an optional public introduction, services and hours. The included agent door lets approved agents read repair records and prepare work for human review. Base instructions cover setup, adaptation and taking updates.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",
@@ -60,8 +60,14 @@
     "migrations/core/0122_mallet_business_people.sql",
     "migrations/core/0123_woocommerce.sql",
     "migrations/core/0124_mallet_agent_door_relay.sql",
-    "migrations/core/0125_mallet_declined_mileage_links.sql"
+    "migrations/core/0125_mallet_customer_import_revisions.sql",
+    "migrations/core/0125_mallet_declined_mileage_links.sql",
+    "migrations/core/0126_mallet_agent_sourcing.sql",
+    "migrations/core/0127_mallet_tekmetric_history.sql",
+    "migrations/core/0128_mallet_tekmetric_sources.sql",
+    "migrations/core/0129_mallet_shop_profile.sql",
+    "migrations/core/0130_mallet_shop_profile_audit.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Install with the pinned toolchain and apply all declared migrations on a fresh database. Preserve existing resource identities and migration bytes. For deployments with MAIL_PROVIDER=none, use rer signin."
+  "agentUpdateInstructions": "Use the pinned toolchain. Keep existing resource identities and applied migration bytes. Rehearse the pending migrations on restored data before updating an existing shop. For deployments with MAIL_PROVIDER=none, use rer signin."
 }

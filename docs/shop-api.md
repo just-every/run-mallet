@@ -34,8 +34,8 @@ Conservative interim policy: only a fresh-confirmed current owner may issue or
 revoke these installation-local clients. Administrators, delegated operators,
 legacy preparation keys and clients cannot manage them. No financial-read or
 decision capability exists in this slice. CT approved this interim floor with
-riders on 27 October 2026; API-001 remains PARTIAL. See RULINGS.md and the
-authority ruling in CONTRACT.md. Owner-only management is an interim limit:
+riders on 27 October 2026; API-001 remains PARTIAL. See the [API-001 authority ruling](../CONTRACT.md#api-001--documented-shop-api).
+Owner-only management is an interim limit:
 audited, revocable staff delegation, bounded renewal or rotation, usable stock
 and order reads, and separately scoped receiving, allocation and fulfilment
 writes remain required. Future money reads and decisions need separate explicit
