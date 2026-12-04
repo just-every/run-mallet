@@ -548,7 +548,7 @@
       },
       "acknowledged": {
         "scripts/verify-app.mjs": {
-          "sha256": "9c5369e6dc75cd0ffa8cb1fe109ca678a806293e64f0ef1f4c7725586769e42b",
+          "sha256": "1236d83ca2b486cec4bdb259d1b4a1c24c3efb7a20d01009c56735e0c14963be",
           "mode": "100644"
         }
       }
@@ -984,6 +984,7 @@
         "src/modules/agent-door/tests/runtime.mjs": "a92d41d6b8d5f3255098fedc4fbc964c68cfcedf83f549e9d5f4e5af1b64d946",
         "src/modules/agent-door/tests/schema-upgrade.test.ts": "0f7813cc22870dbd49e636b1f5c657ca3546426178721b81099a4080bd809399",
         "src/modules/agent-door/tests/seed.ts": "7d9e5260d7025d8de130be4738b523989dd533c1b77d9ed5805670c5cdde6960",
+        "src/modules/agent-door/tests/sponsor-tools.ts": "53cb783d2fed4474fe913586225e1ff0c1560c49937d367c7c62f31e4e9eda90",
         "src/modules/agent-door/transport.ts": "fbbda7f1f48d3fd6f3d50254481540348353bfa476e8e6863bcd05aa7b898c23",
         "src/modules/agent-door/types.ts": "afc04d042cf0f2b9ce7d6109be50def9c83ddf17666d806f60ee70b548775a83",
         "src/modules/agent-door/wire.ts": "3f708ef30806e3c6f6115f2be8421ca5add1b8ff7b1690b99a073e268998ba37"
@@ -1087,6 +1088,7 @@
         "src/modules/agent-door/tests/runtime.mjs": "100644",
         "src/modules/agent-door/tests/schema-upgrade.test.ts": "100644",
         "src/modules/agent-door/tests/seed.ts": "100644",
+        "src/modules/agent-door/tests/sponsor-tools.ts": "100644",
         "src/modules/agent-door/transport.ts": "100644",
         "src/modules/agent-door/types.ts": "100644",
         "src/modules/agent-door/wire.ts": "100644"
@@ -1220,7 +1222,7 @@
       },
       "acknowledged": {
         "src/modules/agent-door/tests/door.test.ts": {
-          "sha256": "7334feadc5211007b753d8e5c010426301587a3e39f9bc1be732c79ab52b1e9d",
+          "sha256": "1c1ca79a21bf8ed982c91e87c01f81c299504a129ae8bdc89621e34308914827",
           "mode": "100644"
         },
         "src/modules/agent-door/tests/identity.test.ts": {
@@ -5463,29 +5465,14 @@
       "modes": {
         "src/server.dev.ts": "100644"
       }
-    },
-    {
-      "path": "VERIFY-WORKFLOW.md",
-      "originPath": "export/VERIFY-WORKFLOW.md",
-      "revision": "4280971d7c0295b8a88c3e1179048efcbbe14f30",
-      "files": {
-        "VERIFY-WORKFLOW.md": "97d25a60dabe02ab4c30efbe226c8967b8fbac25b39f61467c2ef5a26186261d"
-      },
-      "modes": {
-        "VERIFY-WORKFLOW.md": "100644"
-      },
-      "adapted": {
-        "VERIFY-WORKFLOW.md": "4280971d7c0295b8a88c3e1179048efcbbe14f30"
-      },
-      "acknowledged": {
-        "VERIFY-WORKFLOW.md": {
-          "sha256": "8a892d0c448cd84fd52e3d3394a3fd5d664b223a808cc9825c2c31e806e46c53",
-          "mode": "100644"
-        }
-      }
     }
   ],
   "ignore": [
-    "migrations/core/0132_mallet_business_retired.sql"
+    "migrations/core/0120_mallet_agent_door.sql",
+    "migrations/core/0121_mallet_business_settings.sql",
+    "migrations/core/0122_mallet_business_people.sql",
+    "migrations/core/0132_mallet_business_retired.sql",
+    "src/modules/agent-door/tests/execution.test.ts",
+    "src/modules/agent-door/tests/fixtures/0043_agent_door_relay_privacy.sql"
   ]
 }

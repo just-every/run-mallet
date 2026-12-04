@@ -588,7 +588,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "94823562e2e9f95ec82bff190132ff72b4d36b4bcba19953218523c26ab39a65",
+      "sha256": "13d40fe5623d24da0a50b0e3f88917de1af6267960a0d1e20383a0b2f4ae161a",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -3584,7 +3584,7 @@
       "executable": false
     },
     "src/modules/agent-door/tests/door.test.ts": {
-      "sha256": "7334feadc5211007b753d8e5c010426301587a3e39f9bc1be732c79ab52b1e9d",
+      "sha256": "1c1ca79a21bf8ed982c91e87c01f81c299504a129ae8bdc89621e34308914827",
       "executable": false
     },
     "src/modules/agent-door/tests/execution.test.ts": {
@@ -5960,7 +5960,7 @@
       "executable": false
     },
     "tests/runtime.mjs": {
-      "sha256": "4572fe9a06bab6e983a02fec4f579a85ba4b4b3a203d9d0374862881ace07157",
+      "sha256": "2b20cbec2af7fda8b9badba1435ca10ce89e53d1a47889685641dfa1cd6210c9",
       "executable": false
     },
     "tests/sales-report.test.mjs": {
