@@ -1704,7 +1704,7 @@
       "executable": false
     },
     "src/first-run.json": {
-      "sha256": "957f3f70d5cd3fd6fb8237bf9867c95c15cb57532f276d7b4c79bcd7bc73132d",
+      "sha256": "cda1c4ae8ace5bf8683ec6eb42a99c4141f8678db153d3eff8074e64068c6076",
       "executable": false
     },
     "src/foundation/runtime/icon-head.ts": {
@@ -5800,7 +5800,7 @@
       "executable": false
     },
     "tests/profile.test.mjs": {
-      "sha256": "11d0c2cfc536ceb52fbfc723d5f5a86ea9711939ee8b0e7d940c7376e5243995",
+      "sha256": "50556b8923f3f14cfd25ea78fade54e0dd45f1c25c4c10a5862df33526438891",
       "executable": false
     },
     "tests/profitability-browser.mjs": {

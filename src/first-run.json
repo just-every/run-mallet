@@ -1,8 +1,8 @@
 {
   "opens": "the public shop page at / and the signed-in Shop Board at /app",
   "takes": {
-    "about": { "label": "shop introduction" },
-    "offers": { "label": "shop services" },
-    "hours": { "label": "posted shop hours" }
+    "about": { "label": "shop introduction", "optional": true },
+    "offers": { "label": "shop services", "optional": true },
+    "hours": { "label": "posted shop hours", "optional": true }
   }
 }

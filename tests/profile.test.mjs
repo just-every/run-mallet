@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
+import {seedDefaults} from '@runeditrun/rer/internal/cli/seed-defaults.mjs'
 import {archive, restore, run} from './harness.mjs'
 import {bookingPost, bookingService, holdFields} from './support/booking-journey.mjs'
 
@@ -213,7 +214,12 @@ test('company setup opens Mallet with an editable public profile and leaves book
   }, companyProfile(() => content))
 })
 
-test('a company owner signing in from the standard sign-in page opens the Shop Board', () => run(async h => {
+test('a shop without first content passes deploy preflight and the owner can open the Shop Board', () => run(async h => {
+  const root = fileURLToPath(new URL('../', import.meta.url))
+  const manifest = JSON.parse(await readFile(new URL('../rer-setup.json', import.meta.url), 'utf8'))
+  const unmetSetup = await seedDefaults(root, manifest, {APP_NAME: 'Cascades Motor Works'})
+  assert.deepEqual(unmetSetup, [], 'deploy preflight accepts an existing shop without first content')
+
   const signIn = await h.request('/signin', {as: ''})
   assert.equal(signIn.status, 200)
   const returnTo = (await signIn.text()).match(/name="returnTo" value="([^"]+)"/)?.[1]
