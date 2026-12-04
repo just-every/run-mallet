@@ -1,7 +1,7 @@
 {
   "version": "0.1.3",
   "previousVersion": "0.1.2",
-  "publicReleaseNotes": "Set up a named workshop with an optional public introduction, services and hours. The included agent door lets approved agents read repair records and prepare work for human review. Base instructions cover setup, adaptation and taking updates.",
+  "publicReleaseNotes": "Mallet uses Run Edit Run 0.2.190 and the current shared agent door. Set up a named workshop with an optional public introduction, services and hours. Approved agents can read repair records and prepare work for human review. Base instructions cover setup, adaptation and taking updates.",
   "migrations": [
     "migrations/core/0001_owner.sql",
     "migrations/core/0002_outbox.sql",
@@ -66,7 +66,9 @@
     "migrations/core/0127_mallet_tekmetric_history.sql",
     "migrations/core/0128_mallet_tekmetric_sources.sql",
     "migrations/core/0129_mallet_shop_profile.sql",
-    "migrations/core/0130_mallet_shop_profile_audit.sql"
+    "migrations/core/0130_mallet_shop_profile_audit.sql",
+    "migrations/core/0131_mallet_agent_replay_custody.sql",
+    "migrations/core/0132_mallet_business_retired.sql"
   ],
   "breaking": false,
   "agentUpdateInstructions": "Use the pinned toolchain. Keep existing resource identities and applied migration bytes. Rehearse the pending migrations on restored data before updating an existing shop. For deployments with MAIL_PROVIDER=none, use rer signin."

@@ -394,6 +394,18 @@
       "name": "core-0130_mallet_shop_profile_audit.sql",
       "sha256": "51a6ebd65460eb976279de4f62fe8dfbcce3e6495c14845c432f5c524a850b1b",
       "sql": "-- Shop-profile audit belongs to the installation, like the profile itself.\nDROP TRIGGER mallet_auth_audit;\nCREATE TRIGGER mallet_auth_audit AFTER INSERT ON oa_auth_audit\nWHEN NEW.action NOT IN ('mallet:shop-profile.seeded', 'mallet:shop-profile.updated') BEGIN\n INSERT INTO mallet_records(kind,id,revision,value)\n VALUES('audit','auth:'||NEW.id,1,json_object('id','auth:'||NEW.id,'version',1,\n  'action','auth.'||NEW.action,'at',strftime('%Y-%m-%dT%H:%M:%fZ',NEW.created_at / 1000.0,'unixepoch'),\n  'actor',json_object('id',NEW.actor_id,'name',COALESCE((SELECT display_name FROM oa_operators WHERE id=NEW.actor_id),'Former operator'),'role',COALESCE((SELECT role FROM oa_operators WHERE id=NEW.actor_id),'system')),\n  'policy','native-auth-v1','changes',json('[]'),'evidence',json_array('auth:'||NEW.id)));\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0131_mallet_agent_replay_custody.sql",
+      "sha256": "ebaa91c1a89cd5a5737ca6ca8e6ab5bb0a5a12b0a4d684e13e1694ce388902f1",
+      "sql": "ALTER TABLE agent_door_agents ADD COLUMN tombstone TEXT;\nALTER TABLE agent_door_calls ADD COLUMN expires_at INTEGER;\n\n-- Legacy terminal calls age from their original admission.\nUPDATE agent_door_calls SET expires_at=created_at + 30*24*60*60*1000\nWHERE state NOT IN ('running','pending') AND expires_at IS NULL;\n\nCREATE INDEX agent_door_calls_expiry ON agent_door_calls(expires_at);\n-- Installation-private replay custody, never included in an archive or export.\n-- The call's fixed replay horizon bounds the alias; deletion is atomic below.\nCREATE TABLE IF NOT EXISTS agent_door_replay_aliases (\n  agent TEXT NOT NULL, alias TEXT NOT NULL, call_id TEXT NOT NULL, tombstone TEXT NOT NULL,\n  PRIMARY KEY(agent,alias)\n);\n\nCREATE TRIGGER IF NOT EXISTS agent_door_delete_replay_aliases AFTER DELETE ON agent_door_calls\nBEGIN\n  DELETE FROM agent_door_replay_aliases WHERE agent=OLD.agent AND call_id=OLD.decision_id;\nEND;\nCREATE INDEX IF NOT EXISTS agent_door_replay_aliases_call ON agent_door_replay_aliases(agent,call_id);\n\nCREATE TABLE agent_door_retired_refs (digest TEXT PRIMARY KEY, marker TEXT NOT NULL);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0132_mallet_business_retired.sql",
+      "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

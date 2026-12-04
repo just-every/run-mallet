@@ -16,7 +16,8 @@ test('Business subjects, sponsor approvals and Business refs retain their people
   const x = (await r.db.prepare("SELECT operator_id FROM bs_team WHERE business_id='synthetic-base-a'").first()).operator_id
   const b = (await r.db.prepare("SELECT operator_id FROM bs_team WHERE business_id='synthetic-base-b'").first()).operator_id
   await r.adopt()
-  const token = await r.token({sub:'synthetic-base-a',email,act:{sub:'synthetic-base-agent-a',name:'Synthetic Agent A'}})
+  const issue = (address: string) => r.token({sub:'synthetic-base-a',email:address,act:{sub:'synthetic-base-agent-a',name:'Synthetic Agent A'}})
+  let token = await issue(email)
   const tool = (name: string, args: any) => r.tool(name,args,{token})
   const write = (value: string) => ({id:'synthetic-base-record',value,idempotency_key:crypto.randomUUID()})
   assert.equal((await tool('records.write',write('synthetic-base-1'))).result.isError,false)
@@ -37,6 +38,8 @@ test('Business subjects, sponsor approvals and Business refs retain their people
   const execution = (await r.person('/agents/api/audit')).body.rows.find((row: any) => row.decision_id === held.result._meta['com.runeditrun/decision'].id)
   assert.equal(execution.sponsor.id,x); assert.notEqual(execution.sponsor.id,b); assert.deepEqual(execution.approval.by,[x])
   await r.adopt()
+  assert.equal((await tool('records.list',{})).status,401, 'the old email claim no longer authenticates')
+  token = await issue('synthetic-base-x-new@example.com')
   assert.equal((await tool('records.write',write('synthetic-base-2'))).result.isError,false)
   const embedded = createAgentDoor({seed:'synthetic',name:'Synthetic',specialist:'operations',db:r.db,origin:r.c.origin,trust:{issuer:r.c.signer.issuer,installationId:r.c.signer.installationId,appOrigin:r.c.origin,publicKeys:{[r.c.signer.kid]:await crypto.subtle.exportKey('jwk',r.c.ring.publicKey)}},people:operatorAuthPeople({db:r.db,session:async()=>null}),tools:[{
    name:'synthetic.person.read',title:'Read sponsor',description:'Read the current native sponsor.',scope:'records:read',readOnly:true,inputSchema:{type:'object',additionalProperties:false},outputSchema:{type:'object'},classes:['standard'],clauses:['BASE-AGENT-005'],classify:()=>[{class:'standard',facts:{measure:1}}],run:async(_args,ctx)=>({result:{id:ctx.person.id,email:ctx.person.email}}),
