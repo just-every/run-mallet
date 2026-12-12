@@ -50,10 +50,11 @@ export async function workshop(ready, previous) {
   } else {
    const client = await page.request.get(origin+'/@vite/client')
    assert.ok(client.ok() && client.headers()['content-type']?.includes('javascript'),'The development server serves its Vite HMR client')
-   assert.equal(state.records.asset.length,0)
+   assert.equal(Object.hasOwn(state.records,'asset'),false,'A fresh shop has no vehicle records')
    await shop.command('tax.configure',{ratePercent:7.5,partsTaxable:true,laborTaxable:false})
    const asset = await shop.command('asset.create',{customerName:'Juniper Cycles',customerEmail:'workshop@example.test',label:'Blue cargo bike',identifier:'CARGO-291'})
    const {records} = await shop.state()
+   assert.equal(records.asset.length,1)
    assert.equal(records.asset[0].id,asset.id)
    assert.equal(records.taxSettings[0].ratePercent,7.5)
    console.log('Development Open reached the signed-in Shop Board at 1440 and 390. Saved tax settings and vehicle.')

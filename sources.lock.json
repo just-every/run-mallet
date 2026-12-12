@@ -6284,7 +6284,7 @@
       "executable": false
     },
     "tests/support/installed-workshop.mjs": {
-      "sha256": "d854c0e1f53442e0d9dc37b537b9ce41d7b36ed14c811dd6cbe79c98c88b2b2d",
+      "sha256": "ba83912406249da94c6c3c647e54fa3b94891dea96b0a6cf977c774add601235",
       "executable": false
     },
     "tests/support/intake-forms-journey.mjs": {
