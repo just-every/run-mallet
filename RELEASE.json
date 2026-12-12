@@ -1,7 +1,7 @@
 {
-  "version": "0.1.3",
+  "version": "0.1.4",
   "previousVersion": "0.1.2",
-  "publicReleaseNotes": "Business can verify the active Mallet owner and revoke one agent access token. This update includes shop profiles and hours, running bay clocks, import recovery, weekly shop reports, inspection signing, retail checkout and fleet billing. Uses rer 0.2.245.",
+  "publicReleaseNotes": "Business can verify the active Mallet owner and revoke one agent access token. This update includes shop profiles and hours, running bay clocks, import recovery, weekly shop reports, inspection signing, retail checkout and fleet billing. The installed workshop checks that the owner can block and allow dispatch preparation. Uses rer 0.2.245.",
   "migrations": [
     "migrations/core/0125_mallet_customer_import_revisions.sql",
     "migrations/core/0125_mallet_declined_mileage_links.sql",

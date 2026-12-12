@@ -1,10 +1,16 @@
 # Changelog
 
-## 0.1.3 — 2026-12-12
+## 0.1.4 — 2026-12-12
 
 Business can verify the active Mallet owner and revoke one agent access token. This update includes shop profiles and hours, running bay clocks, import recovery, weekly shop reports, inspection signing, retail checkout and fleet billing.
 
+The published installation check now verifies that the owner can block dispatch preparation, allow a proposal and approve it separately.
+
 Use rer 0.2.245 and apply the nine new migrations in order. Installer issuance stays disabled. Preserve shop settings and unexpired access denials during recovery.
+
+## 0.1.3 — 2026-12-12
+
+Unreleased. The published installation check expected a new workshop to have no local agent policy.
 
 ## 0.1.2 — 2026-12-01
 

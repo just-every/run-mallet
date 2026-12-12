@@ -289,10 +289,6 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
    const confirm=await page.request.post(origin+'/api/mallet/security/totp/confirm',{headers:{Origin:origin},data:{code:totpCode(secret)}})
    assert.equal(confirm.status(),200,'Confirm the authenticator on the current owner session')
   }
-  // A fresh install refuses agent work (policy_unset) until the owner answers the agent policy; the dispatch step below sets it.
-  if(fresh){
-   assert.equal((await (await page.request.get(origin+'/agents/api/state')).json()).policy.complete,false,'AGENT: fresh install waits for the owner agent policy')
-  }
   const send=async(command,input,headers={},status=200)=>{
    const response=await page.request.post(origin+'/api/mallet/commands',{headers:{Origin:origin,...headers},data:{command,input}})
    assert.equal(response.status(),status,command)
@@ -303,13 +299,26 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   const dispatch={jobId:followup.id,version:followup.version,bayId:'Bay 3',technicianId:'Jordan Lee',startAt:'2026-11-03T09:00:00-05:00',endAt:'2026-11-03T10:00:00-05:00',reason:'Use the alignment stand after the wheel arrives'}
   const bearer={Authorization:'Bearer '+preparation.token}
   if(fresh) {
+   stage='verify local dispatch policy'
+   const {policy}=await (await page.request.get(origin+'/agents/api/state')).json()
+   assert.equal(policy.source,'local')
+   assert.equal(policy.complete,true)
+   const setPolicy=async rules=>{
+    const response=await page.request.put(origin+'/agents/api/policy',{headers:{Origin:origin},data:{document:{
+     schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',spend:{none:true},rules,
+    }}})
+    assert.equal(response.status(),200)
+    assert.equal((await response.json()).complete,true)
+   }
+   const block={id:'default',class:'*',do:'blocked'}
+   await setPolicy([block])
    const refused=await send('dispatch.prepare',dispatch,bearer,403)
-   assert.equal(refused.code,'policy_unset','Preparation waits for the owner to set an agent policy')
-   const policy=await page.request.put(origin+'/agents/api/policy',{headers:{Origin:origin},data:{document:{
-    schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',spend:{none:true},
-    rules:[{id:'default',class:'*',do:'blocked'},{id:'mallet-preparation',class:'standard',seed:'mallet',do:'autonomous'}],
-   }}})
-   assert.equal(policy.status(),200,'The owner can enable standard Mallet preparation')
+   assert.equal(refused.code,'policy_blocked')
+   const {records}=await (await page.request.get(origin+'/api/mallet/state')).json()
+   assert.deepEqual(records.proposal,state.records.proposal)
+   assert.deepEqual(records.job.find(job=>job.id===followup.id),followup)
+   await setPolicy([block,{id:'mallet-preparation',class:'standard',seed:'mallet',do:'autonomous'}])
+   stage='15-dispatch-proposed'
   }
   await send('dispatch.prepare',dispatch,bearer)
   await page.goto(origin+'/app/jobs/'+followup.id);await shot('15-dispatch-proposed')
