@@ -38,7 +38,7 @@
       },
       "acknowledged": {
         ".github/workflows/verify.yml": {
-          "sha256": "b2d645d0c05aa88987baf84782f79e7f5d92db41de72e9307eb4e6e22883d203",
+          "sha256": "4b4b83bb55a873ffd539b03acd45897eec4bafd0f549c96761f3d7ee92b2a60b",
           "mode": "100644"
         }
       }
@@ -548,7 +548,7 @@
       },
       "acknowledged": {
         "scripts/verify-app.mjs": {
-          "sha256": "1236d83ca2b486cec4bdb259d1b4a1c24c3efb7a20d01009c56735e0c14963be",
+          "sha256": "3de1131fc98f037b5ddaa042bbebe4a5aeeb04ee910a853b0d98c9bc220bbbff",
           "mode": "100644"
         }
       }
