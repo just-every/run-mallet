@@ -1,6 +1,6 @@
+import { withDemo } from './modules/demo/index.mjs'
 import {runMalletScheduled} from './mallet/scheduled'
 import {salesReportResponse} from './mallet/sales-report-door'
-import { withDemo } from './modules/demo/index.mjs'
 import { withFirstRun, type FirstRunContent } from '@runeditrun/rer/modules/first-run'
 import firstRun from './first-run.json'
 import { applyShopProfile } from './mallet/shop-profile'

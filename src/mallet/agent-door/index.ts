@@ -10,9 +10,10 @@ import { originGuard, HttpError } from '../auth'
 
 function trust(env: Bindings): Trust | null {
   const issuer = env.RER_OWNER_CLAIM_ISSUER, installationId = env.RER_OWNER_CLAIM_INSTALLATION_ID
-  if (![issuer, installationId, env.RER_OWNER_CLAIM_PUBLIC_KEYS].some(Boolean)) return null
+  const appOrigin = env.RER_OWNER_CLAIM_APP_ORIGIN ?? env.AUTH_ORIGIN
+  if (![issuer, installationId, env.RER_OWNER_CLAIM_APP_ORIGIN, env.RER_OWNER_CLAIM_PUBLIC_KEYS].some(Boolean)) return null
   if (!issuer || !installationId || !env.RER_OWNER_CLAIM_PUBLIC_KEYS) throw new Error('Incomplete agent door trust')
-  return { issuer, installationId, appOrigin: env.AUTH_ORIGIN, publicKeys: JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS) }
+  return { issuer, installationId, appOrigin, publicKeys: JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS) }
 }
 
 export const notTools = [
@@ -38,7 +39,7 @@ export async function malletAgentDoor(original: Bindings) {
 
 export async function agentResponse(request: Request, env: Bindings): Promise<Response | null> {
   const path = new URL(request.url).pathname
-  const machine = ['/mcp', '/api/rer/agent-policy', '/api/rer/agent-decisions'].includes(path)
+  const machine = ['/mcp', '/api/rer/agent-policy', '/api/rer/agent-decisions', '/api/rer/agent-grants', '/api/rer/agent-access/revoke'].includes(path)
   if (!machine && !['/docs/agents', '/agents', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path) && !path.startsWith('/agents/')) return null
   try { originGuard(request, runtimeBindings(env), machine) }
   catch (error) {
