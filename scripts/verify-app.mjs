@@ -65,6 +65,7 @@ function balancedPush(push) {
   shard('journeys-5', 5, tax('1440|390')),
   shard('journeys-6', 6, take('restore')),
   shard('journeys-7', 7, take('sales-report')),
+  { ...suites.get('installation'), commands: take('installation') },
  ];
  if (push.some(suite => !used.has(suite.name))) throw Error('Assign every verification suite to a push job');
  return result;

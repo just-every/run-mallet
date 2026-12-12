@@ -1,7 +1,7 @@
 {
   "version": "0.1.3",
   "previousVersion": "0.1.2",
-  "publicReleaseNotes": "Business can verify the active Mallet owner and revoke one agent access token. This update includes shop profiles and hours, running bay clocks, import recovery, weekly shop reports, inspection signing, retail checkout and fleet billing. Uses rer 0.2.242.",
+  "publicReleaseNotes": "Business can verify the active Mallet owner and revoke one agent access token. This update includes shop profiles and hours, running bay clocks, import recovery, weekly shop reports, inspection signing, retail checkout and fleet billing. Uses rer 0.2.243.",
   "migrations": [
     "migrations/core/0125_mallet_customer_import_revisions.sql",
     "migrations/core/0125_mallet_declined_mileage_links.sql",
@@ -14,5 +14,5 @@
     "migrations/core/0132_mallet_owner_mail_authority.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up first. Merge the tag with local changes and preserve branding, settings, resource IDs and first-run content. Use rer 0.2.242. Rehearse the listed migrations on restored data before applying them in order. Preserve active access denials and leave installer grants local. Check owner sign-in, shop hours, import history and reporting and agent access. For code recovery keep the forward schema and migration ledger."
+  "agentUpdateInstructions": "Back up first. Merge the tag with local changes and preserve branding, settings, resource IDs and first-run content. Use rer 0.2.243. Rehearse the listed migrations on restored data before applying them in order. Preserve active access denials and leave installer grants local. Check owner sign-in, shop hours, import history and reporting and agent access. For code recovery keep the forward schema and migration ledger."
 }

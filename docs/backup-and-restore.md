@@ -64,18 +64,19 @@ rer export --output exports/workshop.rer
 
 Restore goes into an empty installation, so nothing already there is overwritten.
 
-1. On the new computer, get Mallet with the one line in [Get started](/docs/getting-started), `npx -y @runeditrun/rer dev just-every/run-mallet`.
-2. That line starts Mallet: finish setup as the new owner, then stop it with `rer dev --stop`.
-3. Import the backup and start again:
+1. Run `rer install just-every/run-mallet` on the new computer. Enter the new `run-mallet` folder.
+2. Copy the latest private backup into `exports/`. Check the file before importing. Local import starts immediately without a confirmation prompt.
+3. Restore before the first sign-in, then set up the new owner and start Mallet.
 
 ```sh
-rer import --input exports/workshop.rer --yes
+rer import --input exports/workshop.rer
+rer setup
 rer dev
 ```
 
 `rer import` has two path rules. The file must be a regular file you own with mode 0600, or it stops with `Input must be an owned regular private file (0600)`. Use paths inside the `run-mallet` folder, such as `exports/workshop.rer`, for `--input` and `--journal`: an absolute `--journal`, or any path containing `..`, stops with `Path must be a contained checkout path without traversal`, which does not say which argument it means.
 
-Mallet refuses to import into an installation that already has workshop records. Moved-in records stay usable by the new owner, including their journals and undo.
+Mallet refuses to import into an installation that already has workshop records, even with `--yes`. Moved-in records stay usable by the new owner, including their journals and undo.
 
 ## Erase an unused vehicle
 

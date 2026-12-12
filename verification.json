@@ -127,6 +127,14 @@
       ]
     },
     {
+      "name": "installation",
+      "browser": true,
+      "hosted": false,
+      "commands": [
+        "node tests/installation-journey.mjs"
+      ]
+    },
+    {
       "name": "operations-import",
       "browser": true,
       "hosted": false,

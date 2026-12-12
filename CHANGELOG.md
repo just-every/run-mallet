@@ -4,7 +4,7 @@
 
 Business can verify the active Mallet owner and revoke one agent access token. This update includes shop profiles and hours, running bay clocks, import recovery, weekly shop reports, inspection signing, retail checkout and fleet billing.
 
-Use rer 0.2.242 and apply the nine new migrations in order. Installer issuance stays disabled. Preserve shop settings and unexpired access denials during recovery.
+Use rer 0.2.243 and apply the nine new migrations in order. Installer issuance stays disabled. Preserve shop settings and unexpired access denials during recovery.
 
 ## 0.1.2 — 2026-12-01
 
