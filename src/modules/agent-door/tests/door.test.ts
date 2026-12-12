@@ -17,9 +17,13 @@ const rows = async (r: any) => (await r.db.prepare('SELECT * FROM test_records O
 test('policy adoption closes the door until answered and preserves the last valid envelope', async () => {
  const r = await runtime()
  try {
+  const unbound = await r.mcp('tools/list')
+  assert.equal(unbound.status, 401)
+  assert.match(unbound.headers.get('www-authenticate') ?? '', /resource_metadata=/)
+  assert.equal((await r.adopt(null)).status, 200)
   const listed = await r.mcp('tools/list'); assert.deepEqual(listed.result.tools, [])
   const refused = await r.tool('records.write', args()); assert.equal(code(refused), 'policy_unset'); assert.equal(decision(refused).disposition, 'unset'); assert.deepEqual(await rows(r), [])
-  const setup = refused.result._meta['com.runeditrun/error'].setup_url; assert.equal(new URL(setup).origin, r.c.origin)
+  const setup = refused.result._meta['com.runeditrun/error'].setup_url; assert.equal(setup, `${r.c.signer.issuer}/business/${r.c.business}/settings/policy`)
   const correlation = async (expected: string, tool = 'records.write') => {
    const key = crypto.randomUUID(), trace = '00-11111111111111111111111111111111-1111111111111111-01'
    const reply = await r.mcp('tools/call', { name: `synthetic.${tool}`, arguments: { ...args(), idempotency_key: key, confirmExternal: true }, _meta: { traceparent: trace } })
@@ -132,7 +136,10 @@ test('credentials, pause, embedded calls, subscriptions and the generic conforma
   await r.adopt()
   for (const method of ['GET','DELETE']) assert.equal((await r.fetch('/mcp',{method})).status,405)
   assert.equal((await r.mcp('synthetic/unknown')).status,404)
-  const legacy=await r.post('/mcp',{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{}}}); assert.equal((await legacy.json()).result.protocolVersion,'2025-11-25')
+  const initialize={jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{}}}
+  assert.equal((await r.post('/mcp',initialize)).status,401)
+  const legacy=await r.post('/mcp',initialize,{Authorization:`Bearer ${await r.token()}`})
+  assert.equal((await legacy.json()).result.protocolVersion,'2025-11-25')
   const valid=await r.token(), payload=JSON.parse(Buffer.from(valid.split('.')[1],'base64url').toString())
   for (const bad of [await r.sign('at+jwt',payload,'synthetic-base-unknown'),await r.sign('other+jwt',payload),valid.slice(0,-8)+'AAAAAAAA']) assert.equal((await r.mcp('tools/list',{}, {token:bad})).status,401)
   for (const token of [null,await r.token({aud:'https://synthetic-base-3.invalid/mcp'}),await r.token({exp:Math.floor(r.c.now/1000)-1}),await r.token({exp:Math.floor(r.c.now/1000)+901}),await r.token({business:'synthetic-base-3'}),await r.sign('other+jwt',{}),await r.sign('at+jwt',{},'synthetic-base-unknown')]) assert.equal((await r.mcp('tools/list',{}, {token})).status,401)
@@ -176,6 +183,7 @@ test('credentials, pause, embedded calls, subscriptions and the generic conforma
  } finally { await admission.close() }
  const rate=await runtime({limits:{requestsPerMinute:3}})
  try {
+  assert.equal((await rate.adopt()).status,200)
   const capacity=(await rate.mcp('server/discover')).result._meta['com.runeditrun/limits'].requestsPerMinute
   for(let i=0;i<capacity;i++)assert.equal((await rate.mcp('tools/list')).status,200)
   const refused=await rate.mcp('tools/list');assert.equal(refused.status,429);assert.ok(Number(refused.headers.get('retry-after'))>0)
@@ -202,12 +210,15 @@ test('credentials, pause, embedded calls, subscriptions and the generic conforma
    {name:'synthetic.access.change',scope:'records:write',readOnly:false,classes:['access'],clauses:['BASE-AGENT-006']},
    {name:'synthetic.events.list',scope:'events:read',readOnly:true,classes:['standard'],clauses:['BASE-AGENT-010']}],notTools:[],resources:['synthetic://record/{id}'],witness:{tool:'synthetic.records.list',args:{}},journey:[
     {id:'list',tool:'synthetic.records.list',args:{},expect:[{class:'standard'}]},
-    {id:'write',tool:'synthetic.records.write',args:{id:'synthetic-base-1',value:'synthetic-base-1'},expect:[{class:'standard'}],inject:{confirmExternal:true}},
+    {id:'write',tool:'synthetic.records.write',args:{id:'synthetic-base-1',value:'synthetic-base-1'},expect:[{class:'standard'}],inject:{confirmExternal:true},
+     resource:{uriTemplate:'synthetic://record/{id}',state:{id:'synthetic-base-1',value:'synthetic-base-1',exposure:'internal'}}},
     {id:'send',tool:'synthetic.records.send',args:{id:'synthetic-base-1'},expect:[{class:'external'},{class:'sensitive'}]},
     {id:'access',tool:'synthetic.access.change',args:{id:'synthetic-base-other'},expect:[{class:'access'}]},
     {id:'erase',tool:'synthetic.records.erase',args:{id:'synthetic-base-1'},expect:[{class:'destructive'}]},
     {id:'events',tool:'synthetic.events.list',args:{},expect:[{class:'standard'}]}]}
-  const result=await runAgentDoorConformance({fetch:fresh.fetch,origin:fresh.c.origin,surface,signer:fresh.c.signer,person:fresh.c.person,now:()=>fresh.c.now,
+  // The lifetime probe waits past the adoption skew. Let the Worker and verifier use their real clocks.
+  await fresh.setNow(null)
+  const result=await runAgentDoorConformance({fetch:fresh.fetch,origin:fresh.c.origin,surface,signer:fresh.c.signer,person:fresh.c.person,
    invoke: async (name: string, args: Record<string, unknown>, who: any) => (await fresh.person('/__embedded',{name,args,agent:who.agent,consent:who.consent,scopes:who.scopes})).body })
   assert.deepEqual(result.points.filter((p:any)=>!p.ok),[])
  } finally { await fresh.close() }

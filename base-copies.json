@@ -1214,15 +1214,15 @@
       },
       "acknowledged": {
         "src/modules/agent-door/tests/door.test.ts": {
-          "sha256": "6c429e5409282db4046e2f8ea24fe47a5d91dd9579f83dfb04a1e7787db1baf0",
+          "sha256": "7fc41f4a64546ec056c18d53ea915636ca993e6983e8644bfb0445228aed2d89",
           "mode": "100644"
         },
         "src/modules/agent-door/tests/execution.test.ts": {
-          "sha256": "91268d1f7446cd95ac117823b0e73bdc97b8bace9ba47ce77a54c11c06211450",
+          "sha256": "1ad444c497873a14bf5202b0396885225c989634d94d8ceef6903072c6b2f790",
           "mode": "100644"
         },
         "src/modules/agent-door/tests/identity.test.ts": {
-          "sha256": "62680421ec3a37382e73ce61c54b4801bb0af85786b45a9d0da2efc1c0454998",
+          "sha256": "68a8dc2ffc107ddc3591cdf62e1236be878b23274ce910c085ece897dde0ec17",
           "mode": "100644"
         },
         "src/modules/agent-door/tests/runtime.mjs": {
