@@ -1143,6 +1143,10 @@
       "sha256": "ee650850a69aa634f40181f5250adedcbe97f0e0ce3644c1d4669764fcd7d9b9",
       "executable": false
     },
+    "public/app/repair-orders.css": {
+      "sha256": "4b710097f7ed7434fb875d04d100d0d7d26684b5581123c379f48b8065d041b5",
+      "executable": false
+    },
     "public/app/shell.css": {
       "sha256": "36a511f7696e3a22438af41782c919d22503aac9196943fb61378774afcc56dd",
       "executable": false
@@ -2044,7 +2048,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "ccdd99dc94368036a04260314940afa0976b75628c29b8729505115c4f2e8de5",
+      "sha256": "54f381ff094d3ec7b334828e74438b5838107fb42687af6b781cb9a92980ca60",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -3052,7 +3056,7 @@
       "executable": false
     },
     "src/mallet/ui/promises.ts": {
-      "sha256": "c7c69b99ca5a446d3dc8332d728ae8ffe98e6dfcc9c012873a9fe5c7e4274267",
+      "sha256": "fe348beb5b1ebb464430b7775e31b57c60b2bb248ef403de8bdfabdd49d2cd10",
       "executable": false
     },
     "src/mallet/ui/purchasing.ts": {
@@ -3204,7 +3208,7 @@
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
-      "sha256": "0587e924f585ae51ddab9657acc46488e4390dd0a47f5ba7b5175cd036381fa5",
+      "sha256": "5dc2fea0a61f3070327347954657da0d3af9f4b9268d681fa03edc74e1e6b117",
       "executable": false
     },
     "src/mallet/waitlist-door.ts": {

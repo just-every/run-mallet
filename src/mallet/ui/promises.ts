@@ -22,12 +22,26 @@ function planDetails(state:any,job:any,names:Names,projection:any){
  const dependencies=projection.dependencies.map((d:any)=>{const other=rows(state,'job').find(j=>j.id===d.jobId);return `<li>${other?`<a href="/app/jobs/${e(other.id)}">${e(other.title)}</a> · ${e(other.bayId)} · ${e(person(names,other.technicianId))} · ${when(other.startAt,other.endAt)}`:'Advisor-managed dependency'} · ${e(d.resource)} · ${e(d.reason)}</li>`}).join('')
  return `<p>Bay ${e(job.bayId)} · Technician ${e(person(names,job.technicianId))}<br>Booking ${when(job.startAt,job.endAt)}</p><p>Customer-authorized sold labor: ${e(projection.soldHours)} hours · Performed labor: ${e(projection.performedHours)} hours · Labor remaining: ${e(projection.remainingHours)} hours.</p><p>Planning estimate, earliest finish: ${when(projection.earliestFinishAt)}. Remaining authorized labor is placed after the booking start, current time, unreceived part ETAs and unfinished resource dependencies. This does not move a booking or certify readiness.</p><h3>Required parts & ETA</h3><ul>${projection.parts.map((p:any)=>`<li><strong>${e(p.name)}</strong> · ${e(p.partId)} · ETA ${when(p.eta)}<br>${e(p.source)} · ${e(p.sourceNote)}<br>${p.receivedAt?`Physical receipt recorded ${when(p.receivedAt)}`:'Not physically received'} · ${e(p.reportedBy.name)} · ${when(p.at)}</li>`).join('')||'<li>No required parts entered.</li>'}</ul><h3>Resource dependencies</h3><ul>${dependencies||'<li>No resource dependencies entered.</li>'}</ul>${projection.reasons.length?`<ul>${projection.reasons.map((r:string)=>`<li>${e(r)}</li>`).join('')}</ul>`:''}`
 }
-/** Existing repairs list gains the full advisor plan; technicians receive their assigned subset from HTTP. */
-export function promisePlan(state:any,actor:Actor,names:Names){
+export function promiseSettingsPanel(state:any,actor:Actor){
  if(actor.role==='agent')return ''
- const jobs=rows(state,'job').filter(j=>['owner','admin'].includes(actor.role)||j.technicianId===actor.id)
  const zone=shopTimeZone(state),settings=promiseZoneSettings(state),config=['owner','admin'].includes(actor.role)?`<details><summary>Shop time zone for customer promises</summary>${form('promise.timeZone',field('Shop time zone','timeZone','text',zone,'required')+area('Reason for time zone change','reason','','required'),'Save shop time zone',{settingsVersion:settings?.version??0})}</details>`:''
- return box('Pickup promises & capacity',`<p>Customer promises use shop time: ${e(zone)}.</p>${config}`+jobs.map(job=>{const p=promiseProjection(state,job);return `<article><h3><a href="/app/jobs/${e(job.id)}#promises">${e(job.title)} · ${e(job.asset?.label)}</a> ${badge(promiseStatus(p.status),promiseTone(p.status))}</h3><p>${p.pickupAt?`Customer pickup promise ${e(shopTime(p.pickupAt,zone))}`:'Set a customer promise separately from the resource booking.'}</p>${planDetails(state,job,names,p)}</article>`}).join('')||'<p>No repairs in your current plan.</p>',{id:'promise-plan'})
+ return box('Pickup promises & capacity',`<p>Customer promises use shop time: ${e(zone)}.</p>${config}`,{id:'pickup-settings'})
+}
+
+export function orderPlan(state:any,actor:Actor,names:Names,job:any){
+ if(actor.role==='agent'||(!['owner','admin'].includes(actor.role)&&job.technicianId!==actor.id))return ''
+ const p=promiseProjection(state,job)
+ const urgent=p.status==='overdue'||p.status==='at-risk'
+ const remaining=p.remainingHours>0&&p.status!=='closed'?` · ${e(p.remainingHours)} h labor remaining`:''
+ const review=!urgent&&p.status!=='closed'&&p.reasons.length?' · Review capacity':''
+ const pickup=p.pickupAt?e(shopTime(p.pickupAt,shopTimeZone(state))):''
+ return `<details class="order-plan"${urgent?' open':''}>
+  <summary>Repair plan${remaining}${review}${pickup||urgent?' · '+badge(promiseStatus(p.status),promiseTone(p.status))+' '+pickup:''}</summary>
+  <div class="plan-body"><a href="/app/jobs/${e(job.id)}#promises">${e(job.title)} · ${e(job.asset?.label)}</a>
+  ${!pickup&&!urgent?badge(promiseStatus(p.status),promiseTone(p.status)):''}
+  ${!pickup&&p.status==='no-promise'?'<p>Set a customer promise separately from the resource booking.</p>':''}
+  ${planDetails(state,job,names,p)}</div>
+ </details>`
 }
 export function promisePanel(state:any,job:any,actor:Actor,names:Names){
  if(actor.role==='agent'||actor.role==='member'&&job.technicianId!==actor.id)return ''

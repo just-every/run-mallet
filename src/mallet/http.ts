@@ -126,13 +126,11 @@ import {reportXlsx} from './reports/xlsx'
 import {fleetStatementCsv,reportFormat,technicianCsv,turnaroundCsv,weeklyShopCsv} from './reports/csv'
 import {turnaroundPage} from './ui/turnaround'
 import {turnaroundReport} from './reports/turnaround'
-import {rateProfilePanel} from './ui/rate-profiles'
 import {routingCommand} from './routing-door'
-import {specialPartNotices} from './ui/special-parts'
 import {scopedPromises,internalPromiseCommands} from './promises'
 import {boardFilter,repairBoard,scopedFlow} from './flow'
 import {sendPromiseNotice} from './promise-door'
-import {promiseFormInput,promisePlan} from './ui/promises'
+import {promiseFormInput} from './ui/promises'
 import {timePanel,timeFormInput} from './ui/time'
 import {scopedTime} from './time'
 import {period,technicianReport} from './reports/technicians'
@@ -144,7 +142,6 @@ import {approvalReceipt,approvalResponse,sendApprovalLink} from './approval-door
 import {internalApprovalCommands} from './approval-links'
 import {internalChaseCommands} from './approval-chasing'
 import {onCrew,scopedCollaboration} from './collaboration'
-import {waitingForMe} from './ui/collaboration'
 import {chasePage} from './ui/chasing'
 import {pricingFormInput,pricingOverrideInput} from './ui/pricing'
 import {inspectionFormInput} from './ui/inspections'
@@ -174,7 +171,6 @@ import {conflictPage} from './ui/conflict'
 import {errorMessage,notFound,refused} from './ui/errors'
 import {repairOrders,customers,approvals,assetPage,registerBookingPage} from './ui/workshop'
 import {edition} from './profile'
-import {serviceReminderQueue} from './ui/service-reminders'
 import {shopBoard} from './ui/board'
 import {repair,waiting} from './ui/repair'
 import {qualityFormInput} from './ui/quality'
@@ -955,8 +951,11 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(requestId&&!checkIn)throw new HttpError(404,'not_found')
    return page('Register a vehicle',vehicleRegistrationPage(checkIn?checkInVehicle(checkIn):{},requestId),actor,200,frame('jobs'))
   }
-  if(path==='/app/jobs'&&edition.registerHome)return page(edition.copy.bookings,repairOrders(state,(await operators(env.DB)).names),actor,200,frame('jobs'))
-  if(path==='/app/jobs'){const names=(await operators(env.DB)).names;return page('Repair orders',(actor.role!=='agent'?waitingForMe(state,actor)+(human(actor)?'<p><a href="/app/scan-label">Scan a Mallet label</a> · <a href="/app/bookings">Online appointments</a> · <a href="/app/check-ins">Counter & after-hours check-in queue</a></p>':'')+'<p><a href="/app/time">My time & attendance</a> · <a href="/app/reports/technicians">Technician efficiency</a> · <a href="/app/reports/turnaround">Turnaround and promises</a>'+(actor.role==='owner'?' · <a href="/app/reports/profitability">Repair profitability</a> · <a href="/app/reports/daily-close">Daily shop close</a> · <a href="/app/reports/weekly">Weekly shop report</a>':'')+'</p>':'')+(human(actor)?rateProfilePanel(state,''):'')+(actor.role==='owner'?serviceReminderQueue(state):'')+specialPartNotices(state,actor)+promisePlan(state,actor,names)+repairOrders(state,names),actor,200,frame('jobs',{subtitle:'Open repair orders by start time, then invoiced visits.'}))}
+  if(path==='/app/jobs'&&edition.registerHome)return page(edition.copy.bookings,repairOrders(state,(await operators(env.DB)).names,actor,url.searchParams),actor,200,frame('jobs'))
+  if(path==='/app/jobs'){
+   const names=(await operators(env.DB)).names
+   return page('Repair orders',repairOrders(state,names,actor,url.searchParams),actor,200,frame('jobs'))
+  }
   if(path==='/app/customers')return page(edition.copy.register,customers(state,actor,url.searchParams.get('type')??'vehicle',(url.searchParams.get('q')??'').slice(0,200)),actor,200,frame('customers',{subtitle:e(edition.copy.registerIntro)}))
   if(path==='/app/approvals')return page('Approvals',(human(actor)?chasePage(state):'')+approvals(state),actor,200,frame('approvals',{subtitle:'Every price, dispatch plan and invoice a person approved, at its exact revision.'}))
   if(path==='/app/tax/custody'||path==='/api/mallet/tax/report'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return path.startsWith('/api/')?json(jurisdictionReport(state)):page('Tax certificates & invoice report',taxCustodyPage(state),actor,200,frame('tax'))}

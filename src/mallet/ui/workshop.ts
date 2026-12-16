@@ -1,7 +1,12 @@
+import {rateProfilePanel} from './rate-profiles'
+import {specialPartNotices} from './special-parts'
+import {waitingForMe} from './collaboration'
+import {serviceReminderQueue} from './service-reminders'
+import {orderPlan,promiseSettingsPanel} from './promises'
 import {assetType,assetTypeName} from '../asset-types'
 import {assetFormFields,assetDetails,assetEdit,assetTypePicker} from './asset-types'
 import {e,field,select,form,box,rows,badge,status,join,when,person,initials,role,type Names} from './common'
-import {repair} from './repair'
+import {repair,columns} from './repair'
 import {human,type Actor} from '../auth'
 import {edition,profile} from '../profile'
 import {assetRegister} from '../workshop'
@@ -14,7 +19,7 @@ const table=(head:string[],body:string[][],extra='')=>`<div class="table${extra?
 const empty=(text:string,action='')=>`<div class="empty"><img src="/brand/mark.svg" alt="" width="56" height="56"><p>${text}</p>${action}</div>`
 
 // Every repair order: open ones by start time first, then invoiced visits, most recent first.
-export function repairOrders(state:any,names:Names) {
+export function repairOrders(state:any,names:Names,actor:Actor,params:URLSearchParams) {
  const jobs=rows(state,'job'),open=(j:any)=>j.status!=='invoiced'
  const ordered=[...jobs].sort((a,b)=>open(a)!==open(b)?(open(a)?-1:1):open(a)?a.startAt.localeCompare(b.startAt):b.startAt.localeCompare(a.startAt))
  if(registerHome){
@@ -23,8 +28,59 @@ export function repairOrders(state:any,names:Names) {
    `<a class="strong" href="/app/jobs/${e(j.id)}">${e(j.title)}</a>`,e(j.asset?.label),e(j.bayId),e(person(names,j.technicianId)),when(j.startAt,j.endAt)
   ]),'orders')}</section>`
  }
- if(!jobs.length)return box('Repair orders',empty('No repair orders yet. Add a customer’s vehicle, then book its first visit.','<a class="button primary" href="/app/customers#add">New repair order</a>'))
- return `<section class="card flush">${table(['Repair','Vehicle','Customer','Bay','Technician','Booked for','Status'],ordered.map(j=>{const r=repair(state,j),tech=person(names,j.technicianId);return [`<a class="strong" href="/app/jobs/${e(j.id)}">${e(j.title)}</a>`,e(r.asset?.label),e(r.asset?.customerName),e(j.bayId),`<span class="tech"><span class="avatar" aria-hidden="true">${e(initials(tech))}</span>${e(tech)}</span>`,when(j.startAt,undefined,'short'),r.column?badge(r.chip[0],r.chip[1]):status(j.status)]}),'orders')}</section>`
+ const q=(params.get('q')??'').trim().slice(0,200)
+ const view=params.get('view')
+ const group=view==='open'||view==='invoiced'?view:'all'
+ const matches=ordered.map(j=>repair(state,j)).filter(({asset,job})=>
+  !q||[asset?.label,asset?.customerName,asset?.identifier,job.title].some(value=>String(value??'').toLowerCase().includes(q.toLowerCase())))
+ const active=matches.filter(r=>open(r.job))
+ const history=matches.filter(r=>!open(r.job))
+ const tab=(key:string,label:string,count:number)=>{
+  const query=new URLSearchParams({view:key})
+  if(q)query.set('q',q)
+  return `<a href="/app/jobs?${e(query)}"${key===group?' aria-current="page"':''}>${label} <b>${count}</b></a>`
+ }
+ const toolbar=`<div class="order-toolbar">
+  <nav aria-label="Filter repair orders">${tab('all','All',matches.length)}${tab('open','Open',active.length)}${tab('invoiced','Invoiced',history.length)}</nav>
+  <form action="/app/jobs" method="get" role="search"><input type="hidden" name="view" value="${group}">
+   <input type="search" aria-label="Search by customer, vehicle, plate or repair" placeholder="Search repair orders" name="q" maxlength="200" value="${e(q)}"><button>Search</button>
+   ${q?`<a href="/app/jobs?view=${group}">Clear</a>`:''}</form></div>`
+ const list=(title:string,items:typeof matches)=>items.length?`<section class="order-list card">
+  <header class="order-grid"><h2>${title}</h2><span>Booking</span><span>Bay & technician</span><span>Stage & status</span></header>
+  ${items.map(r=>{
+   const j=r.job,tech=person(names,j.technicianId)
+   const stage=columns.find(([key])=>key===r.column)?.[1]
+   return `<article class="order-entry">
+    <div class="order-grid">
+     <div><h3><a href="/app/jobs/${e(j.id)}">${e(j.title)}</a></h3>
+      <div>${e(r.asset?.label)}</div><div class="order-meta">${join(r.asset?.customerName,r.asset?.identifier)}</div></div>
+     <div>${when(j.startAt,undefined,'short')}<div class="order-meta">Until ${when(j.endAt,undefined,'short')}</div></div>
+     <div><strong>${e(j.bayId)}</strong><div class="order-meta"><span class="avatar" aria-hidden="true">${e(initials(tech))}</span> ${e(tech)}</div></div>
+     <div><strong>${e(stage)}</strong><div>${r.column?badge(r.chip[0],r.chip[1]):status(j.status)}</div></div>
+    </div>${orderPlan(state,actor,names,j)}
+   </article>`
+  }).join('')}</section>`:''
+ const results=(group==='invoiced'?'':list('Open repairs',active))+(group==='open'?'':list('Invoiced visits',history))
+ const emptyList=jobs.length?box('No matching repairs','<a href="/app/jobs">Show all repair orders</a>'):box('Repair orders',empty('No repair orders yet. Add a customer’s vehicle, then book its first visit.','<a class="button primary" href="/app/customers#add">New repair order</a>'))
+ const staff=actor.role!=='agent',owner=actor.role==='owner'
+ const waiting=staff?waitingForMe(state,actor):''
+ return `<link rel="stylesheet" href="/app/repair-orders.css">
+  <div class="order-workspace${staff?' with-tools':''}">
+   <div class="order-stack" id="promise-plan">
+    ${staff?`<a class="order-jump" href="#order-tools">${waiting?'Waiting for you · ':''}${human(actor)?'Check-in, reports & tools':'Time & reports'} ↓</a>`:''}${jobs.length?toolbar:''}${results||emptyList}
+    ${promiseSettingsPanel(state,actor)}
+    ${human(actor)?rateProfilePanel(state,''):''}
+   </div>
+   ${staff?`<aside class="order-stack" id="order-tools" aria-label="Repair order tools">
+    ${waiting}
+    ${human(actor)?box('Check-in',`<nav><a href="/app/check-ins">Counter & after-hours check-in queue</a><a href="/app/bookings">Online appointments</a><a href="/app/scan-label">Scan a Mallet label</a></nav>`,{extra:'order-links'}):''}
+    ${specialPartNotices(state,actor)}
+    ${owner?serviceReminderQueue(state):''}
+    ${box('Time & reports',`<nav><a href="/app/time">My time & attendance</a><a href="/app/reports/technicians">Technician efficiency</a><a href="/app/reports/turnaround">Turnaround and promises</a>
+     ${owner?'<a href="/app/reports/profitability">Repair profitability</a><a href="/app/reports/daily-close">Daily shop close</a><a href="/app/reports/weekly">Weekly shop report</a>':''}</nav>`,{extra:'order-links'})}
+    ${human(actor)?box('Shop settings','<nav><a href="#pickup-settings">Pickup promises & capacity</a><a href="#rate-profiles">Customer and fleet labor rates</a></nav>',{extra:'order-links'}):''}
+   </aside>`:''}
+  </div>`
 }
 
 // The customer register: every vehicle with its owner and visits, and the form that starts a repair order.
