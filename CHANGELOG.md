@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 — 2026-12-16
+
+Repair orders now shows each vehicle’s stage, status, bay and technician in one list. Search by customer, vehicle, plate or repair title, switch between open and invoiced visits, and expand a repair plan for labor, parts and pickup details. Check-in tools and reports are grouped beside the list, with a shortcut on phones.
+
+Use rer 0.2.245. No new migrations are required from 0.1.4.
+
 ## 0.1.4 — 2026-12-12
 
 Business can verify the active Mallet owner and revoke one agent access token. This update includes shop profiles and hours, running bay clocks, import recovery, weekly shop reports, inspection signing, retail checkout and fleet billing.
