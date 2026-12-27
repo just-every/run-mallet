@@ -34,6 +34,7 @@ export const join=(...parts:unknown[])=>parts.filter(part=>part!==undefined&&par
 // time "Oct 19, 9:00 am – 10:00 am EDT" · date "Oct 19" · date-year "Oct 19, 2026" · clock "9:12 am" ·
 // short "9:12 am" today, "Tue Oct 20, 10:30 am" within a week either side, else "Oct 27, 8:00 am" · card "9:12 am" today,
 // else "Tue Oct 20" · today "Mon Oct 19, 2026 · 9:41 am". A weekday never shows without its date: a week apart they read alike.
+// Across a clock change or within a repeated hour, label both ends. Zone names can differ by one letter or even stay the same.
 // Visit times use the offset at each instant. A nonbreaking space and a minus sign keep "1:15 am" and "UTC−04:00" intact.
 export type Show='time'|'date'|'date-year'|'clock'|'short'|'card'|'today'|'visit'
 const visitOptions={
@@ -45,7 +46,7 @@ const stamp=(at:string,until:string|undefined,show:string,timeZone:string,now:Da
  const day=(d:Date)=>{const x=parts(d,{day:'numeric',month:'short',year:'numeric'});return x.month+' '+x.day}
  const year=(d:Date)=>parts(d,{year:'numeric'}).year
  const time=(d:Date)=>{const x=parts(d,{hour:'numeric',minute:'2-digit',hour12:true});return x.hour+':'+x.minute+' '+String(x.dayPeriod).toLowerCase()}
- const a=new Date(at),zone=()=>' '+parts(a,{timeZoneName:'short',hour:'numeric'}).timeZoneName
+ const a=new Date(at)
  if(show==='date-year')return day(a)+', '+year(a)
  if(show==='date')return day(a)
  if(show==='clock')return time(a)
@@ -56,9 +57,33 @@ const stamp=(at:string,until:string|undefined,show:string,timeZone:string,now:Da
   return `${x.weekday} ${x.month} ${x.day}, ${x.year} · ${x.hour}:${x.minute}\u00a0${x.dayPeriod.toLowerCase()} ${offset}`
  }
  if(show==='short'||show==='card'){if(day(a)===day(now)&&year(a)===year(now))return time(a);const wd=parts(a,{weekday:'short'}).weekday;if(show==='card')return wd+' '+day(a);if(Math.abs(a.getTime()-now.getTime())<6*864e5)return wd+' '+day(a)+', '+time(a);return day(a)+', '+time(a)}
- let text=day(a)+', '+time(a)
- if(until){const b=new Date(until);text+=' – '+(day(b)===day(a)?time(b):day(b)+', '+time(b))}
- return text+zone()
+ const zone=(d:Date,timeZoneName:'short'|'longOffset'='short')=>parts(d,{timeZoneName,hour:'numeric'}).timeZoneName
+ const b=until?new Date(until):null,startZone=zone(a),endZone=b?zone(b):startZone
+ // Like getTimezoneOffset(), but in the requested zone, independent of the server's own clock.
+ const offset=(ms:number)=>{
+  const x=parts(new Date(ms),{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',hourCycle:'h23',minute:'numeric'})
+  return Math.floor(ms/60000)-Date.UTC(+x.year,+x.month-1,+x.day,+x.hour,+x.minute)/60000
+ }
+ const clockChange=(start:number,end:number)=>{
+  const here=offset(start)
+  if(here!==offset(end))return true
+  // Test whether a nearby offset also maps to either wall time. The change needn't be a whole hour.
+  const repeated=(t:number)=>[t-864e5,t+864e5].some(ms=>{
+   const other=offset(ms)
+   return other!==here&&offset(t+(other-here)*60000)===other
+  })
+  return repeated(start)||repeated(end)
+ }
+ const separate=b&&(startZone!==endZone||timeZone!=='UTC'&&clockChange(a.getTime(),b.getTime()))
+ const clock=(d:Date,z:string)=>{
+  if(!separate)return time(d)
+  const label=z.startsWith('GMT')?z:z+'\u00a0('+zone(d,'longOffset').replace(/^GMT/,'UTC')+')'
+  return time(d).replace(' ','\u00a0')+'\u00a0'+label.replace('-','−')
+ }
+ const first=day(a)
+ let text=first+', '+clock(a,startZone)
+ if(b){const last=day(b);text+=' – '+(first===last?'':last+', ')+clock(b,endZone)}
+ return separate?text:text+' '+startZone
 }
 export function when(at:unknown,until?:unknown,show:Show='time') {
  if(typeof at!=='string'||!Number.isFinite(Date.parse(at)))return e(at)
@@ -67,6 +92,8 @@ export function when(at:unknown,until?:unknown,show:Show='time') {
 }
 // The same formats as stamp(), in the browser's timezone. Plain source (not stamp.toString()): bundlers may wrap functions.
 export const LOCAL_TIMES="(()=>{const now=new Date(),parts=(d,o)=>Object.fromEntries(new Intl.DateTimeFormat('en-US',o).formatToParts(d).map(x=>[x.type,x.value])),day=d=>{const x=parts(d,{day:'numeric',month:'short'});return x.month+' '+x.day},year=d=>parts(d,{year:'numeric'}).year,time=d=>{const x=parts(d,{hour:'numeric',minute:'2-digit',hour12:true});return x.hour+':'+x.minute+' '+String(x.dayPeriod).toLowerCase()};"
+ +"const offset=ms=>new Date(ms).getTimezoneOffset(),clockChange=(start,end)=>{const here=offset(start);if(here!==offset(end))return true;"
+ +"const repeated=t=>[t-864e5,t+864e5].some(ms=>{const other=offset(ms);return other!==here&&offset(t+(other-here)*60000)===other});return repeated(start)||repeated(end)};"
  +"for(const el of document.querySelectorAll('[data-at]')){const a=new Date(el.dataset.at),u=el.dataset.until,show=el.dataset.show;let text;"
  +"if(show==='date-year')text=day(a)+', '+year(a);else if(show==='date')text=day(a);else if(show==='clock')text=time(a);"
  +"else if(show==='today')text=parts(a,{weekday:'short'}).weekday+' '+day(a)+', '+year(a)+' · '+time(a);"
@@ -74,5 +101,9 @@ export const LOCAL_TIMES="(()=>{const now=new Date(),parts=(d,o)=>Object.fromEnt
  +"const offset=x.timeZoneName.replace(/^GMT/,'UTC').replace('-','−');"
  +"text=x.weekday+' '+x.month+' '+x.day+', '+x.year+' · '+x.hour+':'+x.minute+'\u00a0'+x.dayPeriod.toLowerCase()+' '+offset}"
  +"else if(show==='short'||show==='card'){const wd=parts(a,{weekday:'short'}).weekday;text=day(a)===day(now)&&year(a)===year(now)?time(a):show==='card'?wd+' '+day(a):Math.abs(a-now)<6*864e5?wd+' '+day(a)+', '+time(a):day(a)+', '+time(a)}"
- +"else{text=day(a)+', '+time(a);if(u){const b=new Date(u);text+=' – '+(day(b)===day(a)?time(b):day(b)+', '+time(b))}text+=' '+parts(a,{timeZoneName:'short',hour:'numeric'}).timeZoneName}"
+ +"else{const zone=(d,timeZoneName='short')=>parts(d,{timeZoneName,hour:'numeric'}).timeZoneName,b=u?new Date(u):null,startZone=zone(a),endZone=b?zone(b):startZone;"
+ +"const separate=b&&(startZone!==endZone||clockChange(a.getTime(),b.getTime())),clock=(d,z)=>{if(!separate)return time(d);"
+ +"const label=z.startsWith('GMT')?z:z+'\u00a0('+zone(d,'longOffset').replace(/^GMT/,'UTC')+')';return time(d).replace(' ','\u00a0')+'\u00a0'+label.replace('-','−')};"
+ +"const first=day(a);text=first+', '+clock(a,startZone);"
+ +"if(b){const last=day(b);text+=' – '+(first===last?'':last+', ')+clock(b,endZone)}if(!separate)text+=' '+startZone}"
  +"el.textContent=text}})()"

@@ -2916,7 +2916,7 @@
       "executable": false
     },
     "src/mallet/ui/common.ts": {
-      "sha256": "fda0ade635b601415b76d129c8f0a235b1717ff6f6590d33c4ba50b57e941a16",
+      "sha256": "0997f93fc5acec3d943e74c852d9e8ec5e5a8b86a90a75f8f81f43a97bda12b8",
       "executable": false
     },
     "src/mallet/ui/conflict.ts": {
