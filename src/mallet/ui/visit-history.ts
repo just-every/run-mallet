@@ -69,7 +69,7 @@ export function visitHistory(state: State, job: Row, names: Names, view: RepairL
     return data.revision ? `Revision ${e(data.revision)}` : ''
   }
   const asset = rows(state,'asset').find(a => a.id === job.assetId)
-  const context = `<p><strong>${e(job.title)}</strong> · ${join(asset?.identifier ?? job.asset?.identifier,job.bayId)} · ${when(job.startAt,undefined,'today')}</p>
+  const context = `<p><strong>${e(job.title)}</strong> · ${join(asset?.identifier ?? job.asset?.identifier,job.bayId)} · ${when(job.startAt,undefined,'visit')}</p>
     <div class="visit-links"><a href="#job-overview">Back to job</a>${asset ? `<a href="/app/assets/${e(asset.id)}">Every visit for ${e(asset.identifier || asset.label)}</a>` : ''}</div>`
   const timeline = events.length ? `<ul class="list events">${events.map(v => {
     const detail = details(v)

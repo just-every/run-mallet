@@ -632,7 +632,7 @@
       "executable": false
     },
     "docs/bookings-and-history.md": {
-      "sha256": "5878a84f427d5285d5a075f93c4778ac221cd863ad379acf725682310960768b",
+      "sha256": "22db7c2510f31a082ddcef5e8730af36bd3c117ebf6110c29c2f361b1a8c8d80",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -2916,7 +2916,7 @@
       "executable": false
     },
     "src/mallet/ui/common.ts": {
-      "sha256": "0a8840c6fd04e59b1dce70ddc79a22953a1ef182c74cb58128b4521853d31f30",
+      "sha256": "fda0ade635b601415b76d129c8f0a235b1717ff6f6590d33c4ba50b57e941a16",
       "executable": false
     },
     "src/mallet/ui/conflict.ts": {
@@ -3204,7 +3204,7 @@
       "executable": false
     },
     "src/mallet/ui/visit-history.ts": {
-      "sha256": "1ea0758fa52e5eb073da7ec1299af90bdbdd00f139261f7497016153623b76e6",
+      "sha256": "53aa2a5d572c9bcf4ac7b8bdfbd183b8cc671f0ccf34f0eacdf089785df818c4",
       "executable": false
     },
     "src/mallet/ui/waitlist.ts": {
@@ -3224,7 +3224,7 @@
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
-      "sha256": "07938cf7158df9ffa90fa8ad07ec5fa9417b5b01f8cf6451c11a5c11618ad63d",
+      "sha256": "ff4baa382961ea4c2daecfedb63f164cf44ff261cec4aa3867a5ad1212029be1",
       "executable": false
     },
     "src/mallet/waitlist-door.ts": {

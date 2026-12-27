@@ -34,7 +34,12 @@ export const join=(...parts:unknown[])=>parts.filter(part=>part!==undefined&&par
 // time "Oct 19, 9:00 am – 10:00 am EDT" · date "Oct 19" · date-year "Oct 19, 2026" · clock "9:12 am" ·
 // short "9:12 am" today, "Tue Oct 20, 10:30 am" within a week either side, else "Oct 27, 8:00 am" · card "9:12 am" today,
 // else "Tue Oct 20" · today "Mon Oct 19, 2026 · 9:41 am". A weekday never shows without its date: a week apart they read alike.
-export type Show='time'|'date'|'date-year'|'clock'|'short'|'card'|'today'
+// Visit times use the offset at each instant. A nonbreaking space and a minus sign keep "1:15 am" and "UTC−04:00" intact.
+export type Show='time'|'date'|'date-year'|'clock'|'short'|'card'|'today'|'visit'
+const visitOptions={
+ weekday:'short',month:'short',day:'numeric',year:'numeric',
+ hour:'numeric',minute:'2-digit',hour12:true,timeZoneName:'longOffset'
+} as const
 const stamp=(at:string,until:string|undefined,show:string,timeZone:string,now:Date)=>{
  const parts=(d:Date,o:Intl.DateTimeFormatOptions)=>Object.fromEntries(new Intl.DateTimeFormat('en-US',{...o,timeZone}).formatToParts(d).map(x=>[x.type,x.value]))
  const day=(d:Date)=>{const x=parts(d,{day:'numeric',month:'short',year:'numeric'});return x.month+' '+x.day}
@@ -45,6 +50,11 @@ const stamp=(at:string,until:string|undefined,show:string,timeZone:string,now:Da
  if(show==='date')return day(a)
  if(show==='clock')return time(a)
  if(show==='today'){const x=parts(a,{weekday:'short'});return x.weekday+' '+day(a)+', '+year(a)+' · '+time(a)}
+ if(show==='visit'){
+  const x=parts(a,visitOptions)
+  const offset=x.timeZoneName.replace(/^GMT/,'UTC').replace('-','−')
+  return `${x.weekday} ${x.month} ${x.day}, ${x.year} · ${x.hour}:${x.minute}\u00a0${x.dayPeriod.toLowerCase()} ${offset}`
+ }
  if(show==='short'||show==='card'){if(day(a)===day(now)&&year(a)===year(now))return time(a);const wd=parts(a,{weekday:'short'}).weekday;if(show==='card')return wd+' '+day(a);if(Math.abs(a.getTime()-now.getTime())<6*864e5)return wd+' '+day(a)+', '+time(a);return day(a)+', '+time(a)}
  let text=day(a)+', '+time(a)
  if(until){const b=new Date(until);text+=' – '+(day(b)===day(a)?time(b):day(b)+', '+time(b))}
@@ -60,6 +70,9 @@ export const LOCAL_TIMES="(()=>{const now=new Date(),parts=(d,o)=>Object.fromEnt
  +"for(const el of document.querySelectorAll('[data-at]')){const a=new Date(el.dataset.at),u=el.dataset.until,show=el.dataset.show;let text;"
  +"if(show==='date-year')text=day(a)+', '+year(a);else if(show==='date')text=day(a);else if(show==='clock')text=time(a);"
  +"else if(show==='today')text=parts(a,{weekday:'short'}).weekday+' '+day(a)+', '+year(a)+' · '+time(a);"
+ +"else if(show==='visit'){const x=parts(a,"+JSON.stringify(visitOptions)+");"
+ +"const offset=x.timeZoneName.replace(/^GMT/,'UTC').replace('-','−');"
+ +"text=x.weekday+' '+x.month+' '+x.day+', '+x.year+' · '+x.hour+':'+x.minute+'\u00a0'+x.dayPeriod.toLowerCase()+' '+offset}"
  +"else if(show==='short'||show==='card'){const wd=parts(a,{weekday:'short'}).weekday;text=day(a)===day(now)&&year(a)===year(now)?time(a):show==='card'?wd+' '+day(a):Math.abs(a-now)<6*864e5?wd+' '+day(a)+', '+time(a):day(a)+', '+time(a)}"
  +"else{text=day(a)+', '+time(a);if(u){const b=new Date(u);text+=' – '+(day(b)===day(a)?time(b):day(b)+', '+time(b))}text+=' '+parts(a,{timeZoneName:'short',hour:'numeric'}).timeZoneName}"
  +"el.textContent=text}})()"
