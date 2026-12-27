@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.6 — 2026-12-27
+
+Follow an invoice row back to its exact approved estimate revision and recorded work. The repair view shows dispatch handoff and explains when a proposed substitute is obsolete or still awaiting receipt.
+
+Keep rer 0.2.245 and existing installation settings. No new migrations.
+
+To go back, serve v0.1.5 again on the same data and settings. Estimates, approvals, recorded work and invoices stay. The links from billed rows to approved revisions, the revision comparison and the outstanding-receipt notes go away until you return.
+
 ## 0.1.5 — 2026-12-16
 
 Repair orders now shows each vehicle’s stage, status, bay and technician in one list. Search by customer, vehicle, plate or repair title, switch between open and invoiced visits, and expand a repair plan for labor, parts and pickup details. Check-in tools and reports are grouped beside the list, with a shortcut on phones.
