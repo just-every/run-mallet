@@ -39,8 +39,8 @@ The response includes `{id,label,token,expiresAt}`; `expiresAt` is epoch millise
 
 | Command | Required input | Result and constraints |
 | --- | --- | --- |
-| `estimate.prepare` | `jobId`, job `version`, `lines`; optional `notes` | Draft estimate revision 1 on an open job with no estimate. Also updates the job. |
-| `estimate.revise` | `estimateId`, estimate `version`, current `revision`, replacement `lines`; optional `notes` | Appends a draft revision; earlier approval does not approve it. Authorized estimates are frozen. |
+| `estimate.prepare` | `jobId`, job `version`, `lines`; optional `notes` | Start an estimate on an open job. After the original decision, include `supplement: true` and a `reason` for additional scope on that job. Both update the job version. |
+| `estimate.revise` | `estimateId`, estimate `version`, current `revision`, replacement `lines`; optional `notes` | Append a draft with the complete line list, preserving any replacement references. Each revision needs approval. Every recorded decision freezes its estimate, including a full decline. |
 | `dispatch.prepare` | `jobId`, job `version`, `bayId`, `technicianId`, `startAt`, `endAt`, `reason` | Pending proposal with observed conflicts. A person's approval checks current conflicts and job version again. |
 | `invoice.prepare` | `jobId`, completed job `version` | Draft invoice from authorized actual work, once per job. Do not supply lines or totals. |
 
@@ -81,15 +81,17 @@ These require an owner/admin native session unless marked otherwise. `version` a
 | `job.book` | `assetId`, asset `version`, `title`, optional `notes`, `bayId`, `technicianId`, `startAt`, `endAt`. |
 | `estimate.approve` | `estimateId`, estimate `version`, exact current `revision`. |
 | `estimate.markSent` | `estimateId`, estimate `version`, `revision`, `method`, optional `note`. Method: `email`, `printed`, `phone`, `in person`, `manual share`. Records manual sharing; no email is delivered or confirmed. |
-| `estimate.authorise` | `estimateId`, estimate `version`, `revision`, nonempty unique `lineIds`, `customerName`, `method`, `evidence`. Method: `signed`, `email reply`, `phone`, `in person`. Must follow approval and sharing of this revision. Staff attest to external evidence. |
+| `estimate.authorise` | `estimateId`, estimate `version`, `revision`, unique `lineIds` (`[]` for a full decline), `customerName`, `method`, `evidence`. Method: `signed`, `email reply`, `phone`, `in person`, `other`. Must follow approval and sharing of this revision. Staff attest to external evidence. |
 | `dispatch.approve` | `proposalId`, proposal `version`. Refuses stale jobs, current resource conflicts, completed jobs or jobs with actual work. |
-| `work.record` | `jobId`, job `version`, authorized `lineId`, numeric `quantity`, optional `note`. Also allowed for its assigned member. Cumulative quantity cannot exceed authorization. |
-| `job.complete` | `jobId`, job `version`, optional `note`. Requires actual work. |
+| `work.record` | `jobId`, job `version`, `estimateId`, `revision`, authorized `lineId`, numeric `quantity`, optional `note`. A supplement requires its exact estimate and revision. Omitting both selects the original. The assigned crew can record work up to the remaining authorization. |
+| `job.complete` | `jobId`, job `version`, optional `note`. Requires actual work, current quality clearance and any required receipts. |
 | `invoice.approve` | `invoiceId`, invoice `version`, optional exact invoice `revision`. |
 | `invoice.export` | `invoiceId`, invoice `version`. First export requires approval. A repeat accepts the current version or the version immediately before first export and returns the saved entry. |
 | `asset.erase` | **Owner only:** `assetId`, `confirm:"ERASE"`. Refuses assets with visits. |
 
-Invoices use recorded authorized quantities and the frozen estimate prices and sales tax rate. No arbitrary prices or totals may be injected at invoice preparation. The saved export has `format:"mallet-invoice-csv"`; download it as owner/admin at `GET /api/mallet/exports/<export-id>`. Its money columns are `UnitUSD`, `SubtotalUSD`, `SalesTaxUSD` and `TotalUSD`, and `Currency` is `USD`. This generic CSV is not guaranteed to match Xero's import schema. Asset event history is available at `GET /api/mallet/assets/<asset-id>/history.csv` within the caller's visible state.
+For a price change on unworked units include `replaces: {estimateId, revision, lineId}` on the proposed supplement line. Keep the same line kind. Its quantity transfers on acceptance only. If other work reduced the balance, refresh the job and revise the still-undecided proposal. A supplier substitute must be redrafted from its quote.
+
+Invoices combine actuals by estimate, revision and line ID at the recorded prices and sales tax rates. The same line ID on another estimate counts separately. The saved columns `EstimateId` and `EstimateRevision` identify the source of each row. No arbitrary prices or totals may be injected at invoice preparation. The saved export has `format:"mallet-invoice-csv"`; download it as owner/admin at `GET /api/mallet/exports/<export-id>`. Its money columns are `UnitUSD`, `SubtotalUSD`, `SalesTaxUSD` and `TotalUSD`, and `Currency` is `USD`. This generic CSV is not guaranteed to match Xero's import schema. Asset event history is available at `GET /api/mallet/assets/<asset-id>/history.csv` within the caller's visible state.
 
 ## Snapshot move-in API
 

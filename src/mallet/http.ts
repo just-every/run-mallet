@@ -103,7 +103,7 @@ import {warrantyPage,warrantyFormInput} from './ui/warranty'
 import {intakePage,intakeFormInput} from './ui/intake'
 import {intakeSecret,expireIntakeSecrets,purgeIntakeSecrets} from './intake-secrets'
 import {tracePage,traceFormInput} from './ui/stock-trace'
-import {tireQuoteFormInput,tireQuoteSummary} from './ui/estimates'
+import {printableEstimate,tireQuoteFormInput} from './ui/estimates'
 import {traceReport} from './stock-trace'
 import {accountsPage,customerFormInput} from './ui/customers'
 import {accountResultsPage} from './ui/account-results'
@@ -128,7 +128,7 @@ import {turnaroundPage} from './ui/turnaround'
 import {turnaroundReport} from './reports/turnaround'
 import {routingCommand} from './routing-door'
 import {scopedPromises,internalPromiseCommands} from './promises'
-import {boardFilter,repairBoard,scopedFlow} from './flow'
+import {boardFilter,repairAvailability,repairBoard,scopedFlow} from './flow'
 import {sendPromiseNotice} from './promise-door'
 import {promiseFormInput} from './ui/promises'
 import {timePanel,timeFormInput} from './ui/time'
@@ -157,7 +157,6 @@ import {identity,originGuard,human,agentKey,HttpError,type Actor} from './auth'
 import {execute,find,load,MalletError,type Row,type State} from './model'
 import {assetHistoryCsv,assetRegisterCsv} from './workshop'
 import {profile} from './profile'
-import branding from '../branding.json'
 import {catalogue} from './pier'
 import {mediaResponse} from './media/http'
 import {uploadScope} from './media/service'
@@ -165,7 +164,7 @@ import {uploadView} from './media/types'
 import {mediaPage,mediaPreview} from './ui/media'
 import {restorePage} from './ui/restore'
 import {UNVERIFIED_ERASURE_HISTORY} from './restore/notice.mjs'
-import {e,rows,money,when,status,type Names} from './ui/common'
+import {e,rows,when,type Names} from './ui/common'
 import {page,type Section,type Counts} from './ui/shell'
 import {conflictPage} from './ui/conflict'
 import {errorMessage,notFound,refused} from './ui/errors'
@@ -177,7 +176,7 @@ import {qualityFormInput} from './ui/quality'
 import {printPath,scanCounterLabel,type CounterPrint} from './counter-print'
 import {counterPrintPage,scanLabelPage} from './ui/counter-print'
 import {jobPage} from './ui/job'
-import {taxPage,taxNotice,taxPolicyLink,invoiceTotals,lineTax} from './ui/tax'
+import {taxPage,taxNotice,taxPolicyLink} from './ui/tax'
 import {moveIn,importPreview,importJournal,dataPage} from './ui/data'
 import {shopmonkeyImportForm,shopmonkeyImportReview} from './ui/shopmonkey-import'
 import {shopmonkey} from './imports/shopmonkey'
@@ -318,9 +317,9 @@ function formInput(data:FormData) {
  }
  if(input.command==='rateProfile.save'){input.laborRateCents=Math.round(Number(input.laborRateUsd)*100);if(!input.id)delete input.id}
  if(input.command==='estimate.prepare'&&input.supplement==='yes')input.supplement=true
- if(input.command==='estimate.prepare'&&input.replacementSource) {
+ if(['estimate.prepare','estimate.revise'].includes(input.command)&&input.replacementSource) {
   let source:any;try{source=JSON.parse(input.replacementSource)}catch{throw new HttpError(400,'invalid_replacement')}
-  input.lines=[{kind:source.kind,description:source.description,quantity:Number(input.replacementQuantity),unitCents:Math.round(Number(input.replacementPrice)*100),...(source.kind==='fee'?{feeTaxable:source.feeTaxable}:{}),replaces:{estimateId:source.estimateId,revision:source.revision,lineId:source.lineId}}]
+  input.lines=[{...(input.command==='estimate.revise'?{id:source.replacementId}:{}),kind:source.kind,description:source.description,quantity:Number(input.replacementQuantity),unitCents:Math.round(Number(input.replacementPrice)*100),...(source.kind==='fee'?{feeTaxable:source.feeTaxable}:{}),replaces:{estimateId:source.estimateId,revision:source.revision,lineId:source.lineId}}]
  }
  if(input.command==='tax.discountRule')input.rateBps=Number(input.rateBps)
  if(input.command==='tax.suppliesRule'){input.fixedCents=Math.round(Number(input.fixedUsd)*100);input.rateBps=Number(input.rateBps);input.capCents=Math.round(Number(input.capUsd)*100);input.taxable=data.has('taxable')}
@@ -780,6 +779,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    return page('Declined-work review',declinedReviewPage(raw,job),actor,200,{section:'jobs'})
   }
   const fullState=await load(env.DB),state=visible(fullState,actor)
+  const repairs=human(actor)?state:{...state,availability:repairAvailability(fullState)}
   if(path==='/app/retention'){if(actor.role!=='owner')throw new HttpError(403,'owner_required');return page('Retention & erasure',retentionPage(state,url.searchParams.get('customerId')??''),actor,200,{section:'data'})}
   if(path==='/api/mallet/catalogue'){if(actor.role==='member')throw new HttpError(403,'manager_required');return json(await catalogue(env,await connectorSecret(env,'pier','PIER_SESSION')))}
   if(path==='/app/calendar'){if(!human(actor))throw new HttpError(403,'manager_required');return page('Resource calendar',calendarPage(state,(await operators(env.DB)).names,url.searchParams),actor,200,{section:'jobs'})}
@@ -790,7 +790,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const patternMatch=path.match(/^\/api\/mallet\/warranty-patterns\/([^/]+)$/)
   if(patternMatch){if(!human(actor))throw new HttpError(403,'manager_required');return json(warrantyPacket(state,patternMatch[1]))}
   if(path==='/api/mallet/state')return json({actor,...state})
-  if(path==='/api/mallet/board')return json(repairBoard(state,new Date().toISOString(),boardFilter(url.searchParams)))
+  if(path==='/api/mallet/board')return json(repairBoard(repairs,new Date().toISOString(),boardFilter(url.searchParams)))
   const invoicePage=path.match(/^\/app\/invoices\/([^/]+)$/)
   if(invoicePage){if(actor.role!=='owner')throw new HttpError(403,'owner_required');const invoice=rows(state,'invoice').find(i=>i.id===invoicePage[1]);if(!invoice||invoice.status==='draft')throw new HttpError(404,'not_found');return page('Issued invoices',invoiceDocumentsPage(state,invoice),actor,200,{section:'jobs'})}
   const documentPath=path.match(/^\/(app|api\/mallet)\/invoice-documents\/([^/.]+)(\.pdf|\.txt|\/print)$/)
@@ -806,10 +806,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(!await env.DB.prepare(`SELECT 1 AS ok WHERE (${auth.authority.sql})`).bind(...auth.authority.params).first())throw new HttpError(403,'manager_required')
    return csv(assetRegisterCsv(state,(url.searchParams.get('q')??'').slice(0,200),profile.equipmentCategory.label),'mallet-asset-register')
   }
-  const counts:Counts={board:waiting(state).total,jobs:rows(state,'job').filter(j=>repair(state,j).column!=='closed').length},frame=(section:Section,more={})=>({section,counts,...more})
+  const counts:Counts={board:waiting(repairs).total,jobs:rows(state,'job').filter(j=>repair(repairs,j).column!=='closed').length},frame=(section:Section,more={})=>({section,counts,...more})
   if(path==='/app'&&edition.registerHome)return redirect('/app/customers')
   if(path==='/app'){
-   const board=shopBoard(state,actor,(await operators(env.DB)).names,url.searchParams.get('ro'),boardFilter(url.searchParams))
+   const board=shopBoard(repairs,actor,(await operators(env.DB)).names,url.searchParams.get('ro'),boardFilter(url.searchParams))
    const shop=actor.role!=='agent'?await readShopProfile(env.DB):null
    const body=board.body.replace('id="board"',`id="board" data-board-version="${state.version}"`).replace('class="empty-board"',`class="empty-board" data-board-version="${state.version}"`)
    return page('Shop Board',taxNotice(state,actor)+(shop?staffShopProfile(shop,actor.role):'')+body,actor,200,frame('board',{subtitle:board.subtitle,aside:board.aside,liveBoard:true}))
@@ -951,10 +951,10 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(requestId&&!checkIn)throw new HttpError(404,'not_found')
    return page('Register a vehicle',vehicleRegistrationPage(checkIn?checkInVehicle(checkIn):{},requestId),actor,200,frame('jobs'))
   }
-  if(path==='/app/jobs'&&edition.registerHome)return page(edition.copy.bookings,repairOrders(state,(await operators(env.DB)).names,actor,url.searchParams),actor,200,frame('jobs'))
+  if(path==='/app/jobs'&&edition.registerHome)return page(edition.copy.bookings,repairOrders(repairs,(await operators(env.DB)).names,actor,url.searchParams),actor,200,frame('jobs'))
   if(path==='/app/jobs'){
    const names=(await operators(env.DB)).names
-   return page('Repair orders',repairOrders(state,names,actor,url.searchParams),actor,200,frame('jobs'))
+   return page('Repair orders',repairOrders(repairs,names,actor,url.searchParams),actor,200,frame('jobs'))
   }
   if(path==='/app/customers')return page(edition.copy.register,customers(state,actor,url.searchParams.get('type')??'vehicle',(url.searchParams.get('q')??'').slice(0,200)),actor,200,frame('customers',{subtitle:e(edition.copy.registerIntro)}))
   if(path==='/app/approvals')return page('Approvals',(human(actor)?chasePage(state):'')+approvals(state),actor,200,frame('approvals',{subtitle:'Every price, dispatch plan and invoice a person approved, at its exact revision.'}))
@@ -1028,10 +1028,17 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
   const importedHistory=asset&&human(actor)?await hasTekmetricHistory(env.DB,asset[1]):false
   const inspectionLinks=job&&human(actor)&&rows(state,'inspectionReportQuestion').some(q=>q.jobId===job[1])?await liveInspectionLinkIds(env.DB,job[1]):undefined
   const jobAssetId=job&&actor.role==='owner'?rows(state,'job').find(r=>r.id===job[1])?.assetId:null
-  const view=asset?assetPage(state,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)])),importedHistory):job?jobPage(jobAssetId?await declinedOutreachState(env,state,jobAssetId):state,job[1],actor,people!.names,photos,actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list,url.searchParams.getAll('pickupCost'),inspectionLinks,actor.role==='owner'?await localServiceReminderIds(env.DB):undefined):null
+  const view=asset?assetPage(repairs,asset[1],actor,people!.names,people!.list,Object.fromEntries(bookingFields.filter(k=>url.searchParams.has(k)).map(k=>[k,url.searchParams.get(k)!.slice(0,200)])),importedHistory):job?jobPage(jobAssetId?await declinedOutreachState(env,state,jobAssetId):repairs,job[1],actor,people!.names,photos,actor.role!=='agent'?await diagnosisMedia(env.DB,actor,auth.authority,job[1]):[],people!.list,url.searchParams.getAll('pickupCost'),inspectionLinks,actor.role==='owner'?await localServiceReminderIds(env.DB):undefined):null
   if(view)return page(view.title,view.body,actor,200,frame(asset?'customers':'jobs',{subtitle:view.subtitle}))
   const print=path.match(/^\/app\/estimates\/([^/]+)\/print$/)
-  if(print){const estimate=rows(state,'estimate').find(x=>x.id===print[1]);if(!estimate)throw new HttpError(404,'not_found');const rev=estimate.revisions.at(-1);return page(profile.customerEstimate?.title??'Repair estimate',`<section class="card print-sheet">${profile.customerEstimate?`<p><strong>${e(branding.name)}</strong></p><p>${e(profile.customerEstimate.introduction)}</p>`:''}<p class="sub">${estimate.supplementOf?`Supplement ${e(estimate.sequence)} · incremental scope · `:''}Revision ${e(rev.n)} · ${status(estimate.status)}</p>${estimate.supplementOf?`<p>${e(estimate.reason)}</p><p>Prior accepted scope and completed work remain unchanged. Decide only the incremental lines below.</p>`:''}${tireQuoteSummary(rev)}<ul class="list">${rev.lines.map((l:any)=>`<li class="plain"><span class="row-name">${e(l.description)}</span><span class="row-meta">${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax · ${lineTax(l)}</span></li>`).join('')}</ul>${invoiceTotals(rev.totals)}<p>Tell the shop exactly which lines you authorize. The shop records your decision and its evidence against this revision.</p></section>`,actor,200,frame('jobs'))}
+  if(print){
+   const estimate=rows(state,'estimate').find(x=>x.id===print[1])
+   const revisions=url.searchParams.getAll('revision')
+   if(!estimate||revisions.length>1||revisions.length&&!/^[1-9]\d*$/.test(revisions[0]))throw new HttpError(404,'not_found')
+   const body=printableEstimate(repairs,estimate,revisions.length?Number(revisions[0]):undefined)
+   if(!body)throw new HttpError(404,'not_found')
+   return page(profile.customerEstimate?.title??'Repair estimate',body,actor,200,frame('jobs'))
+  }
   throw new HttpError(404,'not_found')
  } catch(error:any) {
   if(error instanceof Error&&/\bTEKMETRIC_ASSET_IN_USE\b/.test(error.message))

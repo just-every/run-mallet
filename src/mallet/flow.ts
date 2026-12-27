@@ -1,7 +1,7 @@
 import {handover} from './returns'
 import {assertSubletsReady,jobSublets} from './sublet'
 import {bump,choice,event,expectVersion,fail,find,integer,put,rows,text,who,type Context,type Handler,type Row,type State} from './model'
-import {openJob} from './workshop'
+import {openJob,workReceiptHold} from './workshop'
 import {jobEstimates,supersededSubstitute} from './supplement-scope'
 import {qualityStatus} from './quality'
 import {currentPromisePlan,promiseProjection} from './promises'
@@ -18,12 +18,30 @@ export const flowRecord=(s:State,jobId:string)=>(s.records.flow??[]).find(f=>f.j
 const list=(s:State,kind:string)=>s.records[kind]??[]
 const manager=(c:Context)=>{if(!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','An owner or service advisor manages the repair board.',null,403)}
 
+export const openRepair=(job:Row)=>job.status==='booked'||job.status==='working'
+export const dispatchAvailable=(job:Row,p:Row)=>openRepair(job)&&!job.actuals.length&&p.jobVersion===job.version
+
+// Display only the operational status of visible estimates and work lines.
+// Purchasing and subcontract records stay outside the assigned crew's view.
+export function repairAvailability(s:State){
+ return {
+  superseded:(estimate:Row)=>supersededSubstitute(s,estimate),
+  hold:(jobId:string,estimateId:string,revision:number,lineId:string)=>workReceiptHold(s,jobId,estimateId,revision,lineId),
+ }
+}
+export type BoardState=State & {availability?:ReturnType<typeof repairAvailability>}
+export const availability=(s:BoardState)=>s.availability??repairAvailability(s)
+export function activeEstimates(s:BoardState,job:Row) {
+ const {superseded}=availability(s)
+ return jobEstimates(s,job).filter(q=>!superseded(q))
+}
+
 /** Precedence: closed > collected > ready > quality > approval > parts > work > diagnosis > intake. */
 export function flowStage(s:State,job:Row):Stage {
  if(job.status==='canceled'||job.status==='lost')return 'closed'
  if(flowRecord(s,job.id)?.collection)return job.status==='invoiced'?'closed':'collected'
  if(job.status==='completed'||job.status==='invoiced')return 'ready'
- const quality=qualityStatus(s,job),quotes=jobEstimates(s,job).filter(q=>!supersededSubstitute(s,q))
+ const quality=qualityStatus(s,job),quotes=activeEstimates(s,job)
  if(job.actuals.length&&(quality.technicianSignoff||quality.items.some((i:any)=>i.item.stage==='post'&&i.result)))return 'quality'
  const authorised=quotes.some(q=>q.status==='authorised')
  if(quotes.some(q=>['draft','approved','sent'].includes(q.status))||quotes.length&&!authorised)return 'approval'
@@ -34,24 +52,24 @@ export function flowStage(s:State,job:Row):Stage {
 
 /** What holds a repair back, each from a retained record; nothing here is inferred or sent. */
 export function flowBlockers(s:State,job:Row,stage:Stage,projection:any):string[] {
- const blockers:string[]=[],quotes=jobEstimates(s,job).filter(q=>!supersededSubstitute(s,q)),invoice=list(s,'invoice').find(i=>i.jobId===job.id),flow=flowRecord(s,job.id)
+ const blockers:string[]=[],quotes=activeEstimates(s,job),invoice=list(s,'invoice').find(i=>i.jobId===job.id),flow=flowRecord(s,job.id)
  if(stage==='closed')return blockers
  for(const r of jobSublets(s,job.id))if(!r.receipt)blockers.push(`Outside custody: ${r.item} at ${r.supplier}; ETA ${r.etaHistory.at(-1).eta}`)
- for(const q of quotes){
+ if(openRepair(job))for(const q of quotes){
   const label=q.supplementOf?`Supplement ${q.sequence}`:'Estimate'
   if(q.status==='draft')blockers.push(`${label} waiting for a person to approve`)
   if(q.status==='approved')blockers.push(`${label} approved but not shared with the customer`)
   if(q.status==='sent')blockers.push(`${label} waiting for the customer’s decision`)
  }
  if(quotes.length&&quotes.every(q=>q.status==='declined'))blockers.push('Customer declined all work')
- if(list(s,'proposal').some(p=>p.jobId===job.id&&p.status==='pending'))blockers.push('Dispatch plan waiting for a decision')
+ if(list(s,'proposal').some(p=>p.jobId===job.id&&p.status==='pending'&&dispatchAvailable(job,p)))blockers.push('Dispatch plan waiting for a decision')
  if(['parts','work','quality','approval'].includes(stage))for(const part of currentPromisePlan(s,job.id)?.revisions.at(-1)?.parts??[])if(!part.receivedAt)blockers.push(`Waiting for ${part.name}: staff-reported ETA ${part.eta}`)
  if(stage==='quality')for(const b of qualityStatus(s,job).blockers)blockers.push(b.reason)
  if(projection.status==='overdue')blockers.push('Customer promise overdue')
  if(projection.status==='at-risk')blockers.push('Customer promise at risk')
  if(stage==='ready'){
-  if(!invoice)blockers.push('Invoice not prepared')
-  else if(invoice.status==='draft')blockers.push('Invoice waiting for a person to approve')
+  if(!invoice&&!job.invoiceId)blockers.push('Invoice not prepared')
+  else if(invoice?.status==='draft')blockers.push('Invoice waiting for a person to approve')
   if(!flow?.collection)blockers.push('Collection not recorded')
  }
  if(stage==='collected')blockers.push('Invoice not exported')

@@ -34,7 +34,7 @@ export async function supplementJourney(){
   rotor=await decide(await send(rotor),['labor']);assert.equal(rotor.revisions.length,2);assert.equal(rotor.authorisation.revision,2)
   await refresh();assert.equal((await h.command('work.record',{jobId:job.id,version:job.version,estimateId:rotor.id,revision:1,lineId:'labor',quantity:1},{as:tech.cookie,status:409})).error,'REVISION')
   await work(rotor,'labor',1);await work(rotor,'labor',.001,{status:409});await work(root,'cabin',1,{status:409});await work(root,'pads',2,{status:409});await work(rotor,'labor',1,{as:other.cookie,status:403})
-  await supplementBrowser(h,{job,root,declined,rotor,tech})
+  await supplementBrowser(h,{job,root,declined,rotor,raced,tech})
   // Upward and downward prospective price changes leave every performed price exact.
   let higher=await prepare([{id:'labor',kind:'labor',description:'Remaining brake labor at revised rate',quantity:.5,unitCents:13000,replaces:replaces(root,'labor')}],'Revised labor rate for remaining half hour');higher=await decide(await send(higher),['labor'])
   let lower=await prepare([{id:'pads',kind:'part',description:'Remaining pad at reduced price',quantity:1,unitCents:4000,replaces:replaces(root,'pads')}],'Lower current supplier price for uninstalled pad');lower=await decide(await send(lower),['pads'])

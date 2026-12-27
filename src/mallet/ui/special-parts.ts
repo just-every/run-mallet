@@ -2,7 +2,9 @@
 import {e,field,area,form,box,money,when,rows,select} from './common'
 import {human,type Actor} from '../auth'
 import {activeAlternative,compareAlternatives,mustReceiveAlternative} from '../part-alternatives'
-import {jobEstimates,authorizedCap} from '../supplement-scope'
+import {printPath} from './estimate-history'
+import {estimateLabel,openRepair} from './repair-lines'
+import {jobEstimates,authorizedCap,supersededSubstitute} from '../supplement-scope'
 const etaFields=(part?:any)=>field('Supplier ETA (ISO with timezone)','eta','text',part?.revisions.at(-1).eta??'','required')+area('Supplier acknowledgment evidence','acknowledgment','','required maxlength="4000"')+area('Reason','reason','','required maxlength="2000"')
 
 const usd=(label:string,name:string,value:unknown='0',required=true)=>field(label,name,'number',value,`${required?'required ':''}min="0" step="0.01"`)
@@ -10,8 +12,15 @@ function alternatives(state:any,job:any,part:any,refs:Record<string,unknown>){
  const data=compareAlternatives(state,job,part,new Date().toISOString()),active=activeAlternative(state,part)
  const current=rows(state,'purchaseOrder').find(po=>po.id===data.alternative?.purchaseId)
  const estimate=rows(state,'estimate').find(row=>row.id===data.alternative?.estimateId)
+ const quote=data.quotes.find(q=>q.id===data.alternative?.quoteId)
+ const status=estimate?.status==='authorised'?'Customer approval recorded':estimate?.status==='declined'?'Customer declined'
+  :estimate&&supersededSubstitute(state,estimate)?'Superseded':!openRepair(job)?'Closed without a decision'
+  :estimate?.status==='draft'?'Needs shop approval':estimate?.status==='approved'?'Ready to share':'Waiting for customer decision'
+ const scope=estimate?`<a href="#estimate-${e(estimate.id)}">${e(estimateLabel(estimate,estimate.revisions.at(-1).n))}</a> · ${status}`
+  :'Same customer price. The original charge stays in place with no additional estimate.'
  let body=current?`<p><a href="/app/purchasing#po-${e(current.id)}">Substitute PO ${e(current.reference)}</a> · ${e(current.status)} · ${money(current.totalCents)}
- ${estimate?`<br><a href="/app/estimates/${e(estimate.id)}/print">Substitute estimate</a> · ${estimate.status==='authorised'?'Customer approval recorded':estimate.status==='declined'?'Customer declined':'Fresh customer approval required'}`:''}</p>`:''
+  ${quote?`<br>${e(quote.name)} · ${e(quote.sku)}`:''}<br>${scope}
+  ${part.receipt?part.receipt.purchaseId===current.id?'<br>Substitute received.':'<br>Original part received. This draft did not supply the charge.':''}</p>`:''
  if(part.receipt||!['booked','working'].includes(job.status))return body
  if(current?.shortClose)body+=`<p>Short-closed · ${e(data.outstandingQuantity)} units still need physical receipt. Record a fresh quote for the outstanding quantity.</p>`
  body+=`<p>Current projected finish ${when(data.current.earliestFinishAt)}${data.current.pickupAt?' · promised pickup '+when(data.current.pickupAt):''}</p>`
@@ -49,7 +58,9 @@ export function specialPartsPanel(state:any,job:any,actor:Actor){
  for(const part of parts){
   const revision=part.revisions.at(-1),refs={jobId:job.id,version:job.version,specialPartId:part.id,partVersion:part.version}
   const active=activeAlternative(state,part),substituteRequired=mustReceiveAlternative(state,part)
-  content+=`<article><h3>${e(part.charge.description)}</h3><p>${e(revision.supplier??part.supplier)} · order ${e(revision.orderReference??part.orderReference)}<br>Originally approved quantity ${e(part.charge.quantity)} × ${money(part.charge.unitCents)} · ${money(part.charge.totalCents)} including frozen tax<br>Estimate <a href="/app/estimates/${e(part.estimateId)}/print">revision ${e(part.revision)}</a> · line ${e(part.lineId)}</p><p>Supplier ETA ${when(revision.eta)} · ${part.receipt?'Physical receipt confirmed':'Waiting for actual arrival'}</p>`
+  const source=rows(state,'estimate').find(q=>q.jobId===job.id&&q.id===part.estimateId)
+  const charge=source?`<a href="${e(printPath(source,part.revision))}">${e(estimateLabel(source,part.revision))}</a>`:'Original source unavailable'
+  content+=`<article><h3>${e(part.charge.description)}</h3><p>${e(revision.supplier??part.supplier)} · order ${e(revision.orderReference??part.orderReference)}<br>Originally approved quantity ${e(part.charge.quantity)} × ${money(part.charge.unitCents)} · ${money(part.charge.totalCents)} including frozen tax<br>${charge}</p><p>Supplier ETA ${when(revision.eta)} · ${part.receipt?'Physical receipt confirmed':'Waiting for actual arrival'}</p>`
   content+=`<details><summary>Supplier acknowledgment history</summary><ol>${part.revisions.map((r:any)=>`<li>Revision ${e(r.n)} · ETA ${when(r.eta)} · ${e(r.reason)}<br>${r.supplier?e(r.supplier)+' · order '+e(r.orderReference)+'<br>':''}${e(r.acknowledgment)}<br>Recorded by ${e(r.by.name)} · ${when(r.at)}</li>`).join('')}</ol></details>`
   if(part.receipt)content+=`<p>Received ${e(part.receipt.quantityMilli/1000)} · ${when(part.receipt.receivedAt)} · ${e(part.receipt.reference)}<br>Recorded by ${e(part.receipt.by.name)} · ${when(part.receipt.at)}</p>`
   else if(open){

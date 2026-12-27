@@ -129,6 +129,14 @@ export async function partAlternativesJourney(h) {
  assert.equal((await h.command('purchase.receive',{...receiving,itemBarcode:wrong.barcode},{status:409})).error,'WRONG_PART')
  const first=await h.command('purchase.receive',receiving)
  assert.equal((await planPart()).receivedAt,null)
+ const workPanel=async()=>{
+  const page=await h.request('/app/jobs/'+job.id)
+  assert.equal(page.status,200)
+  return (await page.text()).split('id="work"')[1].split('</section>')[0]
+ }
+ const held=await workPanel()
+ assert.match(held,/held until physical receipt/)
+ assert.ok(!held.includes(`<option value="${replacement.id}"`),'A partial receipt cannot unlock the substitute')
  assert.equal((await blocked()).stage,'parts')
  po=(await h.state()).records.purchaseOrder.find(row=>row.id===po.id)
  const blockerView=async()=> (await h.api('/api/mallet/repairs/'+job.id+'/blockers')).current
@@ -165,6 +173,9 @@ export async function partAlternativesJourney(h) {
  const delivered=(await h.state()).records.specialPart.find(row=>row.id===part.id)
  assert.deepEqual(new Set(delivered.receipt.purchaseReceiptIds),new Set([first.id,last.id]))
  assert.equal(delivered.receipt.quantityMilli,2000)
+ const available=await workPanel()
+ assert.ok(available.includes(`<option value="${replacement.id}"`),'Full receipt unlocks the accepted substitute')
+ assert.ok(!available.includes(`<option value="${replacement.replaces.lineId}"`),'Transferred units cannot also be recorded at the original price')
  const worked=await h.command('work.record',await work())
  assert.equal(worked.actuals.length,2);assert.equal(worked.actuals.at(-1).estimateId,supplement.id)
  assert.equal((await h.command('work.record',{jobId:job.id,version:worked.version,estimateId:root.id,revision:1,lineId:replacement.replaces.lineId,quantity:1},{status:409})).error,'QUANTITY_EXCEEDED')
@@ -189,6 +200,10 @@ export async function partAlternativesJourney(h) {
   reference:fallback.reference+'-UNCHANGED',shipTo:fallback.shipTo})
  const state=await h.state(),selected=state.records.specialPart.find(row=>row.id===fallback.part.id).alternative
  assert.equal(selected.estimateId,null)
+ const fallbackHtml=await (await h.request('/app/jobs/'+fallback.job.id)).text()
+ const obsolete=fallbackHtml.split(`id="estimate-${firstDraft.supplement.id}"`)[1].split('</section>')[0]
+ assert.match(obsolete,/Superseded substitute/);assert.doesNotMatch(obsolete,/Approve estimate/)
+ assert.match(fallbackHtml,/Same customer price\. The original charge stays in place/)
  assert.equal(state.records.estimate.filter(row=>row.jobId===fallback.job.id).length,2,'Same price creates no additional supplement')
  assert.equal((await h.command('purchase.approve',{purchaseId:firstDraft.purchase.id,version:1,reason:'Old draft'},{status:409})).error,'ALTERNATIVE_SUPERSEDED')
  assert.equal((await h.command('estimate.approve',{estimateId:firstDraft.supplement.id,version:1,revision:1},{status:409})).error,'ALTERNATIVE_SUPERSEDED')

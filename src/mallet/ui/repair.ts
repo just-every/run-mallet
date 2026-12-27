@@ -3,7 +3,7 @@ import {timeRange,timeSeconds} from '../time'
 // the board column it stands in and its blocker chip. Everything here is derived from records; nothing is stored.
 import {rows,type Tone} from './common'
 import {jobEstimates,authorizedCap} from '../supplement-scope'
-import {flowStage,stages,type Stage} from '../flow'
+import {activeEstimates,availability,dispatchAvailable,openRepair,flowStage,stages,type Stage} from '../flow'
 
 export type Column=Stage
 export const columns:[Column,string][]=stages.map(([id,label])=>[id,label])
@@ -25,35 +25,45 @@ export const hrs=(value:number)=>`${Number(value.toFixed(2))} hr${value===1?'':'
 
 export function repair(state:any,job:any):Repair {
  const asset=rows(state,'asset').find(a=>a.id===job.assetId)??job.asset,estimate=rows(state,'estimate').find(x=>x.id===job.estimateId),invoice=rows(state,'invoice').find(x=>x.jobId===job.id)
- const rev=estimate?.revisions?.at(-1),plans=rows(state,'proposal').filter(p=>p.jobId===job.id&&p.status==='pending'),{sold,clocked,runningTimers}=hours(state,job)
+ const rev=estimate?.revisions?.at(-1),plans=rows(state,'proposal').filter(p=>p.jobId===job.id&&p.status==='pending'&&dispatchAvailable(job,p)),{sold,clocked,runningTimers}=hours(state,job)
  const column=flowStage(state,job)
+ const scopes=activeEstimates(state,job)
+ const pending=scopes.find(q=>q.supplementOf&&!q.authorisation)
  let chip:[string,Tone]=['Booked','']
  if(job.status==='canceled'||job.status==='lost')chip=[job.status==='lost'?'Lost':'Canceled','']
  else if(column==='closed')chip=['Collected and invoiced','']
  else if(column==='collected')chip=['Collected · invoice not exported','green']
- else if(column==='ready')chip=job.status==='invoiced'?['Invoiced · not collected','amber']:invoice?.status==='approved'?['Ready for pickup','green']:invoice?['Invoice draft','amber']:['Ready to invoice','']
+ else if(column==='ready')chip=job.status==='invoiced'?['Invoiced · not collected','amber']:invoice?.status==='approved'?['Ready for pickup','green']:invoice?['Invoice draft','amber']:job.invoiceId?['Invoice prepared','']:['Ready to invoice','']
  else if(column==='quality')chip=['Quality check','violet']
  else if(column==='parts')chip=['Waiting for parts','amber']
  else if(column==='work'&&job.status==='working')chip=[inBay(job.bayId,sold?`${clock(clocked)}/${Number(sold.toFixed(2))} h`:''),'violet']
+ else if(column==='work'&&scopes.some(q=>q.supplementOf&&q.status==='authorised'))chip=['Supplement authorized','green']
  else if(column==='work'&&estimate?.authorisation){const n=estimate.authorisation.lineIds.length,of=rev.lines.length;chip=[n===of?(n===1?'Authorized':`All ${n} authorized`):`${n} of ${of} authorized`,'green']}
  else if(column==='work')chip=['Authorized','green']
+ else if(column==='approval'&&pending)chip=[`Supplement ${pending.sequence} · ${pending.status==='draft'?'shop review':pending.status==='approved'?'ready to share':'customer decision'}`,'amber']
  else if(column==='approval'&&estimate?.status==='declined')chip=['All work declined','amber']
  else if(column==='approval'&&estimate?.status==='sent')chip=[`Shared ${shared[estimate.sent.at(-1)?.method]??''}`.trim(),'amber']
  else if(column==='approval'&&estimate?.status==='authorised')chip=['Supplement waiting','amber']
  else if(column==='approval'&&estimate)chip=estimate.status==='approved'?['Ready to share','cyan']:rev.preparedBy.role==='agent'?['Draft to approve','amber']:['Draft','']
  else if(column==='diagnosis')chip=['Diagnosis','cyan']
- if(plans.length&&column!=='closed')chip=['Needs approval','amber']
+ if(plans.length)chip=['Dispatch needs approval','amber']
  return {job,asset,estimate,rev,invoice,plans,column,chip,sold,clocked,runningTimers}
 }
 
 // Work an agent prepared that waits for a person: draft estimates, dispatch plans and invoice drafts.
 export function waiting(state:any) {
- const estimates=rows(state,'estimate').filter(x=>x.status==='draft'&&x.revisions.at(-1).preparedBy.role==='agent')
- const plans=rows(state,'proposal').filter(p=>p.status==='pending'&&p.preparedBy.role==='agent')
+ const {superseded}=availability(state)
+ const jobs=new Map(rows(state,'job').filter(openRepair).map(j=>[j.id,j]))
+ const estimates=rows(state,'estimate').filter(x=>jobs.has(x.jobId)&&x.status==='draft'&&x.revisions.at(-1).preparedBy.role==='agent'&&!superseded(x))
+ const plans=rows(state,'proposal').filter(p=>p.status==='pending'&&p.preparedBy.role==='agent'&&jobs.has(p.jobId)&&dispatchAvailable(jobs.get(p.jobId)!,p))
  const invoices=rows(state,'invoice').filter(x=>x.status==='draft'&&x.preparedBy.role==='agent')
  const agents=[...estimates.map(x=>x.revisions.at(-1).preparedBy.name),...plans.map(p=>p.preparedBy.name),...invoices.map(x=>x.preparedBy.name)]
  return {estimates,plans,invoices,agent:agents[0] as string|undefined,total:estimates.length+plans.length+invoices.length,jobIds:[...plans.map(p=>p.jobId),...estimates.map(x=>x.jobId),...invoices.map(x=>x.jobId)]}
 }
 
 // What each recorded event reads as on the board's activity list and a repair order's history.
-export const eventNames:Record<string,string>={'agreement.redeemVisit':'Fleet maintenance visit redeemed','diagnosis.record':'Diagnosis recorded','diagnosis.recallAttach':'Recall campaign attached','diagnosis.share':'Diagnosis sharing changed','diagnosisLink.create':'Customer inspection link created','diagnosisLink.revoke':'Customer inspection link revoked','inspectionReport.ask':'Customer asked about the inspection','inspectionReport.approveReply':'Advisor approved an inspection reply','time.clockIn':'Clocked in','time.clockOut':'Clocked out','time.breakStart':'Break started','time.breakEnd':'Break ended','time.start':'Job timer started','time.pause':'Job timer paused','time.correct':'Time correction proposed','time.approveCorrection':'Time correction approved','recipe.prepare':'Service package estimate prepared','pricing.save':'Pricing matrix revision saved','inspectionJob.save':'Service recipe revision saved','inspectionTemplate.save':'Inspection template revision saved','inspection.assign':'Inspection assigned','inspection.record':'Inspection observation recorded','inspection.estimate':'Estimate prepared from inspection','quality.takeover':'Technician assignment taken over','quality.configure':'Quality checklist defined','quality.record':'Quality check recorded','quality.correct':'Corrective work linked','quality.signTechnician':'Technician signed checks','quality.signQuality':'Independent quality decision','quality.override':'Quality exception authorized','decline.record':'Declined work saved','decline.reprice':'Declined work repriced','reading.record':'Mileage or hours recorded','serviceInterval.save':'Service due trigger saved','serviceInterval.complete':'Service interval completed','asset.create':'Vehicle registered','asset.update':'Vehicle updated','job.book':'Visit booked','estimate.prepare':'Estimate prepared','estimate.revise':'Estimate revised','estimate.approve':'Estimate approved','estimate.markSent':'Estimate shared','estimate.authorise':'Customer authorization recorded','work.record':'Parts or labor recorded','job.complete':'Repair completed','invoice.prepare':'Invoice prepared','invoice.approve':'Invoice approved','invoice.export':'Invoice exported','dispatch.prepare':'Dispatch change prepared','dispatch.approve':'Dispatch change approved','flow.priority':'Board priority changed','flow.close':'Repair closed without work','flow.collect':'Collection recorded by staff'}
+export const eventNames:Record<string,string>={
+ 'handoff.propose':'Technician handoff proposed','handoff.acknowledge':'Technician handoff accepted','handoff.decline':'Technician handoff declined',
+ 'specialPart.backorder':'Part on backorder','specialPart.quote':'Part quote recorded','specialPart.prepareAlternative':'Substitute draft prepared',
+ 'specialPart.delay':'Part ETA changed','specialPart.received':'Physical receipt recorded','estimate.customerDecide':'Customer decision recorded',
+ 'agreement.redeemVisit':'Fleet maintenance visit redeemed','diagnosis.record':'Diagnosis recorded','diagnosis.recallAttach':'Recall campaign attached','diagnosis.share':'Diagnosis sharing changed','diagnosisLink.create':'Customer inspection link created','diagnosisLink.revoke':'Customer inspection link revoked','inspectionReport.ask':'Customer asked about the inspection','inspectionReport.approveReply':'Advisor approved an inspection reply','time.clockIn':'Clocked in','time.clockOut':'Clocked out','time.breakStart':'Break started','time.breakEnd':'Break ended','time.start':'Job timer started','time.pause':'Job timer paused','time.correct':'Time correction proposed','time.approveCorrection':'Time correction approved','recipe.prepare':'Service package estimate prepared','pricing.save':'Pricing matrix revision saved','inspectionJob.save':'Service recipe revision saved','inspectionTemplate.save':'Inspection template revision saved','inspection.assign':'Inspection assigned','inspection.record':'Inspection observation recorded','inspection.estimate':'Estimate prepared from inspection','quality.takeover':'Technician assignment taken over','quality.configure':'Quality checklist defined','quality.record':'Quality check recorded','quality.correct':'Corrective work linked','quality.signTechnician':'Technician signed checks','quality.signQuality':'Independent quality decision','quality.override':'Quality exception authorized','decline.record':'Declined work saved','decline.reprice':'Declined work repriced','reading.record':'Mileage or hours recorded','serviceInterval.save':'Service due trigger saved','serviceInterval.complete':'Service interval completed','asset.create':'Vehicle registered','asset.update':'Vehicle updated','job.book':'Visit booked','estimate.prepare':'Estimate prepared','estimate.revise':'Estimate revised','estimate.approve':'Estimate approved','estimate.markSent':'Estimate shared','estimate.authorise':'Customer decision recorded','work.record':'Parts or labor recorded','job.complete':'Repair completed','invoice.prepare':'Invoice prepared','invoice.approve':'Invoice approved','invoice.export':'Invoice exported','dispatch.prepare':'Dispatch change prepared','dispatch.approve':'Dispatch change approved','flow.priority':'Board priority changed','flow.close':'Repair closed without work','flow.collect':'Collection recorded by staff'}

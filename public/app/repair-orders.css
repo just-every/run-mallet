@@ -38,7 +38,8 @@ header.order-grid{padding:14px 18px;align-items:center;background:color-mix(in s
 .order-links nav a{padding:9px 0;color:var(--steel);text-decoration:none;font-weight:500}
 .order-links a+a{border-top:1px solid var(--line)}
 .order-links a:hover{color:var(--cyan-ink)}
-.order-stack [id],#order-tools{scroll-margin-top:84px}
+.order-stack [id],#order-tools,.repair-order [id]{scroll-margin-top:84px}
+.repair-order tr:target td{background:var(--cyan-soft)}
 @media(max-width:1200px){
  .order-workspace.with-tools{grid-template-columns:minmax(0,1fr)}
  .order-jump:not(:focus){position:static;clip-path:none;width:fit-content;height:auto}

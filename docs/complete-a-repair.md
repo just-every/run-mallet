@@ -38,23 +38,35 @@ Check the lines and press **Approve estimate**. This approves this exact revisio
 
 Then **Open printable estimate** to print it or show it to the customer, and record how you shared it with **Shared by** (printed, email, in person or phone) and a **Handoff note**. Press **Record estimate shared**.
 
-Mallet does not email the customer. **Record estimate shared** is your record that you handed it over.
+**Record estimate shared** logs a manual handoff. It sends no email and confirms no delivery. In **Approvals**, open the repair order beside the shop approval to see the exact revision reviewed.
 
-If the job changes before the customer answers, use **Prepare a revised estimate**. A new revision needs approving and sharing again.
+If the job changes before the customer answers, use **Prepare a revised estimate**. Include every line to keep. Approve and share the new revision again. In **Compare revision**, check changed, added, removed and unchanged items and the difference including tax. Older copies are marked **Superseded**. A handoff for an earlier revision only records what was shared then.
 
-## 5. Record the customer's yes, line by line
+## 5. Record the customer's decision, line by line
 
-When the customer answers, tick exactly the lines they said yes to. Unticked lines are declined. Then fill in:
+Wait for an answer on this revision. If the customer has yet to decide, leave the form unsubmitted. Once they answer, tick exactly the lines they said yes to. Unticked lines are declined. Complete these fields.
 
 - **Customer who authorized**.
-- **Authorization method**: in person, phone, email reply or signed.
+- **Authorization method**: in person, phone, email reply, signed or other.
 - **Authorization evidence / reference**: what they said and where, such as `Called 9:40, yes to oil and service`.
 
-Press **Record customer authorization**. The estimate table now shows each line as **Authorized** or **Declined**, and the authorized total including tax. The authorized estimate is frozen; extra work is a new visit.
+For a full decline, leave all boxes clear. Check the name and evidence against this visit before pressing **Record customer authorization**. The estimate table then shows each line as **Authorized** or **Declined**, with the authorized total including tax.
+
+### If the repair changes
+
+A recorded decision freezes that estimate. On the same open visit, go to **Additional scope on this repair**.
+
+- For a new finding, **Prepare an incremental supplement** with only the extra lines and a reason. Earlier declined items stay declined.
+- For a different price on work still to do, choose **Change the price of unworked authorized scope**. Check the source estimate, revision, line and quantity. Only an accepted replacement moves those units. A pending or declined change leaves the earlier allowance in place. Work already done keeps its price.
+- For a backorder, compare the draft in **Special-order parts** with the current supplement. A newer supplier proposal can supersede a draft. At the same customer price the existing charge remains. A changed price needs a separate decision. Wait for staff to confirm full physical receipt before recording the part, even if the ETA has passed.
+
+Each supplement needs its own shop approval, handoff and customer decision. If another mechanic has used some of the proposed quantity, reload the job and check **Parts & labor**. Revise the proposal for the balance and obtain a fresh decision. For a supplier substitution, return to the backorder to prepare a new draft. Once the repair is complete, use a new visit for later work.
 
 ## 6. Record the work and complete the repair
 
-Under **Parts & labor**, pick an **Authorized item**, enter the **Quantity used / hours worked** and an optional **Work note**, and press **Record parts or labor**. You can only record work against authorized lines, and never more than was authorized.
+Under **Parts & labor**, pick an **Authorized item**, enter the **Quantity used / hours worked** and an optional **Work note**, and press **Record parts or labor**. Check the estimate and revision above the picker. Each entry links to its own line and shows who recorded it. Each entry must fit within the remaining authorized quantity. Time on a timer does not add an invoice line.
+
+To change the lead after work starts, use **Crew & handoff**. Pause the current lead’s timer, describe the work so far and what remains, then wait for the specialist to acknowledge. **Visit history** distinguishes proposed changes from accepted ones.
 
 Before **Complete repair**, use **Quality & road test**:
 
@@ -74,7 +86,9 @@ Under **Handover invoice**:
 2. **Approve invoice** approves that exact invoice.
 3. **Export invoice once** saves the invoice as a CSV, numbered like `M-000001`.
 
-**Download saved invoice CSV** gives you that saved file, every time. The unit price, subtotal, sales tax and total columns are named `UnitUSD`, `SubtotalUSD`, `SalesTaxUSD` and `TotalUSD`, and its `Currency` column reads `USD`. It is a plain Mallet CSV, not an import for any particular accounting product, so map it in your own accounting workflow.
+To explain the total, start in **Repair orders** with the invoice number. Under **Handover invoice**, follow the link on each billed line to the exact decision. A supplemental total covers just that change. Adding all approved totals can count replaced units twice. Mallet combines entries for one estimate, revision and line before rounding, and leaves out declined and unused quantities. For example, two entries of 0.25 hours at the original rate make a single 0.5-hour row. Another half hour at a newly accepted rate has its own row.
+
+**Download saved invoice CSV** gives you that saved file every time. **Match estimates to invoice rows** identifies the source of each group. Use `EstimateId` and `EstimateRevision` together. The invoice has its own revision. The unit price, subtotal, sales tax and total columns are named `UnitUSD`, `SubtotalUSD`, `SalesTaxUSD` and `TotalUSD`, and its `Currency` column reads `USD`. It is a plain Mallet CSV, not an import for any particular accounting product, so map it in your own accounting workflow.
 
 ## 8. Hand over
 

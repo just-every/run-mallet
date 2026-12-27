@@ -38,6 +38,19 @@ export function openJob(c: Context, p: any) {
   if (job.status !== 'booked' && job.status !== 'working') fail('JOB_STATE', job.closure ? `This repair was ${job.status}; book a new visit instead.` : 'This job is already completed.')
   return job
 }
+
+// The work picker and the command must agree on the exact charge held for receipt.
+export function workReceiptHold(s: State, jobId: string, estimateId: string, revision: number, lineId: string) {
+  if (s.records.specialPart?.some(part => part.jobId === jobId && !part.receipt && (
+    (part.estimateId === estimateId && part.revision === revision && part.lineId === lineId) ||
+    (part.alternative?.estimateId === estimateId && part.alternative.lineId === lineId)
+  ))) return 'PART_NOT_RECEIVED'
+  if (jobSublets(s, jobId).some(r => !r.receipt && r.scopes.some((x: any) =>
+    x.estimateId === estimateId && x.revision === revision && x.lineId === lineId
+  ))) return 'SUBLET_CUSTODY'
+  return null
+}
+
 function assetFields(p: any, previous?: Row) {
   const customerEmail = text(p.customerEmail, 'customerEmail', 254, true)
   if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) fail('INPUT', 'Provide a valid customer email.', null, 400)
@@ -124,8 +137,9 @@ export const workshop: Handler = (c, command, p) => {
       const { estimate, rev } = estimateForWork(c.s, job, p)
       const lineId = text(p.lineId, 'lineId'), line = rev.lines.find((l: Row) => l.id === lineId)
       if (!line || !estimate.authorisation.lineIds.includes(lineId)) fail('NOT_AUTHORISED', 'The customer did not authorize this line.')
-      if (rows(c.s, 'specialPart').some(part => part.jobId === job.id && !part.receipt && ((part.estimateId === estimate.id && part.revision === rev.n && part.lineId === lineId) || (part.alternative?.estimateId === estimate.id && part.alternative.lineId === lineId)))) fail('PART_NOT_RECEIVED', 'Receiving staff must confirm actual arrival before this special part is used.')
-      if (jobSublets(c.s,job.id).some(r=>!r.receipt&&r.scopes.some((x:any)=>x.estimateId===estimate.id&&x.revision===rev.n&&x.lineId===lineId))) fail('SUBLET_CUSTODY','Receive the outsourced service before recording it as actual work.')
+      const hold = workReceiptHold(c.s, job.id, estimate.id, rev.n, lineId)
+      if (hold === 'PART_NOT_RECEIVED') fail(hold, 'Receiving staff must confirm actual arrival before this special part is used.')
+      if (hold === 'SUBLET_CUSTODY') fail(hold, 'Receive the outsourced service before recording it as actual work.')
       const quantityMilli = quantity(p.quantity), used = job.actuals.filter((a: any) => a.estimateId === estimate.id && a.revision === rev.n && a.lineId === lineId).reduce((n: number, a: any) => n + a.quantityMilli, 0)
       const cap = authorizedCap(c.s, estimate, line)
       if (used + quantityMilli > cap) fail('QUANTITY_EXCEEDED', 'Actual work cannot exceed the approved, customer authorized quantity.', { lineId, approvedQuantity: cap / 1000, recordedQuantity: used / 1000, remainingQuantity: (cap - used) / 1000 })

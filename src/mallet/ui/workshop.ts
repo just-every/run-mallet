@@ -5,8 +5,10 @@ import {serviceReminderQueue} from './service-reminders'
 import {orderPlan,promiseSettingsPanel} from './promises'
 import {assetType,assetTypeName} from '../asset-types'
 import {assetFormFields,assetDetails,assetEdit,assetTypePicker} from './asset-types'
-import {e,field,select,form,box,rows,badge,status,join,when,person,initials,role,type Names} from './common'
+import {e,field,select,form,box,rows,badge,status,join,money,when,person,initials,role,type Names} from './common'
 import {repair,columns} from './repair'
+import {estimateAnchor,estimateName} from './repair-lines'
+import {supersededSubstitute} from '../supplement-scope'
 import {human,type Actor} from '../auth'
 import {edition,profile} from '../profile'
 import {assetRegister} from '../workshop'
@@ -31,8 +33,8 @@ export function repairOrders(state:any,names:Names,actor:Actor,params:URLSearchP
  const q=(params.get('q')??'').trim().slice(0,200)
  const view=params.get('view')
  const group=view==='open'||view==='invoiced'?view:'all'
- const matches=ordered.map(j=>repair(state,j)).filter(({asset,job})=>
-  !q||[asset?.label,asset?.customerName,asset?.identifier,job.title].some(value=>String(value??'').toLowerCase().includes(q.toLowerCase())))
+ const matches=ordered.map(j=>repair(state,j)).filter(({asset,job,invoice})=>
+  !q||[asset?.label,asset?.customerName,asset?.identifier,job.title,invoice?.number].some(value=>String(value??'').toLowerCase().includes(q.toLowerCase())))
  const active=matches.filter(r=>open(r.job))
  const history=matches.filter(r=>!open(r.job))
  const tab=(key:string,label:string,count:number)=>{
@@ -43,7 +45,7 @@ export function repairOrders(state:any,names:Names,actor:Actor,params:URLSearchP
  const toolbar=`<div class="order-toolbar">
   <nav aria-label="Filter repair orders">${tab('all','All',matches.length)}${tab('open','Open',active.length)}${tab('invoiced','Invoiced',history.length)}</nav>
   <form action="/app/jobs" method="get" role="search"><input type="hidden" name="view" value="${group}">
-   <input type="search" aria-label="Search by customer, vehicle, plate or repair" placeholder="Search repair orders" name="q" maxlength="200" value="${e(q)}"><button>Search</button>
+   <input type="search" aria-label="Search by customer, vehicle, plate, repair or invoice number" placeholder="Search repairs or invoices" name="q" maxlength="200" value="${e(q)}"><button>Search</button>
    ${q?`<a href="/app/jobs?view=${group}">Clear</a>`:''}</form></div>`
  const list=(title:string,items:typeof matches)=>items.length?`<section class="order-list card">
   <header class="order-grid"><h2>${title}</h2><span>Booking</span><span>Bay & technician</span><span>Stage & status</span></header>
@@ -56,7 +58,8 @@ export function repairOrders(state:any,names:Names,actor:Actor,params:URLSearchP
       <div>${e(r.asset?.label)}</div><div class="order-meta">${join(r.asset?.customerName,r.asset?.identifier)}</div></div>
      <div>${when(j.startAt,undefined,'short')}<div class="order-meta">Until ${when(j.endAt,undefined,'short')}</div></div>
      <div><strong>${e(j.bayId)}</strong><div class="order-meta"><span class="avatar" aria-hidden="true">${e(initials(tech))}</span> ${e(tech)}</div></div>
-     <div><strong>${e(stage)}</strong><div>${r.column?badge(r.chip[0],r.chip[1]):status(j.status)}</div></div>
+     <div><strong>${e(stage)}</strong><div>${r.column?badge(r.chip[0],r.chip[1]):status(j.status)}</div>
+      ${r.invoice?`<a href="/app/jobs/${e(j.id)}#invoice">${e(r.invoice.number)} · ${money(r.invoice.totals.totalCents)}</a>`:''}</div>
     </div>${orderPlan(state,actor,names,j)}
    </article>`
   }).join('')}</section>`:''
@@ -107,17 +110,39 @@ export function customers(state:any,actor:Actor,selected='vehicle',query='') {
 
 // Exact-revision decisions a person made on prepared work.
 export function approvals(state:any) {
- const jobs=rows(state,'job'),list=rows(state,'approval').sort((a,b)=>b.at.localeCompare(a.at))
- const label=(a:any)=>{const subject=rows(state,a.subjectKind).find(x=>x.id===a.subjectId),job=jobs.find(j=>j.id===subject?.jobId);return [a.subjectKind==='proposal'?'Dispatch plan':a.subjectKind==='invoice'?'Invoice':'Estimate',job]}
+ const jobs=rows(state,'job'),list=[...rows(state,'approval')].sort((a,b)=>b.at.localeCompare(a.at))
  if(!list.length)return box('Approval record',empty('Exact-revision decisions appear here when a person approves prepared work.'))
- return `<section class="card flush">${table(['Decision','Repair order','Revision','Prepared by','Approved by','When'],list.map(a=>{const [kind,job]=label(a);return [`<span class="strong">${e(kind)}</span>`,job?`<a href="/app/jobs/${e(job.id)}">${e(job.title)}</a><small>${e(job.asset?.label)}</small>`:'Repair job',e(a.revision),`${e(a.preparedBy.name)}<small>${e(role(a.preparedBy.role))}</small>`,e(a.approvedBy.name),when(a.at,undefined,'short')]}),'decisions')}</section>`
+ const decisions=list.map(a=>{
+  const subject=rows(state,a.subjectKind).find(x=>x.id===a.subjectId)
+  const job=jobs.find(j=>j.id===subject?.jobId)
+  let kind=a.subjectKind==='estimate'?'Estimate':'Dispatch plan',target='visit-history',detail=''
+  if(a.subjectKind==='estimate'&&subject){
+   const rev=subject.revisions.at(-1)
+   kind=estimateName(subject)
+   target=estimateAnchor(subject,a.revision)
+   detail=rev.n!==a.revision||supersededSubstitute(state,subject)?'Superseded'
+    :subject.authorisation?`${subject.authorisation.lineIds.length} of ${rev.lines.length} authorized`:'No customer decision recorded'
+  }else if(a.subjectKind==='invoice'){
+   kind='Invoice'
+   target='invoice'
+   detail=subject?.number??''
+  }
+  const link=job?`<a href="/app/jobs/${e(job.id)}#${e(target)}">${e(job.title)}</a><small>${e(job.asset?.label)}</small>`:'Repair job'
+  return [`<span class="strong">${e(kind)}</span>${detail?`<small>${e(detail)}</small>`:''}`,link,e(a.revision),
+   `${e(a.preparedBy.name)}<small>${e(role(a.preparedBy.role))}</small>`,e(a.approvedBy.name),when(a.at,undefined,'short')]
+ })
+ return `<section class="card flush">${table(['Shop approval','Repair order','Revision','Prepared by','Approved by','When'],decisions,'decisions')}</section>`
 }
 
 // operators: the active people a visit can be assigned to; prefill: the booking-form values to restore after a refused booking.
 export function assetPage(state:any,id:string,actor:Actor,names:Names,operators:{id:string,name:string,role:string,status:string}[],prefill:Record<string,string>={},importedHistory=false) {
  const a=rows(state,'asset').find(x=>x.id===id);if(!a)return null
  const jobs=rows(state,'job').filter(j=>j.assetId===id)
- const visits=jobs.length?`<ul class="list">${jobs.map(j=>{const r=repair(state,j);return `<li><a class="row" href="/app/jobs/${e(j.id)}"><span class="row-title"><span class="row-name">${e(j.title)}</span>${r.column&&!registerHome?badge(r.chip[0],r.chip[1]):status(j.status)}</span><span class="row-meta">${when(j.startAt,registerHome?j.endAt:undefined)} · ${join(j.bayId,person(names,j.technicianId))}</span></a></li>`}).join('')}</ul>`:`<p class="muted">${e(importedHistory?'No visits booked in Mallet.':copy.historyEmpty)}</p>`
+ const visits=jobs.length?`<ul class="list">${jobs.map(j=>{
+  const r=repair(state,j)
+  const bill=!registerHome&&r.invoice?`<span class="row-meta">${r.invoice.status==='draft'?'Draft · ':''}${e(r.invoice.number)} · ${money(r.invoice.totals.totalCents)} · ${r.invoice.lines.length} invoice ${r.invoice.lines.length===1?'line':'lines'}</span>`:''
+  return `<li><a class="row" href="/app/jobs/${e(j.id)}"><span class="row-title"><span class="row-name">${e(j.title)}</span>${r.column&&!registerHome?badge(r.chip[0],r.chip[1]):status(j.status)}</span><span class="row-meta">${when(j.startAt,registerHome?j.endAt:undefined)} · ${join(j.bayId,person(names,j.technicianId))}</span>${bill}</a></li>`
+ }).join('')}</ul>`:`<p class="muted">${e(importedHistory?'No visits booked in Mallet.':copy.historyEmpty)}</p>`
  const eraseLabel=registerHome?'Erase unused '+copy.record.toLowerCase():assetType(a)==='vehicle'?'Erase unused vehicle':'Erase unused asset'
  const eraseNote=registerHome?'This erases the unused record. Download a fresh backup afterward.':'This removes this unused asset and its imported personal data. Backups made before erasing still hold it and are refused on restore, so download a fresh backup afterwards. Assets with visits retain their service and financial records.'
  const erase=actor.role==='owner' && !jobs.length && !importedHistory?box(eraseLabel,`<p>${eraseNote}</p>${form('asset.erase',field('Type ERASE to confirm','confirm','text','','required'),eraseLabel,{assetId:a.id},'danger')}`):''

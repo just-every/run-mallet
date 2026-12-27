@@ -5,6 +5,8 @@ import {e,form,money,badge,status,initials,nobr,person,rows,when,select,field,ty
 import {icon} from './icons'
 import {columns,repair,waiting,clock,hrs,eventNames,type Repair} from './repair'
 import {human,type Actor} from '../auth'
+import {currentPromise} from '../promises'
+import {estimateLabel,estimateName,openRepair,quantityText,repairLines,type RepairLines,type WorkLine} from './repair-lines'
 import {repairBoard,stages,priorities,type BoardFilter,type Card} from '../flow'
 
 const bayNumber=(bay:string)=>Number(bay.match(/\d+/)?.[0]??999)
@@ -64,20 +66,50 @@ const taxRate=(lines:any[])=>{const rates=[...new Set(lines.filter(l=>l.taxable)
 
 const line=(l:any,mark:'yes'|'no'|'',meta:string)=>`<div class="workrow">${mark?`<span class="mark ${mark}" aria-hidden="true"></span>`:'<span></span>'}<p><span>${e(l.description)}</span><small>${meta}</small></p><strong class="amount">${money(l.subtotalCents)}</strong></div>`
 
-function detail(r:Repair,state:any,names:Names,actor:Actor,picked:boolean) {
+function approvedLine(item:WorkLine,open:boolean){
+ const {line:l,recorded,replacements,remaining,hold}=item
+ const detail=[`Authorized ${quantityText(l,l.quantityMilli)} · ${quantityText(l,recorded)} recorded`]
+ for(const target of replacements)detail.push(`${quantityText(l,target.line.quantityMilli)} moved to ${e(estimateName(target.estimate))}`)
+ if(remaining)detail.push(`${quantityText(l,remaining)} ${!open?'unused':hold?'awaiting receipt':'remaining'}`)
+ return line(l,'yes',detail.join(' · '))
+}
+
+// Each decision has its own total. Adding them would double-count transferred units.
+function estimateOverview(job:any,view:RepairLines) {
+ return view.quotes.map(q=>{
+  const rev=q.revisions.at(-1),obsolete=view.superseded.has(q.id),open=openRepair(job)
+  const heading=`<h3><a href="/app/jobs/${e(job.id)}#estimate-${e(q.id)}">${e(estimateLabel(q,rev.n))}</a></h3>`
+  if(obsolete)return `<section class="worksection">${heading}<p class="muted">Superseded substitute · reference only</p></section>`
+  const pending=!open?'Closed without a decision':q.status==='draft'?'Needs shop approval':q.status==='approved'?'Ready to share':'Waiting for customer decision'
+  const items=view.items(q).map(item=>{
+   const l=item.line
+   if(!q.authorisation)return line(l,'',`${pending} · ${quantityText(l,l.quantityMilli)}`)
+   return item.authorized?approvedLine(item,open):line(l,'no','Declined')
+  }).join('')
+  return `<section class="worksection">${heading}${items}</section>`
+ }).join('')
+}
+
+function detail(r:Repair,state:any,names:Names,actor:Actor,picked:boolean,view:RepairLines) {
  const {job,asset,estimate,rev}=r,manager=human(actor),auth=estimate?.authorisation
+ const quoted='<p class="muted">Quoted subtotals before tax. Only recorded quantities go on the invoice.</p>'
  let work=''
- if(auth){
-  const yes=rev.lines.filter((l:any)=>auth.lineIds.includes(l.id)),no=rev.lines.filter((l:any)=>!auth.lineIds.includes(l.id)),at=`${when(auth.at,undefined,'short')} · ${e(auth.method)}`
-  work=`<section class="worksection"><h3>Approved work</h3>${yes.map((l:any)=>line(l,'yes',`Authorized ${at}`)).join('')}${no.length?`<h3>Declined work</h3>${no.map((l:any)=>line(l,'no',`Declined ${at}`)).join('')}`:''}<p class="total">Authorized total <strong>${money(auth.totals.totalCents)}</strong> including ${taxRate(yes)}</p></section>`
+ if(view.quotes.length>1)work=quoted+estimateOverview(job,view)
+ else if(auth){
+  const yes=view.items(estimate).filter(l=>l.authorized),no=view.items(estimate).filter(l=>!l.authorized)
+  const at=`${when(auth.at,undefined,'short')} · ${e(auth.method)}`
+  work=quoted+`<section class="worksection"><h3>Customer decision · revision ${e(rev.n)}</h3><p>${at}</p>${yes.map(item=>approvedLine(item,openRepair(job))).join('')}${no.length?`<h3>Declined work</h3>${no.map(item=>line(item.line,'no','Declined')).join('')}`:''}<p class="total">Authorized total <strong>${money(auth.totals.totalCents)}</strong> including ${taxRate(yes.map(item=>item.line))}</p></section>`
  } else if(estimate) work=`<section class="worksection"><div class="section-head"><h3>Estimate, revision ${e(rev.n)}</h3>${status(estimate.status)}</div>${rev.lines.map((l:any)=>line(l,'',`${e(l.quantity)} × ${money(l.unitCents-(l.unitDiscountCents??0))} before tax`)).join('')}<p class="total">Total <strong>${money(rev.totals.totalCents)}</strong> including ${taxRate(rev.lines)}</p></section>`
  else work='<section class="worksection"><h3>Estimate</h3><p class="muted">No estimate prepared yet.</p></section>'
+ if(estimate?.revisions.length>1)work+=`<p><a href="/app/jobs/${e(job.id)}#estimate-${e(estimate.id)}-r${e(estimate.revisions.at(-2).n)}">Compare with the previous estimate</a></p>`
+ if(r.invoice)work+=`<p><a href="/app/jobs/${e(job.id)}#invoice">${r.invoice.status==='draft'?'Draft invoice':'Handover invoice'} ${e(r.invoice.number)} · ${money(r.invoice.totals.totalCents)}</a></p>`
  const plan=r.plans[0]
  let decide=''
  if(plan){
-  const late=plan.plan.endAt>job.endAt
-  decide=`<section class="decision"><h3 class="issue">Needs a decision</h3><div class="workrow issue-row"><span class="mark issue" aria-hidden="true"></span><p><span>${e(plan.reason)}</span><small>Prepared by ${e(plan.preparedBy.name)} · ${when(plan.preparedAt,undefined,'short')}</small></p></div>${late?`<div class="risk">${icon('alert')}<p><strong>Finishes after the promised time</strong>Promised ${when(job.endAt,undefined,'short')}; the plan finishes ${when(plan.plan.endAt,undefined,'short')}.</p></div>`:''}<h3>Options</h3><div class="option chosen"><p class="option-top"><strong>Approve the plan</strong><span class="cost">${e(plan.plan.bayId)} · ${e(person(names,plan.plan.technicianId))}</span></p><p>${when(plan.plan.startAt,plan.plan.endAt)}</p></div><div class="option"><p class="option-top"><strong>Keep as is</strong><span class="cost">No change</span></p><p>${e(job.bayId)} · ${e(person(names,job.technicianId))} · ${when(job.startAt,job.endAt,'short')}</p></div>${manager?`<div class="actions">${form('dispatch.approve','',`Apply`,{proposalId:plan.id,version:plan.version})}<a class="button" href="/app?ro=none#board">Keep as is</a></div><p class="muted">Bay and technician availability is checked again when you apply.</p>`:''}</section>`
- } else if(estimate?.status==='draft'&&manager&&!['completed','invoiced'].includes(job.status)) decide=`<section class="decision"><h3>Needs a decision</h3><p class="muted">Prepared by ${e(rev.preparedBy.name)} · ${when(rev.preparedAt,undefined,'short')}. Approve this exact revision before it is shared with ${e(asset?.customerName)}.</p><div class="actions">${form('estimate.approve','','Approve estimate',{estimateId:estimate.id,version:estimate.version,revision:rev.n})}<a class="button" href="/app/jobs/${e(job.id)}">Open repair order</a></div></section>`
+  const pickup=currentPromise(state,job.id)?.revisions.at(-1)?.pickupAt
+  const end=pickup??job.endAt,late=plan.plan.endAt>end
+  decide=`<section class="decision"><h3 class="issue">Dispatch needs approval</h3><div class="workrow issue-row"><span class="mark issue" aria-hidden="true"></span><p><span>${e(plan.reason)}</span><small>Prepared by ${e(plan.preparedBy.name)} · ${when(plan.preparedAt,undefined,'short')}</small></p></div>${late?`<div class="risk">${icon('alert')}<p><strong>Finishes after ${pickup?'promised pickup':'the booked slot'}</strong>${pickup?'Promised pickup':'Booked until'} ${when(end,undefined,'short')}; the plan finishes ${when(plan.plan.endAt,undefined,'short')}.</p></div>`:''}<h3>Options</h3><div class="option chosen"><p class="option-top"><strong>Approve the plan</strong><span class="cost">${e(plan.plan.bayId)} · ${e(person(names,plan.plan.technicianId))}</span></p><p>${when(plan.plan.startAt,plan.plan.endAt)}</p></div><div class="option"><p class="option-top"><strong>Keep as is</strong><span class="cost">No change</span></p><p>${e(job.bayId)} · ${e(person(names,job.technicianId))} · ${when(job.startAt,job.endAt,'short')}</p></div>${manager?`<div class="actions">${form('dispatch.approve','',`Apply`,{proposalId:plan.id,version:plan.version})}<a class="button" href="/app?ro=none#board">Keep as is</a></div><p class="muted">Bay and technician availability is checked again when you apply.</p>`:''}</section>`
+ } else if(estimate?.status==='draft'&&manager&&openRepair(job)) decide=`<section class="decision"><h3>Needs a decision</h3><p class="muted">Prepared by ${e(rev.preparedBy.name)} · ${when(rev.preparedAt,undefined,'short')}. Approve this exact revision before it is shared with ${e(asset?.customerName)}.</p><div class="actions">${form('estimate.approve','','Approve estimate',{estimateId:estimate.id,version:estimate.version,revision:rev.n})}<a class="button" href="/app/jobs/${e(job.id)}">Open repair order</a></div></section>`
  const events=rows(state,'event').filter(v=>v.jobId===job.id).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,3)
  const recent=events.length?`<section class="recent"><h3>Latest on this repair order</h3>${events.map(v=>`<p>${icon('clock')}${when(v.at,undefined,'short')}<span>${e(eventNames[v.kind]??v.kind)} · ${e(v.actor?.name)}</span></p>`).join('')}</section>`:''
  const pill=r.chip[1]?badge(r.chip[0],r.chip[1]):status(job.status)
@@ -93,5 +125,5 @@ export function shopBoard(state:any,actor:Actor,names:Names,ro:string|null,filte
  }
  // ?ro=none closes the panel (its ×, or Keep as is); otherwise the chosen repair order, else the first decision waiting.
  const w=waiting(state),chosen=ro==='none'?undefined:(ro&&all.find(r=>r.job.id===ro))||all.find(r=>r.job.id===w.jobIds[0])
- return {subtitle,body:`${bays(open,names)}${advisor(state)}${filters(state,names,filter)}${board(all,state,names,filter,chosen?.job.id)}<div class="bottom">${activity(state)}</div>`,aside:chosen?detail(chosen,state,names,actor,!!ro):''}
+ return {subtitle,body:`${bays(open,names)}${advisor(state)}${filters(state,names,filter)}${board(all,state,names,filter,chosen?.job.id)}<div class="bottom">${activity(state)}</div>`,aside:chosen?detail(chosen,state,names,actor,!!ro,repairLines(state,chosen.job)):''}
 }

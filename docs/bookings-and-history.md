@@ -25,10 +25,12 @@ The asset's page lists **Every visit** with its status:
 | `completed` | The repair is done and ready to invoice. |
 | `invoiced` | The invoice has been exported. |
 
-The workshop's **Repair jobs** list shows open jobs first, earliest start first, each with its estimate or invoice stage beside its status (for example `estimate sent` while you wait for the customer). Invoiced visits follow, most recent first.
+**Repair orders** lists open jobs first, earliest start first. Invoiced visits follow, most recent first. An advisor can also search by invoice number. Open the visit for the matching date and vehicle. Follow **Visit history** to compare revisions and check the decisions, or **Handover invoice** to trace billed quantities to their estimate lines.
 
 Booking another visit keeps the earlier ones. **Download service history CSV** downloads the asset's whole history: every visit and every recorded step.
 
 ## Dispatch changes
 
-An agent can prepare a change to a job's bay, technician or time, with its reason. It appears on the job under **Prepared dispatch plans**. When you press **Approve dispatch plan**, Mallet checks the bay and technician are still free before it moves the job.
+An agent can prepare a change to a job's bay, technician or time, with its reason. It appears on the job under **Prepared dispatch plans**. A pending proposal leaves the original booking in place. **Approve dispatch plan** checks that the job is unchanged, has no recorded work and the bay and technician are still free. A booking end is separate from any promised pickup time.
+
+Once work is recorded, use **Crew & handoff** to change leads. Pause the lead’s timer, select **Hand off this repair** and record what has been done and what remains. The receiving technician must acknowledge before responsibility changes. Review the receipt and each person’s work entries. A change of lead requires current quality signatures before completion.

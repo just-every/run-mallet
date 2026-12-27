@@ -55,6 +55,22 @@ export function authorizedCap(s: State, estimate: Row, line: ScopedLine): number
   return remaining(s, estimate, line)
 }
 
+export function replacementOrdered(s: State, job: Row, estimate: Row, lineId: string) {
+  return (s.records.specialPart??[]).some(part=>part.jobId===job.id&&!part.receipt&&(
+    part.alternative?.estimateId===estimate.id&&part.alternative.lineId===lineId||
+    part.estimateId===estimate.id&&part.lineId===lineId&&(s.records.purchaseOrder??[]).some(po=>
+      po.specialPartId===part.id&&po.approval&&(!po.shortClose||(s.records.purchaseReceipt??[]).some(receipt=>receipt.purchaseId===po.id))
+    )
+  ))
+}
+
+// Outsourced units are committed even before they appear among the actuals.
+export function reservedQuantity(s: State, ref: Pick<Replacement, 'estimateId' | 'revision' | 'lineId'>) {
+  return (s.records.sublet ?? []).flatMap(r => r.scopes).filter(x =>
+    x.estimateId === ref.estimateId && x.revision === ref.revision && x.lineId === ref.lineId
+  ).reduce((n: number, x) => n + x.charge.quantityMilli, 0)
+}
+
 function replacementTarget(c: Context, job: Row, line: ScopedLine, excludeEstimateId?: string) {
   const ref = object(line.replaces, 'replacement reference')
   const estimateId = text(ref.estimateId, 'replacement estimateId')
@@ -68,12 +84,7 @@ function replacementTarget(c: Context, job: Row, line: ScopedLine, excludeEstima
   if (revision !== rev.n) fail('REVISION', 'A replacement must name the exact authorized source revision.', { estimateId, current: rev.n })
   const original = (rev.lines as ScopedLine[]).find(l => l.id === lineId)
   if (!original || !estimate.authorisation.lineIds.includes(lineId)) fail('REPLACEMENT_SCOPE', 'The customer must have authorized the line being replaced.')
-  if ((c.s.records.specialPart??[]).some(part=>part.jobId===job.id&&!part.receipt&&(
-    part.alternative?.estimateId===estimate.id&&part.alternative.lineId===lineId||
-    part.estimateId===estimate.id&&part.lineId===lineId&&(c.s.records.purchaseOrder??[]).some(po=>
-      po.specialPartId===part.id&&po.approval&&(!po.shortClose||(c.s.records.purchaseReceipt??[]).some(receipt=>receipt.purchaseId===po.id))
-    )
-  ))) fail('ALTERNATIVE_ORDERED','Review the substitute purchase and receiving records before replacing this line.')
+  if (replacementOrdered(c.s,job,estimate,lineId)) fail('ALTERNATIVE_ORDERED','Review the substitute purchase and receiving records before replacing this line.')
   if (original.kind !== line.kind) fail('REPLACEMENT_SCOPE', 'A replacement must keep the original part or labor kind.')
   if (quantityMilli !== line.quantityMilli) fail('REPLACEMENT_QUANTITY', 'The replacement quantity must equal the new line quantity.')
   return { estimate, original, ref: { estimateId, revision, lineId, quantityMilli } }
@@ -105,7 +116,7 @@ export function validateReplacements(c: Context, job: Row, newLines: ScopedLine[
   }
   for (const { estimate, original, ref, quantityMilli } of groups.values()) {
     const actualQuantity = (job.actuals ?? []).filter((a: any) => a.estimateId === ref.estimateId && a.revision === ref.revision && a.lineId === ref.lineId).reduce((sum: number, a: any) => sum + a.quantityMilli, 0)
-    const reserved = (c.s.records.sublet??[]).flatMap(r=>r.scopes).filter((x:any)=>x.estimateId===ref.estimateId&&x.revision===ref.revision&&x.lineId===ref.lineId).reduce((n:number,x:any)=>n+x.charge.quantityMilli,0)
+    const reserved = reservedQuantity(c.s, ref)
     const available = remaining(c.s, estimate, original, excludeEstimateId) - Math.max(actualQuantity,reserved)
     if (!Number.isSafeInteger(quantityMilli) || !Number.isSafeInteger(actualQuantity) || quantityMilli > available) fail('REPLACEMENT_QUANTITY', 'Replacement scope cannot exceed the original authorized quantity still unworked and unreplaced.', { estimateId: ref.estimateId, revision: ref.revision, lineId: ref.lineId, availableQuantity: available / 1000, replacementQuantity: quantityMilli / 1000 })
   }
