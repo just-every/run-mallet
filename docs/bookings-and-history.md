@@ -25,9 +25,18 @@ The asset's page lists **Every visit** with its status:
 | `completed` | The repair is done and ready to invoice. |
 | `invoiced` | The invoice has been exported. |
 
-**Repair orders** lists open jobs first, earliest start first. Invoiced visits follow, most recent first. An advisor can also search by invoice number. Open the visit for the matching date and vehicle. Follow **Visit history** to compare revisions and check the decisions, or **Handover invoice** to trace billed quantities to their estimate lines.
+**Repair orders** lists open jobs first, earliest start first. Invoiced visits follow, most recent first. An advisor can also search by invoice number. Follow **Visit history** to compare revisions and check the decisions, or **Handover invoice** to trace billed quantities to their estimate lines.
 
 Booking another visit keeps the earlier ones. **Download service history CSV** downloads the asset's whole history: every visit and every recorded step.
+
+### Find a quantity from an earlier visit
+
+1. In **Repair orders**, match the asset identifier, date and bench, especially when two jobs have the same title. Choose **Visit history** on that row. The title opens the full job, with a dated **Visit history** link near the top.
+2. Check the job and date above the history. The events belong to one visit. To switch dates, follow **Every visit** for the asset and open the other job. If this is the only visit listed, you may still see several revisions of that job.
+3. Within a visit, open a **superseded** revision to compare it with the next one. Match the revision and line number when part names repeat. **Removed** and **Added** are separate lines, even if the names match. Only **Changed** pairs a line’s before and after quantities.
+4. Follow the **current** revision to read its numbered items. For example, if line 1 changed from 2 mounting brackets to 4 and line 2 still lists 7, the current quantity on line 1 is 4. An estimate quantity does not tell you how many were fitted.
+
+**View superseded revision** opens the old list in a new tab. Close it to return to the comparison. Choose **Visit history**, then **Back to job** to return to the same repair.
 
 ## Dispatch changes
 

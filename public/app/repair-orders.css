@@ -20,8 +20,7 @@ header.order-grid{padding:14px 18px;align-items:center;background:color-mix(in s
 .order-entry{padding:15px 18px 8px;border-top:1px solid var(--line)}
 .order-entry:hover,.order-entry:focus-within{background:color-mix(in srgb,var(--cyan-soft) 20%,var(--card))}
 .order-grid h3{font:700 15px/1.4 var(--font-body);margin-bottom:3px}
-.order-grid h3 a{color:var(--ink);text-decoration:none}
-.order-grid h3 a:hover{color:var(--cyan-ink);text-decoration:underline}
+.order-grid h3 a,.order-history{display:flex;align-items:center;width:fit-content;min-height:30px}
 .order-grid strong{font-weight:600;color:var(--ink)}
 .order-meta{font-size:13px;color:var(--body);margin-top:3px}
 .order-meta .avatar{width:21px;height:21px;font-size:10px}
@@ -39,9 +38,22 @@ header.order-grid{padding:14px 18px;align-items:center;background:color-mix(in s
 .order-links a+a{border-top:1px solid var(--line)}
 .order-links a:hover{color:var(--cyan-ink)}
 .order-stack [id],#order-tools,.repair-order [id]{scroll-margin-top:84px}
+#job-overview{scroll-margin-top:50vh}
+.visit-links{display:flex;align-items:center;flex-wrap:wrap;gap:0 16px}
+.visit-links a,#visit-history .events a{display:inline-flex;align-items:center;min-height:32px}
+.revision-comparison:has(>:target)>summary{background:var(--cyan-soft)}
+.repair-order .scroll td:first-child{overflow-wrap:anywhere}
 .repair-order tr:target td{background:var(--cyan-soft)}
+@media(min-width:761px){
+ /* Keep the comparison summary below the sticky header if reload restores it closed. */
+ .repair-order .revision-comparison>[id]{scroll-margin-top:10rem}
+}
+@media(min-width:1201px){
+ /* Restore the history column even when a comparison on the left closes. */
+ .repair-order:has(#visit-history:target)>.col:first-child{overflow-anchor:none}
+}
 @media(max-width:1200px){
- .order-workspace.with-tools{grid-template-columns:minmax(0,1fr)}
+ .order-workspace.with-tools,.grid.repair-order{grid-template-columns:minmax(0,1fr)}
  .order-jump:not(:focus){position:static;clip-path:none;width:fit-content;height:auto}
  #order-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -55,6 +67,9 @@ header.order-grid{padding:14px 18px;align-items:center;background:color-mix(in s
  .order-grid>span{display:none}
  .order-grid>div:last-child{grid-column:2;grid-row:1}
  .order-entry,header.order-grid{padding:14px}
+ .order-grid h3 a,.order-history,.visit-links a,#visit-history .events a{min-height:44px}
+ .repair-order .visit-links[id]{scroll-margin-top:12px}
+ .repair-order .scroll td[data-label]::before{white-space:normal}
  .order-plan summary{padding:11px 0}
  .order-entry:has(details){padding-bottom:2px}
 }
