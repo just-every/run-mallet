@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
-import {chromium} from '@playwright/test'
+import {chromium,expect} from '@playwright/test'
 import {BitArray,Code128Reader} from '@zxing/library'
 import {archive,assetInput,booking,installation,restore} from './harness.mjs'
 import {handoverInput} from './support/handover-input.mjs'
@@ -80,7 +80,7 @@ export async function counterPrintBrowser(){
   const scan=async(code,destination)=>{
    await page.getByRole('link',{name:'Scan a Mallet label',exact:true}).click()
    const input=page.getByRole('textbox',{name:'Label barcode'})
-   assert.ok(await input.evaluate(el=>el===document.activeElement))
+   await expect(input).toBeFocused()
    await input.pressSequentially(code)
    await input.press('Enter')
    await page.waitForURL(h.origin+destination)

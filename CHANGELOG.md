@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.7 — 2026-12-30
+
+An open board now shows who has each bay booked, even while an earlier repair is paused there. Visits, revised quantities and times around a clock change are easier to tell apart.
+
+**Bays on the board.** When a repair was paused or running over in a bay, the board showed only that repair and left out the next booking. Now the bay shows **Reserved** with the technician and times while the booking lasts, beside the earlier repair, each with its own link. A board left open follows the booking times by itself. A bay with nothing in progress now says **No active work** instead of **Available**, because it may be booked later.
+
+**Visit history.** Each row in **Repair orders** has a **Visit history** link, and its start and end show the date, year and UTC offset. The history names its own visit and links back to the job and to every visit for that asset.
+
+**Revised estimates.** Comparing two revisions now gives the revision and line number of each item, so two parts with the same name are not confused. The links say which revision is current and which is superseded.
+
+**Clock changes.** When the clock changes during a visit, or an hour repeats, both the start and the end now show their zone and UTC offset. Before, one label stood for both ends, so a gap between two jobs could look an hour longer than it was. Ordinary days look the same as before.
+
+**Limits.** Tried with fictional records. A sleeping device was imitated by moving only the server's time, and no real laptop was put to sleep. The bays show only repairs the signed-in person may see. The date at the top of an open board does not move on at midnight until you reload, as in earlier versions.
+
+**Tests.** The label scanning test now waits for the barcode box to take focus before it checks for it. The page did not change.
+
+**Updating.** Back up first. Keep rer 0.2.245 and your settings. No new migrations.
+
+**Going back.** Stop 0.1.7 and take a private backup. Run the signed v0.1.6 on a separate copy of the current database with the same settings, so later bookings, estimates, work and invoices stay. The changes above go away. Do not rewind the database.
+
 ## 0.1.6 — 2026-12-27
 
 Follow an invoice row back to its exact approved estimate revision and recorded work. The repair view shows dispatch handoff and explains when a proposed substitute is obsolete or still awaiting receipt.

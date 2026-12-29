@@ -1,22 +1,40 @@
 {
-  "version": "0.1.6",
-  "previousVersion": "0.1.5",
-  "date": "2026-12-27",
-  "publicReleaseNotes": "Follow an invoice row back to its exact approved estimate revision and recorded work. The repair view shows dispatch handoff and explains when a proposed substitute is obsolete or still awaiting receipt.",
+  "version": "0.1.7",
+  "previousVersion": "0.1.6",
+  "date": "2026-12-30",
+  "publicReleaseNotes": "An open board now shows who has each bay booked, even while an earlier repair is paused there. Repair orders link to each visit's history, revision comparisons give line numbers, and both ends of a time range show their UTC offset when the clock changes.",
   "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Retain a recoverable v0.1.5 snapshot, local settings and installation changes. Keep rer 0.2.245 and the existing migration ledger. Reopen a saved repair with two estimate revisions and check that each billed row links to the correct stored decision. Verify that an unreceived substitute stays unavailable. Preserve existing estimates, approvals, actual work and saved invoice exports. To go back, serve v0.1.5 again on the same data and settings. Estimates, approvals, recorded work and invoices stay. The links from billed rows to approved revisions, the revision comparison and the outstanding-receipt notes go away until you return.",
+  "agentUpdateInstructions": "Back up first. Keep a recoverable v0.1.6 snapshot, local settings and installation changes. Keep rer 0.2.245 and the existing migration ledger. No new migrations from v0.1.6. On a copy or with fictional repairs, pause a repair in a bay, book another there and leave the board open past the booking's start: both should appear, each with its own link. Open Visit history from a row in Repair orders and check that it names the right visit. To go back, stop 0.1.7, back up and run the signed v0.1.6 on a separate copy of the current database with the same settings, so later work stays. Do not rewind the database.",
   "proseChanges": [
     {
-      "document": "README.md",
-      "section": "Complete a repair",
+      "document": "docs/bookings-and-history.md",
+      "section": "Times",
       "change": "changed",
-      "date": "2026-12-27",
-      "summary": "The repair guide explains exact-revision decisions, same-visit supplements and links from billed lines back to their source.",
-      "was": "The guide described frozen authorized estimates, advised a new visit for additional work and described the saved invoice without line-to-revision links.",
-      "now": "Keep the exact decision and use a separate supplement for new work or price changes on unworked units on the same open repair. A billed row links to its estimate revision and combines repeated work at its authorized price."
+      "date": "2026-12-30",
+      "summary": "The guide explains how both ends of a visit are labelled when the clock changes or an hour repeats.",
+      "was": "The guide showed one time zone name for the whole range.",
+      "now": "Repair orders show a UTC offset at the start and at the end. If a paper record uses another time zone, compare both times in UTC."
+    },
+    {
+      "document": "docs/bookings-and-history.md",
+      "section": "Bays and technicians",
+      "change": "changed",
+      "date": "2026-12-30",
+      "summary": "The guide explains what the bays on the board show.",
+      "was": "The guide did not describe the bays at the top of the board.",
+      "now": "During a booked visit that has not started, the bay shows Reserved with its technician and times, beside any earlier repair that is paused or running over."
+    },
+    {
+      "document": "docs/bookings-and-history.md",
+      "section": "Find a quantity from an earlier visit",
+      "change": "added",
+      "date": "2026-12-30",
+      "summary": "New steps for finding the right visit, revision and numbered line.",
+      "was": "",
+      "now": "Match the visit by asset, bench and start time with its UTC offset, then the revision and line number."
     }
   ]
 }
