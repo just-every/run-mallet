@@ -1128,7 +1128,7 @@
       "executable": false
     },
     "public/app/board.css": {
-      "sha256": "447ff6c0d19543a789bef2d7f130879c24a0f6fe89a6388c6d1d0ffeda30071a",
+      "sha256": "b87e7bbf77c31f432f90942352a8589d37764851436f4b43f9012c42b678e793",
       "executable": false
     },
     "public/app/counter-print.css": {
@@ -2884,7 +2884,7 @@
       "executable": false
     },
     "src/mallet/ui/board.ts": {
-      "sha256": "29ce0f68cb370a93e291b9cd8d4f1dcddd1a8744ab76a652798710bd5e10af8e",
+      "sha256": "49f35dd8af8ae8b2089ac0832449e403ea0d2716e1ecdc72e0e9e0b459ae5c93",
       "executable": false
     },
     "src/mallet/ui/bookings.ts": {

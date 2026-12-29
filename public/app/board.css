@@ -8,6 +8,10 @@
 .bay strong{color:var(--ink);font-size:13px}
 .bay .muted{font-size:12px}
 a.bay:hover{border-color:color-mix(in srgb,var(--cyan) 50%,white)}
+/* A reservation beside earlier work: two links in one bay, each its own row. */
+.bay>a{display:grid;gap:1px;padding:5px 0;text-decoration:none!important}
+.bay>a+a{border-top:1px solid var(--line)}
+.bay>a:hover span:first-child{text-decoration:underline}
 .bay progress{width:100%;height:6px;margin-top:6px;border:0;border-radius:4px;background:var(--chip);-webkit-appearance:none;appearance:none;overflow:hidden}
 .bay progress::-webkit-progress-bar{background:var(--chip);border-radius:4px}
 .bay progress::-webkit-progress-value{background:var(--cyan);border-radius:4px}

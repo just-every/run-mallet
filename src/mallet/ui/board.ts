@@ -29,8 +29,8 @@ function bays(open:Repair[],names:Names) {
    :`<div class="bay"${change}>${label}<p class="muted">No active work</p></div>`
   const live=r.runningTimers?` data-running-timers="${r.runningTimers}" data-elapsed-ms="${Math.round(r.clocked*3600000)}"`:''
   const elapsed=`<span data-clock>${clock(r.clocked)}</span>`
-  const work=`<span>${e(person(names,r.job.technicianId))}</span> <span class="muted">${hrs(r.sold)} sold · clocked ${elapsed}</span>${r.sold?`<progress aria-label="Clocked hours against sold labor" max="${r.sold}" value="${Math.min(r.clocked,r.sold)}">${clock(r.clocked)}</progress>`:''}`
-  if(reserved)return `<div class="bay"${change}${live}>${label}<a href="/app?ro=${e(slot.id)}#ro">${reservation}</a><a href="/app?ro=${e(r.job.id)}#ro">Work · ${work}</a></div>`
+  const work=`<span>${reserved?'Work · ':''}${e(person(names,r.job.technicianId))}</span> <span class="muted">${hrs(r.sold)} sold · clocked ${elapsed}</span>${r.sold?`<progress aria-label="Clocked hours against sold labor" max="${r.sold}" value="${Math.min(r.clocked,r.sold)}">${clock(r.clocked)}</progress>`:''}`
+  if(reserved)return `<div class="bay"${change}${live}>${label}<a href="/app?ro=${e(slot.id)}#ro">${reservation}</a><a href="/app?ro=${e(r.job.id)}#ro">${work}</a></div>`
   return `<a class="bay"${change}${live} href="/app?ro=${e(r.job.id)}#ro">${label}${work}</a>`
  }).join('')}</section>`
 }
