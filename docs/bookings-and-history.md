@@ -2,7 +2,9 @@ Every vehicle, bicycle or device in Mallet keeps all of its visits. Bookings are
 
 ## Times
 
-Booking times are written with their UTC offset, for example `2026-10-19T09:00:00-04:00` for 9 am in Columbus, Ohio, during daylight saving time, or `2026-10-19T09:00:00-07:00` in Los Angeles. Mallet stores the exact moment and shows it in your browser's own timezone, with the timezone's name, as `Oct 19, 9:00 am – 10:00 am EDT`. Eastern time is `-04:00` from March to early November and `-05:00` the rest of the year; Arizona stays on `-07:00` all year.
+Booking times are written with their UTC offset, for example `2026-10-19T09:00:00-04:00` for 9 am in Columbus, Ohio, during daylight saving time, or `2026-10-19T09:00:00-07:00` in Los Angeles. Mallet stores the exact moment in UTC and shows it in your browser's time zone. A job might show `Oct 19, 9:00 am – 10:00 am EDT`.
+
+In **Repair orders**, the start and end can have different UTC offsets if the clock changes during a visit. In New York on November 1, 2026, `1:15 am UTC−04:00` (EDT) comes an hour before `1:15 am UTC−05:00` (EST). Without local browser formatting, those starts appear as `5:15 am UTC` and `6:15 am UTC`. If the paper record uses a different time zone from your browser, compare both times in UTC.
 
 A booking must end after it starts and last no more than seven days.
 
@@ -27,9 +29,18 @@ The asset's page lists **Every visit** with its status:
 | `completed` | The repair is done and ready to invoice. |
 | `invoiced` | The invoice has been exported. |
 
-**Repair orders** lists open jobs first, earliest start first. Invoiced visits follow, most recent first. An advisor can also search by invoice number. Open the visit for the matching date and vehicle. Follow **Visit history** to compare revisions and check the decisions, or **Handover invoice** to trace billed quantities to their estimate lines.
+**Repair orders** lists open jobs first, earliest start first. Invoiced visits follow, most recent first. An advisor can also search by invoice number. Follow **Visit history** to compare revisions and check the decisions, or **Handover invoice** to trace billed quantities to their estimate lines.
 
 Booking another visit keeps the earlier ones. **Download service history CSV** downloads the asset's whole history: every visit and every recorded step.
+
+### Find a quantity from an earlier visit
+
+1. In **Repair orders**, match the asset identifier, bench and start time, including the date and UTC offset. If the hour repeats and your paper record has no offset, confirm which start it means. Choose **Visit history** on the matching row. The title opens the full job, with a dated **Visit history** link near the top.
+2. Check the job and start time above the history. The events belong to one visit. To switch visits, follow **Every visit** for the asset and match the other start time and offset. If this is the only visit listed, you may still see several revisions of that job.
+3. Within a visit, open a **superseded** revision to compare it with the next one. Match the revision and line number when part names repeat. **Removed** and **Added** are separate lines, even if the names match. Only **Changed** pairs a line’s before and after quantities.
+4. Follow the **current** revision to read its numbered items. For example, if line 1 changed from 2 mounting brackets to 4 and line 2 still lists 7, the current quantity on line 1 is 4. An estimate quantity does not tell you how many were fitted.
+
+**View superseded revision** opens the old list in a new tab. Close it to return to the comparison. Choose **Visit history**, then **Back to job** to return to the same repair.
 
 ## Dispatch changes
 

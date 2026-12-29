@@ -1,15 +1,15 @@
 import type {Row, State} from '../model'
 import {box, e, join, money, person, rows, when, type Names} from './common'
 import {eventNames} from './repair'
+import {revisionAnchor, revisionStatus} from './estimate-history'
 import {estimateAnchor, estimateLabel, lineLink, quantityText, type RepairLines} from './repair-lines'
 
 function estimateEvent(event: Row, q: Row, view: RepairLines) {
   const data = event.data ?? {}
   const rev = q.revisions.find((r: Row) => r.n === data.revision)
   if (!rev) return ''
-  const old = q.revisions.at(-1).n !== rev.n
-  const anchor = estimateAnchor(q,rev.n)
-  const label = estimateLabel(q, rev.n) + (old || view.superseded.has(q.id) ? ' (superseded)' : '')
+  const anchor = q.revisions.length > 1 ? revisionAnchor(q,rev.n) : estimateAnchor(q,rev.n)
+  const label = `${estimateLabel(q, rev.n)} (${revisionStatus(q,rev.n,view)})`
   let detail = `<a href="#${e(anchor)}">${e(label)}</a>`
   if (event.kind === 'estimate.prepare' && q.reason) detail += ` · ${e(q.reason)}`
   if (event.kind === 'estimate.markSent') detail += ` · ${e(data.method)} · recorded handoff`
@@ -68,9 +68,13 @@ export function visitHistory(state: State, job: Row, names: Names, view: RepairL
     }
     return data.revision ? `Revision ${e(data.revision)}` : ''
   }
-  return box('Visit history', `<ul class="list events">${events.map(v => {
+  const asset = rows(state,'asset').find(a => a.id === job.assetId)
+  const context = `<p><strong>${e(job.title)}</strong> · ${join(asset?.identifier ?? job.asset?.identifier,job.bayId)} · ${when(job.startAt,undefined,'visit')}</p>
+    <div class="visit-links"><a href="#job-overview">Back to job</a>${asset ? `<a href="/app/assets/${e(asset.id)}">Every visit for ${e(asset.identifier || asset.label)}</a>` : ''}</div>`
+  const timeline = events.length ? `<ul class="list events">${events.map(v => {
     const detail = details(v)
     return `<li class="plain"><span class="row-name">${e(eventNames[v.kind] ?? v.kind)}${v.data?.totals ? ` · ${money(v.data.totals.totalCents)}` : ''}</span>
       ${detail ? `<span>${detail}</span>` : ''}<span class="row-meta">${when(v.at ?? v.createdAt)} · ${e(v.by?.name ?? v.actor?.name)}</span></li>`
-  }).join('')}</ul>`, {id:'visit-history'})
+  }).join('')}</ul>` : '<p>No events recorded for this visit.</p>'
+  return box('Visit history', context + timeline, {id:'visit-history'})
 }

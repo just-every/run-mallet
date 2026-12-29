@@ -4,7 +4,7 @@ import {rateProfileFields} from './rate-profiles'
 import {e,field,area,select,form,box,rows,status,badge,money,when} from './common'
 import {human,type Actor} from '../auth'
 import {taxSummary,invoiceTotals,lineTax} from './tax'
-import {earlierRevisions,printPath} from './estimate-history'
+import {earlierRevisions,printPath,revisionAnchor,revisionStatus} from './estimate-history'
 import {estimateName,lineAnchor,lineLabel,lineLink,openRepair,quantityText,repairLines,unitPrice,type EstimateLine,type RepairLines,type WorkLine} from './repair-lines'
 import type {Row,State} from '../model'
 import {profile} from '../profile'
@@ -178,7 +178,9 @@ export function estimateCard(state:any,job:any,asset:any,estimate:any,actor:Acto
   <p>${stage}</p>${earlierRevisions(estimate,view)}
   ${rev.notes?`<p>Revision ${e(rev.n)} notes · ${e(rev.notes)}</p>`:''}
   ${rev.rateProfile?`<p>Rate profile: ${e(rev.rateProfile.snapshot.name)} · ${e(rev.rateProfile.snapshot.kind)} · revision ${e(rev.rateProfile.revision)} · ${money(rev.rateProfile.snapshot.laborRateCents)}/hour</p>`:''}
-  ${estimateAttribution(rev)}${tireQuoteSummary(rev)}${table}${pricingEvidence(rev)}${invoiceTotals(rev.totals)}
+  ${estimateAttribution(rev)}${tireQuoteSummary(rev)}
+  ${estimate.revisions.length>1?`<div class="visit-links" id="${e(revisionAnchor(estimate,rev.n))}" tabindex="-1"><h3>Revision ${e(rev.n)} (${revisionStatus(estimate,rev.n,view)})</h3><a href="#visit-history">Visit history</a></div>`:''}
+  ${table}${pricingEvidence(rev)}${invoiceTotals(rev.totals)}
   ${decided?`<p class="total-line"><strong>Authorized total: ${money(decided.totals.totalCents)}</strong> including tax.${view.quotes.length>1?' This decision only. The invoice uses recorded quantities.':''}</p>`:''}`:'<p>No estimate prepared.</p>'
  if(rev?.fleetReview&&!estimate.authorisation)estimateBody+=`<p role="status">${e(rev.fleetReview.reason)}${estimate.status==='draft'?' Earlier approval was voided; this revision needs fresh approval and customer authorization.':''}</p>`
  if(estimate&&manager&&(superseded||!open||estimate.status!=='approved'))estimateBody+=`<p>${print}</p>`

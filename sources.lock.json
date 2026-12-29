@@ -632,7 +632,7 @@
       "executable": false
     },
     "docs/bookings-and-history.md": {
-      "sha256": "12e5a003c5830cefde8925dd0c511db9954ebed432d4226530a847d7ef3e7ab6",
+      "sha256": "dff1635f498ab927907ea1b3f714d1a3962b53433f6e313439730c5f4bdad786",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -1144,7 +1144,7 @@
       "executable": false
     },
     "public/app/repair-orders.css": {
-      "sha256": "17a466fdb198431a285e838a00cd6a9d2457f035bacd0a962939152a378c6d77",
+      "sha256": "dc574d805143cf518463915d17ca9e77ca136ad7b0622241e47b623d325f72ef",
       "executable": false
     },
     "public/app/shell.css": {
@@ -2916,7 +2916,7 @@
       "executable": false
     },
     "src/mallet/ui/common.ts": {
-      "sha256": "0a8840c6fd04e59b1dce70ddc79a22953a1ef182c74cb58128b4521853d31f30",
+      "sha256": "0997f93fc5acec3d943e74c852d9e8ec5e5a8b86a90a75f8f81f43a97bda12b8",
       "executable": false
     },
     "src/mallet/ui/conflict.ts": {
@@ -2984,11 +2984,11 @@
       "executable": false
     },
     "src/mallet/ui/estimate-history.ts": {
-      "sha256": "6ade4d6875979005ba047b59e4c8b5784f11bc7afb353c5336af8c83563de9e3",
+      "sha256": "25028a0f825aa20bb0728fb284a663cdc30985c79b9da7c7bb75d8751f83e384",
       "executable": false
     },
     "src/mallet/ui/estimates.ts": {
-      "sha256": "86e970eb73110fa1185e7fe94e92eaa37e64726f050dbe149872501af0a5f4b6",
+      "sha256": "50962a7d1f24c97d4b7e4e8a46eca51609bda37f659e3000fa46b335875829c5",
       "executable": false
     },
     "src/mallet/ui/flow.ts": {
@@ -3024,7 +3024,7 @@
       "executable": false
     },
     "src/mallet/ui/job.ts": {
-      "sha256": "f5a8e29292e67f1d4de4f081c261779344ef708e2cda610ce6025adc56dae75f",
+      "sha256": "824712076c574474029cc04879b291cc7d9c330e216df97963532315dd781723",
       "executable": false
     },
     "src/mallet/ui/jobs.ts": {
@@ -3204,7 +3204,7 @@
       "executable": false
     },
     "src/mallet/ui/visit-history.ts": {
-      "sha256": "108324254cc6503925e34b85c271f19b62b7cfc86d41ef23159a830aefe4ebef",
+      "sha256": "53aa2a5d572c9bcf4ac7b8bdfbd183b8cc671f0ccf34f0eacdf089785df818c4",
       "executable": false
     },
     "src/mallet/ui/waitlist.ts": {
@@ -3224,7 +3224,7 @@
       "executable": false
     },
     "src/mallet/ui/workshop.ts": {
-      "sha256": "7a55950d674818a5aecd8c48c75df8ce9ec54d02de6570b884d5dc8752081abf",
+      "sha256": "ff4baa382961ea4c2daecfedb63f164cf44ff261cec4aa3867a5ad1212029be1",
       "executable": false
     },
     "src/mallet/waitlist-door.ts": {

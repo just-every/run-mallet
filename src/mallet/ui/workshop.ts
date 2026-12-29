@@ -52,13 +52,15 @@ export function repairOrders(state:any,names:Names,actor:Actor,params:URLSearchP
   ${items.map(r=>{
    const j=r.job,tech=person(names,j.technicianId)
    const stage=columns.find(([key])=>key===r.column)?.[1]
+   const path=`/app/jobs/${e(j.id)}`,start=`order-start-${e(j.id)}`
    return `<article class="order-entry">
     <div class="order-grid">
-     <div><h3><a href="/app/jobs/${e(j.id)}">${e(j.title)}</a></h3>
-      <div>${e(r.asset?.label)}</div><div class="order-meta">${join(r.asset?.customerName,r.asset?.identifier)}</div></div>
-     <div>${when(j.startAt,undefined,'short')}<div class="order-meta">Until ${when(j.endAt,undefined,'short')}</div></div>
+     <div><h3><a href="${path}" aria-describedby="order-asset-${e(j.id)} ${start}">${e(j.title)}</a></h3>
+      <div id="order-asset-${e(j.id)}">${e(r.asset?.label)}<div class="order-meta">${join(r.asset?.customerName,r.asset?.identifier)}</div></div></div>
+     <div><span id="${start}">${when(j.startAt,undefined,'visit')}</span><div class="order-meta">Until ${when(j.endAt,undefined,'visit')}</div></div>
      <div><strong>${e(j.bayId)}</strong><div class="order-meta"><span class="avatar" aria-hidden="true">${e(initials(tech))}</span> ${e(tech)}</div></div>
      <div><strong>${e(stage)}</strong><div>${r.column?badge(r.chip[0],r.chip[1]):status(j.status)}</div>
+      <a class="order-history" href="${path}#visit-history" aria-label="Visit history for ${join(j.title,r.asset?.identifier)}" aria-describedby="${start}">Visit history</a>
       ${r.invoice?`<a href="/app/jobs/${e(j.id)}#invoice">${e(r.invoice.number)} · ${money(r.invoice.totals.totalCents)}</a>`:''}</div>
     </div>${orderPlan(state,actor,names,j)}
    </article>`
@@ -141,7 +143,7 @@ export function assetPage(state:any,id:string,actor:Actor,names:Names,operators:
  const visits=jobs.length?`<ul class="list">${jobs.map(j=>{
   const r=repair(state,j)
   const bill=!registerHome&&r.invoice?`<span class="row-meta">${r.invoice.status==='draft'?'Draft · ':''}${e(r.invoice.number)} · ${money(r.invoice.totals.totalCents)} · ${r.invoice.lines.length} invoice ${r.invoice.lines.length===1?'line':'lines'}</span>`:''
-  return `<li><a class="row" href="/app/jobs/${e(j.id)}"><span class="row-title"><span class="row-name">${e(j.title)}</span>${r.column&&!registerHome?badge(r.chip[0],r.chip[1]):status(j.status)}</span><span class="row-meta">${when(j.startAt,registerHome?j.endAt:undefined)} · ${join(j.bayId,person(names,j.technicianId))}</span>${bill}</a></li>`
+  return `<li><a class="row" href="/app/jobs/${e(j.id)}"><span class="row-title"><span class="row-name">${e(j.title)}</span>${r.column&&!registerHome?badge(r.chip[0],r.chip[1]):status(j.status)}</span><span class="row-meta">${registerHome?when(j.startAt,j.endAt):when(j.startAt,undefined,'visit')} · ${join(j.bayId,person(names,j.technicianId))}</span>${bill}</a></li>`
  }).join('')}</ul>`:`<p class="muted">${e(importedHistory?'No visits booked in Mallet.':copy.historyEmpty)}</p>`
  const eraseLabel=registerHome?'Erase unused '+copy.record.toLowerCase():assetType(a)==='vehicle'?'Erase unused vehicle':'Erase unused asset'
  const eraseNote=registerHome?'This erases the unused record. Download a fresh backup afterward.':'This removes this unused asset and its imported personal data. Backups made before erasing still hold it and are refused on restore, so download a fresh backup afterwards. Assets with visits retain their service and financial records.'
