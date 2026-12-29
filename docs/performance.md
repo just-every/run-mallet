@@ -23,9 +23,11 @@ this narrower read graph.
 
 An open native board checks a small authenticated revision endpoint every half
 second while visible. A changed version fetches the current board projection and
-updates stage columns and bays. It preserves the actual filter form, draft text,
-selection, focused card, scroll and selected repair panel. Stale exact-version
-approval forms remain intact and retain the server's existing conflict fence.
+updates stage columns and bays. The same check carries the server's time, so a
+bay is also refreshed when its booking starts or ends. It preserves the actual
+filter form, draft text, selection, focused card, scroll and selected repair
+panel. Stale exact-version approval forms remain intact and retain the server's
+existing conflict fence.
 An unavailable update connection is shown on the board; ordinary polling resumes
 when it recovers. Historical counts, focused stages and pending-agent work remain
 complete. The board still builds from installation-wide state.

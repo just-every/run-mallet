@@ -439,7 +439,7 @@ async function workshopResponse(request:Request,original:Bindings,execution:Pick
    if(format==='json')return new Response(JSON.stringify(report,null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="mallet-audit.json"'}})
    return json(report)
   }
-  if(path==='/api/mallet/board-revision'&&request.method==='GET'){if(actor.role==='agent')throw new HttpError(403,'staff_required');const row=await env.DB.prepare(`SELECT version FROM mallet_meta WHERE id=1 AND (${auth.authority.sql})`).bind(...auth.authority.params).first();if(!row)throw new HttpError(403,'staff_required');return json(row)}
+  if(path==='/api/mallet/board-revision'&&request.method==='GET'){if(actor.role==='agent')throw new HttpError(403,'staff_required');const row=await env.DB.prepare(`SELECT version FROM mallet_meta WHERE id=1 AND (${auth.authority.sql})`).bind(...auth.authority.params).first();if(!row)throw new HttpError(403,'staff_required');return json({...row,now:Date.now()})}
   const blockersPath=path.match(/^\/(api\/mallet\/repairs|app\/jobs)\/([^/]+)\/blockers$/)
   if(blockersPath){
    if(!['GET','HEAD'].includes(request.method))throw new HttpError(405,'method_not_allowed')

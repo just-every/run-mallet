@@ -632,7 +632,7 @@
       "executable": false
     },
     "docs/bookings-and-history.md": {
-      "sha256": "274cd09b63ee3a832a96d81c8850332c737200b1f1408248983f1ece0d2493be",
+      "sha256": "12e5a003c5830cefde8925dd0c511db9954ebed432d4226530a847d7ef3e7ab6",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -712,7 +712,7 @@
       "executable": false
     },
     "docs/performance.md": {
-      "sha256": "78c9debd08268d2241e4ac24ee83591bd73d7d84b556a2ea03dea0018cda7c45",
+      "sha256": "0df0a184ccf3f3c0100f26731a47ce1bb6f909cfe89b5ecd8bdf044cdd5061af",
       "executable": false
     },
     "docs/profitability.md": {
@@ -1124,7 +1124,7 @@
       "executable": false
     },
     "public/app/board-live.js": {
-      "sha256": "314e4726df0c5b86289e31b3fbac07ad8e753823fc1ed5c797f5b71829117614",
+      "sha256": "0ebcde3df4063308dd49973571fc006f0e1848fb72786e3f43eb9836b2bbb476",
       "executable": false
     },
     "public/app/board.css": {
@@ -2048,7 +2048,7 @@
       "executable": false
     },
     "src/mallet/http.ts": {
-      "sha256": "001aaaf11b42f4fc269a2b74f5c58fa8a841a2710f345c1613ee8b641e099b14",
+      "sha256": "ea4929c8f07e8fa4ebfed2bf99091146eaf1bade69a439852fb301028e4e5dc9",
       "executable": false
     },
     "src/mallet/imports/context.ts": {
@@ -2884,7 +2884,7 @@
       "executable": false
     },
     "src/mallet/ui/board.ts": {
-      "sha256": "190727208a0b61a10b769f0ed9133ff7c72c7d39330b15359bf50256f2c8d698",
+      "sha256": "29ce0f68cb370a93e291b9cd8d4f1dcddd1a8744ab76a652798710bd5e10af8e",
       "executable": false
     },
     "src/mallet/ui/bookings.ts": {
@@ -5972,7 +5972,7 @@
       "executable": false
     },
     "tests/mallet.test.mjs": {
-      "sha256": "1497a7f3d8dcade600fe2b3331a0c0c51fd87953af57c62a3af6a40970c6b62f",
+      "sha256": "dd869da50a5d8fd86d57d719080e8faf6b7bc0115df6e770a7d19951b211f2f4",
       "executable": false
     },
     "tests/media-browser.mjs": {
@@ -6145,6 +6145,10 @@
     },
     "tests/support/assistant-journey.mjs": {
       "sha256": "c10a2a1b30286c25596a80a47b8046fe5f839f1342bb447ae98eb7350b513c46",
+      "executable": false
+    },
+    "tests/support/bay-reservation-journey.mjs": {
+      "sha256": "b8b526e471e045e3cfec9ed7d8314f26a3edeb78a796f4be47a750f70ae0b4cf",
       "executable": false
     },
     "tests/support/blocker-archive.mjs": {

@@ -12,6 +12,8 @@ A booking must end after it starts and last no more than seven days.
 
 Mallet refuses a booking that overlaps another open job in the same bay, or with the same technician. It shows each clashing visit with a link, and **Back to the booking form** returns you to the form with what you entered. Completed and invoiced jobs no longer block anyone.
 
+The bays at the top of the **Board** show recorded work and running timers. During a booked visit that has not started, the bay shows **Reserved** with its technician and times. If an earlier repair in that bay is paused or running over, both appear, each with its own link. An open board follows the booking times by itself.
+
 Over the API a technician is an operator ID; see [People, roles and agent keys](/docs/people-and-agents).
 
 ## Every visit

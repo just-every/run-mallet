@@ -14,12 +14,24 @@ const bayNumber=(bay:string)=>Number(bay.match(/\d+/)?.[0]??999)
 function bays(open:Repair[],names:Names) {
  const ids=[...new Set(open.map(r=>String(r.job.bayId)))].sort((a,b)=>bayNumber(a)-bayNumber(b)||a.localeCompare(b))
  if(!ids.length)return ''
+ const now=Date.now()
  return `<section class="bays" aria-label="Bays">${ids.map(id=>{
-  const r=open.filter(x=>x.job.bayId===id&&(x.job.status==='working'||x.runningTimers>0)).sort((a,b)=>b.job.startAt.localeCompare(a.job.startAt))[0]
-  if(!r)return `<div class="bay"><strong>${e(id)}</strong><p class="muted">Available</p></div>`
+  const visits=open.filter(x=>x.job.bayId===id).sort((a,b)=>a.job.startAt.localeCompare(b.job.startAt))
+  // Recorded work can outlive its booked interval. Keep the next boundary even while showing that work.
+  const r=visits.findLast(x=>x.runningTimers>0)??visits.findLast(x=>x.job.status==='working')
+  const slot=visits.find(x=>x.job.status==='booked'&&!x.runningTimers&&now<Date.parse(x.job.endAt))?.job
+  const reserved=slot&&Date.parse(slot.startAt)<=now
+  const change=slot?` data-bay-change-at="${Date.parse(reserved?slot.endAt:slot.startAt)}"`:''
+  const label=`<strong>${e(id)}</strong>`
+  const reservation=reserved?`<span>Reserved · ${e(person(names,slot.technicianId))}</span> <span class="muted">${when(slot.startAt,slot.endAt)}</span>`:''
+  if(!r)return reserved
+   ?`<a class="bay"${change} href="/app?ro=${e(slot.id)}#ro">${label}${reservation}</a>`
+   :`<div class="bay"${change}>${label}<p class="muted">No active work</p></div>`
   const live=r.runningTimers?` data-running-timers="${r.runningTimers}" data-elapsed-ms="${Math.round(r.clocked*3600000)}"`:''
   const elapsed=`<span data-clock>${clock(r.clocked)}</span>`
-  return `<a class="bay"${live} href="/app?ro=${e(r.job.id)}#ro"><strong>${e(id)}</strong><span>${e(person(names,r.job.technicianId))}</span><span class="muted">${hrs(r.sold)} sold · clocked ${elapsed}</span>${r.sold?`<progress aria-label="Clocked hours against sold labor" max="${r.sold}" value="${Math.min(r.clocked,r.sold)}">${clock(r.clocked)}</progress>`:''}</a>`
+  const work=`<span>${e(person(names,r.job.technicianId))}</span> <span class="muted">${hrs(r.sold)} sold · clocked ${elapsed}</span>${r.sold?`<progress aria-label="Clocked hours against sold labor" max="${r.sold}" value="${Math.min(r.clocked,r.sold)}">${clock(r.clocked)}</progress>`:''}`
+  if(reserved)return `<div class="bay"${change}${live}>${label}<a href="/app?ro=${e(slot.id)}#ro">${reservation}</a><a href="/app?ro=${e(r.job.id)}#ro">Work · ${work}</a></div>`
+  return `<a class="bay"${change}${live} href="/app?ro=${e(r.job.id)}#ro">${label}${work}</a>`
  }).join('')}</section>`
 }
 

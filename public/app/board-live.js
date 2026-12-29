@@ -58,7 +58,10 @@
   try{
    const revision=await(await read('/api/mallet/board-revision',controller.signal)).json()
    if(!Number.isSafeInteger(revision.version)||revision.version<0)throw Error('Invalid board revision')
-   if(String(revision.version)!==version){
+   // A reservation can start or end without a new board revision. Compare server times: browser time can stop while
+   // the device sleeps, and an open board has to be right when it wakes.
+   const bayChange=[...document.querySelectorAll('.bay[data-bay-change-at]')].some(bay=>revision.now>=Number(bay.dataset.bayChangeAt))
+   if(String(revision.version)!==version||bayChange){
     const response=await read(location.pathname+location.search,controller.signal),html=new DOMParser().parseFromString(await response.text(),'text/html'),incoming=html.querySelector('#board'),nextEmpty=html.querySelector('.empty-board'),nextVersion=(incoming??nextEmpty)?.dataset.boardVersion
     if((!incoming&&!nextEmpty)||!nextVersion||!Number.isSafeInteger(Number(nextVersion))||Number(nextVersion)<revision.version)throw Error('Board projection changed while reading')
     if(!board){
@@ -75,7 +78,7 @@
     if(currentColumns.length!==nextColumns.length||currentColumns.some((node,index)=>node.dataset.stage!==nextColumns[index].dataset.stage))throw Error('Board projection does not match this view')
     const x=scrollX,y=scrollY,left=board.scrollLeft,top=board.scrollTop,boardFocus=activeReference(board)
     let complete=true
-    for(let index=0;index<currentColumns.length;index++)complete=replaceProjection(currentColumns[index],nextColumns[index])&&complete
+    if(nextVersion!==version)for(let index=0;index<currentColumns.length;index++)complete=replaceProjection(currentColumns[index],nextColumns[index])&&complete
     const bays=document.querySelector('.bays'),newBays=html.querySelector('.bays')
     if(bays&&newBays)complete=replaceProjection(bays,newBays)&&complete
     else if(bays&&!newBays){if(bays.querySelector('form,input,textarea,select'))complete=false;else bays.replaceChildren()}
