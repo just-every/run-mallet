@@ -14,7 +14,7 @@ An open board now shows who has each bay booked, even while an earlier repair is
 
 **Limits.** Tried with fictional records. A sleeping device was imitated by moving only the server's time, and no real laptop was put to sleep. The bays show only repairs the signed-in person may see. The date at the top of an open board does not move on at midnight until you reload, as in earlier versions.
 
-**Tests.** The label scanning test now waits for the barcode box to take focus before it checks for it. The page did not change.
+**Tests.** The label scanning test now waits for the barcode box to take focus before it checks for it. The page did not change. Verify now installs system packages only if the browser cannot start, because a slow package server once used up a test group's whole time limit.
 
 **Updating.** Back up first. Keep rer 0.2.245 and your settings. No new migrations.
 

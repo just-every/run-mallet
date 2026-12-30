@@ -560,7 +560,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "4b4b83bb55a873ffd539b03acd45897eec4bafd0f549c96761f3d7ee92b2a60b",
+      "sha256": "918e5ce26bd4ec93e66c581097a04cbc4f42045854cec81c6fa5f5e02d24672f",
       "executable": false
     },
     ".gitignore": {
@@ -588,11 +588,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "ff1b4179b0753dafdcebb5de383b4615af3a6bfd537f981d07714de265c22491",
+      "sha256": "2781b2c7852c4706284eda18d2898c1c194622992c2ad8c415b5fa557ecf1fa9",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7e389b40a82d401fd73687f8a6f6163d8facec844dd0ac0bbaf9fc99ac0a3edc",
+      "sha256": "e85626ca6bcc9b44f1cde0043e97352fbe638390edd3afb467e1531683022b35",
       "executable": false
     },
     "CONTRACT.md": {
@@ -1413,6 +1413,10 @@
     },
     "scripts/capacity/search-oracle.mjs": {
       "sha256": "53f62f5e7a1a6d9b7a97ee4ecbb5faa107513914dbab9a78fb5e11e8f5afc96e",
+      "executable": false
+    },
+    "scripts/ci/chromium-probe.mjs": {
+      "sha256": "dcb154c902e7139c4192d8b5c69f8576874f4f35bd564656dbd80aad2d1f497d",
       "executable": false
     },
     "scripts/contract-docs.mjs": {
